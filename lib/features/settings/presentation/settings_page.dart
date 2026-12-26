@@ -426,13 +426,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 label: Text(l10n.signOutButton),
               ),
               const SizedBox(height: 18),
-              Text(
-                '${l10n.appTitle} · v1.0.0',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: tokens.inkTertiary,
-                ),
+              Builder(
+                builder: (context) {
+                  final rawVersion =
+                      ref.watch(appVersionProvider).valueOrNull?.trim();
+                  final versionText =
+                      (rawVersion != null && rawVersion.isNotEmpty)
+                          ? (rawVersion.startsWith('v')
+                              ? '${l10n.appTitle} · $rawVersion'
+                              : '${l10n.appTitle} · v$rawVersion')
+                          : l10n.appTitle;
+                  return Text(
+                    versionText,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: tokens.inkTertiary,
+                    ),
+                  );
+                },
               ),
             ],
           ),

@@ -42,7 +42,7 @@ abstract final class PreviewLauncher {
             .toList(growable: false);
         final list = images.isEmpty ? [entry] : images;
         final idx = list.indexWhere((e) => e.path == entry.path);
-        await Navigator.of(context).push<void>(
+        await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
             builder: (_) => ImageGalleryPage(
               server: server,
@@ -55,7 +55,7 @@ abstract final class PreviewLauncher {
         return false;
 
       case PreviewKind.video:
-        await Navigator.of(context).push<void>(
+        await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
             builder: (_) => VideoPreviewPage(
               server: server,
@@ -72,7 +72,7 @@ abstract final class PreviewLauncher {
             .toList(growable: false);
         final list = tracks.isEmpty ? [entry] : tracks;
         final idx = list.indexWhere((e) => e.path == entry.path);
-        await Navigator.of(context).push<void>(
+        await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
             builder: (_) => AudioPreviewPage(
               server: server,
@@ -85,7 +85,7 @@ abstract final class PreviewLauncher {
         return false;
 
       case PreviewKind.pdf:
-        await Navigator.of(context).push<void>(
+        await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
             builder: (_) => PdfPreviewPage(
               server: server,
@@ -98,7 +98,8 @@ abstract final class PreviewLauncher {
 
       case PreviewKind.markdown:
       case PreviewKind.code:
-        final modified = await Navigator.of(context).push<bool>(
+        final modified =
+            await Navigator.of(context, rootNavigator: true).push<bool>(
           MaterialPageRoute(
             builder: (_) => TextPreviewEditorPage(
               server: server,

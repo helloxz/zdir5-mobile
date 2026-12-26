@@ -27,7 +27,6 @@ class FileEntryActions {
     this.onExtract,
     this.onCompress,
     this.onDelete,
-    this.onEnterSelection,
   });
 
   final VoidCallback? onOpenFolder;
@@ -43,7 +42,6 @@ class FileEntryActions {
   final VoidCallback? onExtract;
   final VoidCallback? onCompress;
   final VoidCallback? onDelete;
-  final VoidCallback? onEnterSelection;
 }
 
 /// Shared Cloud Air detail view rendered both inside phone bottom sheets and
@@ -108,7 +106,6 @@ class FileDetailPanel extends StatelessWidget {
             onExtract: wrap(actions.onExtract),
             onCompress: wrap(actions.onCompress),
             onDelete: wrap(actions.onDelete),
-            onEnterSelection: wrap(actions.onEnterSelection),
           );
 
     return showModalBottomSheet<void>(
@@ -220,17 +217,12 @@ class FileDetailPanel extends StatelessWidget {
           label: l10n.filesActionExtract,
           onTap: actions!.onExtract!,
         ),
-      if (actions?.onCompress != null && EntryActionGuard.canCompress(caps))
+      if (actions?.onCompress != null &&
+          EntryActionGuard.canCompressEntry(entry, caps))
         _ActionSpec(
           icon: LucideIcons.fileArchive,
           label: l10n.filesActionCompress,
           onTap: actions!.onCompress!,
-        ),
-      if (actions?.onEnterSelection != null)
-        _ActionSpec(
-          icon: LucideIcons.listChecks,
-          label: l10n.filesActionSelect,
-          onTap: actions!.onEnterSelection!,
         ),
       if (actions?.onDelete != null && EntryActionGuard.canDelete(caps))
         _ActionSpec(

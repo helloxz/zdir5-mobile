@@ -21,6 +21,16 @@ void main() {
         () {
       expect(PreviewClassifier.classify(_entry('photo.webp')), PreviewKind.image);
       expect(PreviewClassifier.classify(_entry('clip.mkv')), PreviewKind.video);
+      expect(PreviewClassifier.classify(_entry('movie.mpeg')), PreviewKind.video);
+      expect(PreviewClassifier.classify(_entry('clip.mpg')), PreviewKind.video);
+      // Small `.ts` files remain TypeScript code; large `.ts` files play as MPEG-TS video.
+      expect(PreviewClassifier.classify(_entry('app.ts', size: 4096)), PreviewKind.code);
+      expect(
+        PreviewClassifier.classify(
+          _entry('stream.ts', size: PreviewClassifier.maxTextPreviewBytes + 1),
+        ),
+        PreviewKind.video,
+      );
       expect(PreviewClassifier.classify(_entry('track.flac')), PreviewKind.audio);
       expect(PreviewClassifier.classify(_entry('book.pdf')), PreviewKind.pdf);
       expect(

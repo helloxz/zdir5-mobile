@@ -17,8 +17,11 @@ class ZdirAudioHandler extends BaseAudioHandler with SeekHandler {
 
   final AudioPlayer _player = AudioPlayer();
 
-  /// Optional callback invoked when the active track finishes naturally.
+  /// Optional callbacks invoked for track completion and system media controls.
   void Function()? onTrackCompleted;
+  void Function()? onSkipToNext;
+  void Function()? onSkipToPrevious;
+  void Function()? onStopped;
 
   AudioPlayer get player => _player;
 
@@ -77,9 +80,21 @@ class ZdirAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> seek(Duration position) => _player.seek(position);
 
   @override
+  Future<void> skipToNext() async {
+    onSkipToNext?.call();
+  }
+
+  @override
+  Future<void> skipToPrevious() async {
+    onSkipToPrevious?.call();
+  }
+
+  @override
   Future<void> stop() async {
     await _player.stop();
+    mediaItem.add(null);
     await super.stop();
+    onStopped?.call();
   }
 
   /// Sets playback speed multiplier (`0.75` – `2.0`).

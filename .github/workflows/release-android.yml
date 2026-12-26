@@ -1,0 +1,208 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Optional version override for dry-run builds (e.g. 0.1.0-beta)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android:
+    name: Build & Publish Android APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+            VERSION_NAME="${TAG_NAME#v}"
+            IS_RELEASE="true"
+          else
+            CUSTOM_VERSION="${{ inputs.version_name }}"
+            if [[ -n "$CUSTOM_VERSION" ]]; then
+              VERSION_NAME="${CUSTOM_VERSION#v}"
+              TAG_NAME="v${VERSION_NAME}"
+            else
+              VERSION_NAME="0.0.1-dev.${GITHUB_RUN_NUMBER}"
+              TAG_NAME="dev-${GITHUB_SHA::7}"
+            fi
+            IS_RELEASE="false"
+          fi
+
+          if [[ -z "$VERSION_NAME" ]]; then
+            echo "::error::Resolved version_name is empty for ref '${GITHUB_REF_NAME}'."
+            exit 1
+          fi
+
+          if [[ "$VERSION_NAME" == *-* ]]; then
+            IS_PRERELEASE="true"
+          else
+            IS_PRERELEASE="false"
+          fi
+
+          # Strictly monotonic Android versionCode always newer than local 0.0.1+1.
+          BUILD_NUMBER="$((GITHUB_RUN_NUMBER + 1))"
+
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "is_release=${IS_RELEASE}" >> "$GITHUB_OUTPUT"
+
+          echo "Resolved release metadata:"
+          echo "  tag_name      = ${TAG_NAME}"
+          echo "  version_name  = ${VERSION_NAME}"
+          echo "  build_number  = ${BUILD_NUMBER}"
+          echo "  is_prerelease = ${IS_PRERELEASE}"
+          echo "  is_release    = ${IS_RELEASE}"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Setup Flutter 3.50.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis & unit tests
+        run: |
+          flutter analyze
+          flutter test
+
+      - name: Decode Android release keystore
+        id: keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          for var in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!var}" ]]; then
+              echo "::error::Missing required GitHub secret: ${var}"
+              exit 1
+            fi
+          done
+
+          KEYSTORE_PATH="${RUNNER_TEMP}/zdir5-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+
+          if [[ ! -s "$KEYSTORE_PATH" ]]; then
+            echo "::error::Decoded keystore file is empty."
+            exit 1
+          fi
+
+          echo "path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Build split APKs (arm64-v8a & armeabi-v7a)
+        env:
+          CI_REQUIRE_RELEASE_SIGNING: 'true'
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+
+          flutter build apk --release \
+            --split-per-abi \
+            --target-platform android-arm64,android-arm \
+            --build-name="${{ steps.meta.outputs.version_name }}" \
+            --build-number="${{ steps.meta.outputs.build_number }}" \
+            -P force-version-code-ignoring-abi=true
+
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
+            "release-assets/zdir5-mobile-${{ steps.meta.outputs.tag_name }}-android-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
+            "release-assets/zdir5-mobile-${{ steps.meta.outputs.tag_name }}-android-armeabi-v7a.apk"
+
+      - name: Build universal APK
+        env:
+          CI_REQUIRE_RELEASE_SIGNING: 'true'
+          ANDROID_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          flutter build apk --release \
+            --build-name="${{ steps.meta.outputs.version_name }}" \
+            --build-number="${{ steps.meta.outputs.build_number }}"
+
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "release-assets/zdir5-mobile-${{ steps.meta.outputs.tag_name }}-android-universal.apk"
+
+      - name: Generate SHA-256 checksums
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          sha256sum zdir5-mobile-*.apk > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - name: Clean up temporary keystore
+        if: always()
+        shell: bash
+        run: rm -f "${{ runner.temp }}/zdir5-release.jks"
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zdir5-mobile-${{ steps.meta.outputs.tag_name }}-android
+          path: release-assets/*
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.is_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: Zdir5 Mobile ${{ steps.meta.outputs.tag_name }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          body: |
+            ### Android 安装包说明 / Android Downloads
+
+            - **`arm64-v8a.apk`**（推荐）：适用于绝大多数现代 64 位 Android 手机与平板，体积更小。
+            - **`armeabi-v7a.apk`**：适用于较老的 32 位 Android 设备。
+            - **`universal.apk`**：全架构通用安装包，如果不确定设备架构可直接下载此包。
+            - **`SHA256SUMS.txt`**：各安装包 SHA-256 校验值。
+
+            > Version: `${{ steps.meta.outputs.version_name }}` (Build `${{ steps.meta.outputs.build_number }}`)
+          files: |
+            release-assets/*.apk
+            release-assets/SHA256SUMS.txt

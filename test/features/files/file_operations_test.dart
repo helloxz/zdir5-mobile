@@ -291,6 +291,32 @@ void main() {
       expect(make('archive.rar').isExtractableArchive, isFalse);
       expect(make('.zip').isExtractableArchive, isFalse);
       expect(make('folder.zip', isDir: true).isExtractableArchive, isFalse);
+
+      // Single-entry compression is suppressed for already-compressed archives.
+      const localCaps = StorageCapabilities(archiveCompress: true);
+      expect(make('backup.zip').isArchive, isTrue);
+      expect(make('archive.rar').isArchive, isTrue);
+      expect(make('bundle.7z').isArchive, isTrue);
+      expect(make('report.pdf').isArchive, isFalse);
+      expect(
+        EntryActionGuard.canCompressEntry(make('backup.zip'), localCaps),
+        isFalse,
+      );
+      expect(
+        EntryActionGuard.canCompressEntry(make('archive.rar'), localCaps),
+        isFalse,
+      );
+      expect(
+        EntryActionGuard.canCompressEntry(make('report.pdf'), localCaps),
+        isTrue,
+      );
+      expect(
+        EntryActionGuard.canCompressEntry(
+          make('docs', isDir: true),
+          localCaps,
+        ),
+        isTrue,
+      );
     });
 
     test('enforces S3 directory capability restrictions', () {

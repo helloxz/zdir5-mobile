@@ -245,6 +245,11 @@ abstract final class EntryActionGuard {
 
   static bool canCompress(StorageCapabilities caps) => caps.archiveCompress;
 
+  /// Checks whether single-entry compression should be offered for [entry]
+  /// (hidden when [entry] is already a compressed archive).
+  static bool canCompressEntry(FileEntry entry, StorageCapabilities caps) =>
+      caps.archiveCompress && !entry.isArchive;
+
   static bool canCreateFileLink(FileEntry entry, StorageCapabilities caps) =>
       !entry.isDir && caps.read;
 

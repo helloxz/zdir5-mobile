@@ -1,17 +1,21 @@
 import 'dart:ui';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_constants.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/router/app_destinations.dart';
 import '../../core/theme/cloud_air_tokens.dart';
+import '../../features/preview/presentation/audio_session_controller.dart';
+import '../../features/preview/presentation/widgets/audio_mini_player_bar.dart';
 import '../models/auth_models.dart';
 import 'brand_mark.dart';
 
 /// Responsive Cloud Air navigation shell adapting across phone, tablet portrait,
-/// and tablet landscape breakpoints while enforcing role-specific destinations.
-class AdaptiveShell extends StatelessWidget {
+/// and tablet landscape breakpoints while enforcing role-specific destinations
+/// and hosting the global floating audio mini player when active.
+class AdaptiveShell extends ConsumerWidget {
   const AdaptiveShell({
     super.key,
     required this.currentDestination,
@@ -32,11 +36,15 @@ class AdaptiveShell extends StatelessWidget {
   final int transferBadgeCount;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final destinations = AppDestination.forRole(role);
-    final width = MediaQuery.sizeOf(context).width;
+    final size = MediaQuery.sizeOf(context);
+    final isTablet = size.shortestSide >= AppConstants.phoneMaxWidth;
+    final hasMiniPlayer = ref.watch(
+      audioSessionControllerProvider.select((s) => s.hasActiveSession),
+    );
 
-    if (width >= AppConstants.tabletPortraitMaxWidth) {
+    if (isTablet && size.width >= AppConstants.tabletPortraitMaxWidth) {
       return _TabletLandscapeShell(
         destinations: destinations,
         currentDestination: currentDestination,
@@ -44,17 +52,19 @@ class AdaptiveShell extends StatelessWidget {
         username: username,
         serverName: serverName,
         transferBadgeCount: transferBadgeCount,
+        hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
       );
     }
 
-    if (width >= AppConstants.phoneMaxWidth) {
+    if (isTablet) {
       return _TabletPortraitShell(
         destinations: destinations,
         currentDestination: currentDestination,
         role: role,
         transferBadgeCount: transferBadgeCount,
+        hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
       );
@@ -65,6 +75,7 @@ class AdaptiveShell extends StatelessWidget {
       currentDestination: currentDestination,
       role: role,
       transferBadgeCount: transferBadgeCount,
+      hasMiniPlayer: hasMiniPlayer,
       onSelectDestination: onSelectDestination,
       child: child,
     );
@@ -77,6 +88,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
     required this.currentDestination,
     required this.role,
     required this.transferBadgeCount,
+    required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
   });
@@ -85,6 +97,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
   final AppDestination currentDestination;
   final UserRole role;
   final int transferBadgeCount;
+  final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
 
@@ -100,10 +113,19 @@ class _PhoneFloatingNavShell extends StatelessWidget {
         children: [
           Positioned.fill(
             child: Padding(
-              padding: EdgeInsets.only(bottom: 76 + bottomInset),
+              padding: EdgeInsets.only(
+                bottom: (hasMiniPlayer ? 142 : 76) + bottomInset,
+              ),
               child: child,
             ),
           ),
+          if (hasMiniPlayer)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 78 + bottomInset,
+              child: const AudioMiniPlayerBar(),
+            ),
           Positioned(
             left: 16,
             right: 16,
@@ -223,6 +245,7 @@ class _TabletPortraitShell extends StatelessWidget {
     required this.currentDestination,
     required this.role,
     required this.transferBadgeCount,
+    required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
   });
@@ -231,6 +254,7 @@ class _TabletPortraitShell extends StatelessWidget {
   final AppDestination currentDestination;
   final UserRole role;
   final int transferBadgeCount;
+  final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
 
@@ -250,7 +274,9 @@ class _TabletPortraitShell extends StatelessWidget {
               color: tokens.sidebar,
               border: Border(right: BorderSide(color: tokens.hairline)),
             ),
-            child: NavigationRail(
+            child: SafeArea(
+              right: false,
+              child: NavigationRail(
               backgroundColor: Colors.transparent,
               selectedIndex: selectedIndex,
               labelType: NavigationRailLabelType.all,
@@ -290,8 +316,14 @@ class _TabletPortraitShell extends StatelessWidget {
                   ),
               ],
             ),
+            ),
           ),
-          Expanded(child: child),
+          Expanded(
+            child: _TabletContentWithMiniPlayer(
+              hasMiniPlayer: hasMiniPlayer,
+              child: child,
+            ),
+          ),
         ],
       ),
     );
@@ -306,6 +338,7 @@ class _TabletLandscapeShell extends StatelessWidget {
     required this.username,
     required this.serverName,
     required this.transferBadgeCount,
+    required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
   });
@@ -316,6 +349,7 @@ class _TabletLandscapeShell extends StatelessWidget {
   final String username;
   final String serverName;
   final int transferBadgeCount;
+  final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
 
@@ -325,13 +359,14 @@ class _TabletLandscapeShell extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final avatarInitial =
         username.isNotEmpty ? username.characters.first.toUpperCase() : 'Z';
+    final leftInset = MediaQuery.paddingOf(context).left;
 
     return Scaffold(
       backgroundColor: tokens.canvas,
       body: Row(
         children: [
           Container(
-            width: 232,
+            width: 232 + leftInset,
             decoration: BoxDecoration(
               color: tokens.sidebar,
               border: Border(right: BorderSide(color: tokens.hairline)),
@@ -352,30 +387,40 @@ class _TabletLandscapeShell extends StatelessWidget {
                         children: [
                           const BrandMark(size: 32),
                           const SizedBox(width: 10),
-                          Text(
-                            l10n.appTitle,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.ink,
+                          Expanded(
+                            child: Text(
+                              l10n.appTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: tokens.ink,
+                              ),
                             ),
                           ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tokens.brandSoft,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              role.isAdmin ? l10n.roleAdmin : l10n.roleUser,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: tokens.brandText,
+                          const SizedBox(width: 6),
+                          Flexible(
+                            flex: 0,
+                            child: Container(
+                              constraints: const BoxConstraints(maxWidth: 96),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.brandSoft,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                role.isAdmin ? l10n.roleAdmin : l10n.roleUser,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.brandText,
+                                ),
                               ),
                             ),
                           ),
@@ -512,9 +557,53 @@ class _TabletLandscapeShell extends StatelessWidget {
               ),
             ),
           ),
-          Expanded(child: child),
+          Expanded(
+            child: _TabletContentWithMiniPlayer(
+              hasMiniPlayer: hasMiniPlayer,
+              child: child,
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _TabletContentWithMiniPlayer extends StatelessWidget {
+  const _TabletContentWithMiniPlayer({
+    required this.hasMiniPlayer,
+    required this.child,
+  });
+
+  final bool hasMiniPlayer;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: hasMiniPlayer ? 74 + bottomInset : 0,
+            ),
+            child: child,
+          ),
+        ),
+        if (hasMiniPlayer)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 14 + bottomInset,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: const AudioMiniPlayerBar(),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

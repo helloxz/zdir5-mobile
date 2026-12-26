@@ -72,6 +72,22 @@ class FileEntry {
     '.tar',
   ];
 
+  static const List<String> _archiveSuffixes = [
+    '.tar.gz',
+    '.tar.bz2',
+    '.tar.xz',
+    '.tgz',
+    '.tbz2',
+    '.txz',
+    '.zip',
+    '.rar',
+    '.7z',
+    '.tar',
+    '.gz',
+    '.bz2',
+    '.xz',
+  ];
+
   /// Lowercase file extension without leading dot, or empty string.
   String get extension {
     if (isDir) return '';
@@ -89,6 +105,19 @@ class FileEntry {
     if (isDir) return false;
     final lower = name.toLowerCase();
     for (final suffix in _extractableArchiveSuffixes) {
+      if (lower.endsWith(suffix) && lower.length > suffix.length) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Whether this file is already a compressed archive and should not offer
+  /// single-item re-compression.
+  bool get isArchive {
+    if (isDir) return false;
+    final lower = name.toLowerCase();
+    for (final suffix in _archiveSuffixes) {
       if (lower.endsWith(suffix) && lower.length > suffix.length) {
         return true;
       }

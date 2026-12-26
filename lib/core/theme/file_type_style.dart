@@ -53,7 +53,8 @@ abstract final class FileTypeStyleResolver {
           isDark ? const Color(0xFFB692F6) : const Color(0xFF5925DC),
           isDark,
         ),
-      'mp4' || 'mkv' || 'avi' || 'mov' || 'webm' || 'm4v' || 'flv' || 'wmv' =>
+      'mp4' || 'mkv' || 'avi' || 'mov' || 'webm' || 'm4v' || 'flv' || 'wmv' ||
+      'mpg' || 'mpeg' || 'ogv' || 'mts' || 'm2ts' || '3gp' || 'rmvb' =>
         _tinted(
           LucideIcons.filePlay,
           isDark ? const Color(0xFF8098F9) : const Color(0xFF3538CD),

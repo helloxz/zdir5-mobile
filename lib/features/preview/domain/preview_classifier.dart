@@ -50,6 +50,8 @@ abstract final class PreviewClassifier {
     'wmv',
     'mts',
     'm2ts',
+    'mpg',
+    'mpeg',
     '3gp',
     'rmvb',
   };
@@ -105,7 +107,10 @@ abstract final class PreviewClassifier {
 
     final ext = entry.extension;
     if (_imageExts.contains(ext)) return PreviewKind.image;
-    if (_videoExts.contains(ext)) return PreviewKind.video;
+    if (_videoExts.contains(ext) ||
+        (ext == 'ts' && entry.size > maxTextPreviewBytes)) {
+      return PreviewKind.video;
+    }
     if (_audioExts.contains(ext)) return PreviewKind.audio;
     if (ext == 'pdf') return PreviewKind.pdf;
     if (_markdownExts.contains(ext)) return PreviewKind.markdown;

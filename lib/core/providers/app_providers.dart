@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/account/data/account_repository.dart';
@@ -171,3 +172,10 @@ final localePreferenceProvider =
     NotifierProvider<LocalePreferenceNotifier, AppLocalePreference>(
   LocalePreferenceNotifier.new,
 );
+
+/// Reads the installed application version string (e.g. `0.0.1` or `0.1.0-beta`)
+/// from platform package metadata populated by `pubspec.yaml` or CI `--build-name`.
+final appVersionProvider = FutureProvider<String>((ref) async {
+  final info = await PackageInfo.fromPlatform();
+  return info.version;
+});

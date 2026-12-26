@@ -1,0 +1,326 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/errors/api_exception.dart';
+import '../../../core/providers/app_providers.dart';
+import '../../../shared/models/file_models.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../data/audio_player_service.dart';
+
+/// Immutable global state for the active background-capable audio session.
+@immutable
+class AudioSessionState {
+  const AudioSessionState({
+    this.server,
+    this.storageId,
+    this.tracks = const [],
+    this.currentIndex = 0,
+    this.handler,
+    this.loading = false,
+    this.loopOne = false,
+    this.speed = 1.0,
+    this.errorKey,
+  });
+
+  final Server? server;
+  final int? storageId;
+  final List<FileEntry> tracks;
+  final int currentIndex;
+  final ZdirAudioHandler? handler;
+  final bool loading;
+  final bool loopOne;
+  final double speed;
+
+  /// Backend or synthetic error key (`'ui.preview.load_failed'`) when track
+  /// resolution or playback setup fails.
+  final String? errorKey;
+
+  /// Whether an active audio session is loaded and should be represented by
+  /// the global floating mini player.
+  bool get hasActiveSession =>
+      server != null && storageId != null && tracks.isNotEmpty;
+
+  /// Currently selected audio track in [tracks], if any.
+  FileEntry? get currentTrack =>
+      (currentIndex >= 0 && currentIndex < tracks.length)
+          ? tracks[currentIndex]
+          : null;
+
+  bool get hasPrevious => currentIndex > 0;
+  bool get hasNext => currentIndex < tracks.length - 1;
+
+  AudioSessionState copyWith({
+    Server? server,
+    bool clearServer = false,
+    int? storageId,
+    bool clearStorageId = false,
+    List<FileEntry>? tracks,
+    int? currentIndex,
+    ZdirAudioHandler? handler,
+    bool clearHandler = false,
+    bool? loading,
+    bool? loopOne,
+    double? speed,
+    String? errorKey,
+    bool clearError = false,
+  }) {
+    return AudioSessionState(
+      server: clearServer ? null : (server ?? this.server),
+      storageId: clearStorageId ? null : (storageId ?? this.storageId),
+      tracks: tracks ?? this.tracks,
+      currentIndex: currentIndex ?? this.currentIndex,
+      handler: clearHandler ? null : (handler ?? this.handler),
+      loading: loading ?? this.loading,
+      loopOne: loopOne ?? this.loopOne,
+      speed: speed ?? this.speed,
+      errorKey: clearError ? null : (errorKey ?? this.errorKey),
+    );
+  }
+}
+
+/// Manages the application-wide audio playback session so background playback,
+/// auto-advance, lock-screen skip controls, the full-screen player, and the
+/// floating mini player stay strictly synchronized.
+class AudioSessionController extends Notifier<AudioSessionState> {
+  static const List<double> supportedSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+
+  int _loadRequestId = 0;
+  bool _closing = false;
+
+  @override
+  AudioSessionState build() {
+    ref.listen<AuthState>(authControllerProvider, (previous, next) {
+      final serverChanged = previous?.server?.id != next.server?.id;
+      if (!next.isAuthenticated || serverChanged) {
+        unawaited(closeSession());
+      }
+    });
+    return const AudioSessionState();
+  }
+
+  /// Opens or seamlessly attaches to an audio playback session.
+  ///
+  /// When the requested track matches the currently active track (and has no
+  /// load error), playback continues uninterrupted at its live position.
+  Future<void> openSession({
+    required Server server,
+    required int storageId,
+    required List<FileEntry> tracks,
+    required int initialIndex,
+  }) async {
+    if (tracks.isEmpty) return;
+    final clampedIdx = initialIndex.clamp(0, tracks.length - 1);
+    final requested = tracks[clampedIdx];
+
+    final isSameTrack = state.hasActiveSession &&
+        state.server?.id == server.id &&
+        state.storageId == storageId &&
+        state.currentTrack?.path == requested.path &&
+        state.errorKey == null;
+
+    if (isSameTrack) {
+      // Refresh track list metadata without interrupting live playback.
+      state = state.copyWith(
+        tracks: tracks,
+        currentIndex: clampedIdx,
+      );
+      return;
+    }
+
+    state = state.copyWith(
+      server: server,
+      storageId: storageId,
+      tracks: tracks,
+      currentIndex: clampedIdx,
+      loading: true,
+      clearError: true,
+    );
+    await _loadAndPlay(clampedIdx);
+  }
+
+  /// Switches playback to [index] within the active playlist.
+  Future<void> selectTrack(int index) async {
+    if (!state.hasActiveSession) return;
+    if (index < 0 || index >= state.tracks.length) return;
+    await _loadAndPlay(index);
+  }
+
+  /// Retries loading the current track after an error.
+  Future<void> retryCurrent() async {
+    if (!state.hasActiveSession) return;
+    await _loadAndPlay(state.currentIndex);
+  }
+
+  /// Advances to the next track in the active playlist if available.
+  Future<void> skipNext() async {
+    if (state.hasNext) {
+      await _loadAndPlay(state.currentIndex + 1);
+    }
+  }
+
+  /// Returns to the previous track in the active playlist if available.
+  Future<void> skipPrevious() async {
+    if (state.hasPrevious) {
+      await _loadAndPlay(state.currentIndex - 1);
+    }
+  }
+
+  /// Toggles play/pause on the active audio handler, restarting from zero if
+  /// the current track has already completed.
+  Future<void> togglePlayPause() async {
+    final handler = state.handler;
+    if (handler == null || state.loading) return;
+    final player = handler.player;
+    if (player.playing) {
+      await handler.pause();
+    } else {
+      if (player.processingState == ProcessingState.completed) {
+        await handler.seek(Duration.zero);
+      }
+      await handler.play();
+    }
+  }
+
+  /// Pauses background audio if currently playing (e.g. before launching
+  /// video playback so platform audio sessions do not collide).
+  Future<void> pauseIfPlaying() async {
+    final handler = state.handler;
+    if (handler != null && handler.player.playing) {
+      await handler.pause();
+    }
+  }
+
+  /// Cycles playback speed across [supportedSpeeds].
+  Future<void> cycleSpeed() async {
+    final idx = supportedSpeeds.indexOf(state.speed);
+    final next = supportedSpeeds[(idx + 1) % supportedSpeeds.length];
+    state = state.copyWith(speed: next);
+    await state.handler?.setPlaybackSpeed(next);
+  }
+
+  /// Toggles single-track repeat mode.
+  Future<void> toggleLoop() async {
+    final next = !state.loopOne;
+    state = state.copyWith(loopOne: next);
+    await state.handler?.setLoopOne(next);
+  }
+
+  /// Stops playback, clears lock-screen media controls, and dismisses the
+  /// active audio session and floating mini player.
+  Future<void> closeSession() async {
+    _loadRequestId++;
+    final handler = state.handler;
+    if (handler != null) {
+      handler.onTrackCompleted = null;
+      handler.onSkipToNext = null;
+      handler.onSkipToPrevious = null;
+      handler.onStopped = null;
+    }
+
+    state = const AudioSessionState();
+
+    if (handler != null && !_closing) {
+      _closing = true;
+      try {
+        await handler.stop();
+      } catch (_) {
+        // Ignore platform player teardown errors during dismissal.
+      } finally {
+        _closing = false;
+      }
+    }
+  }
+
+  Future<void> _loadAndPlay(int index) async {
+    final server = state.server;
+    final storageId = state.storageId;
+    if (server == null ||
+        storageId == null ||
+        index < 0 ||
+        index >= state.tracks.length) {
+      return;
+    }
+
+    final requestId = ++_loadRequestId;
+    state = state.copyWith(
+      currentIndex: index,
+      loading: true,
+      clearError: true,
+    );
+
+    try {
+      final handler =
+          await ref.read(audioPlayerServiceProvider).ensureHandler();
+      if (requestId != _loadRequestId) return;
+
+      _bindHandlerCallbacks(handler);
+
+      final track = state.tracks[index];
+      final source = await ref.read(previewRepositoryProvider).resolveMediaSource(
+            server: server,
+            storageId: storageId,
+            entry: track,
+          );
+      if (requestId != _loadRequestId) return;
+      state = state.copyWith(handler: handler);
+
+      await handler.loadTrack(
+        id: '${server.id}:$storageId:${track.path}',
+        title: track.name,
+        album: server.name,
+        url: source.url,
+        headers: source.headers,
+        speed: state.speed,
+        loopOne: state.loopOne,
+      );
+      if (requestId != _loadRequestId) return;
+      state = state.copyWith(loading: false);
+    } on ApiException catch (err) {
+      if (requestId != _loadRequestId) return;
+      state = state.copyWith(
+        loading: false,
+        errorKey: err.errorKey,
+      );
+    } catch (_) {
+      if (requestId != _loadRequestId) return;
+      state = state.copyWith(
+        loading: false,
+        errorKey: 'ui.preview.load_failed',
+      );
+    }
+  }
+
+  void _bindHandlerCallbacks(ZdirAudioHandler handler) {
+    handler.onTrackCompleted = () {
+      if (!state.hasActiveSession || state.loopOne) return;
+      if (state.hasNext) {
+        unawaited(skipNext());
+      }
+    };
+    handler.onSkipToNext = () {
+      if (state.hasActiveSession && state.hasNext) {
+        unawaited(skipNext());
+      }
+    };
+    handler.onSkipToPrevious = () {
+      if (state.hasActiveSession && state.hasPrevious) {
+        unawaited(skipPrevious());
+      }
+    };
+    handler.onStopped = () {
+      if (_closing || !state.hasActiveSession) return;
+      _loadRequestId++;
+      state = const AudioSessionState();
+    };
+  }
+}
+
+/// Global Riverpod provider exposing [AudioSessionController].
+final audioSessionControllerProvider =
+    NotifierProvider<AudioSessionController, AudioSessionState>(
+  AudioSessionController.new,
+);

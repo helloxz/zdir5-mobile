@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -34,8 +35,9 @@ import 'widgets/file_thumbnail_badge.dart';
 
 /// Primary Cloud Air file browser implementing:
 /// - Role-aware storage switcher in the header (hidden for regular users)
-/// - Soft search capsule gated by `storage.capabilities.search`
-/// - Breadcrumb navigation and back-to-parent handling
+/// - Header search trigger gated by `storage.capabilities.search` and inline
+///   tappable sort summary bar
+/// - Breadcrumb navigation with auto-scroll and right-swipe back-to-parent
 /// - Cursor-paginated Sliver list & grid views with lazy disk-cached thumbnails
 /// - Full M3 file operations (create, rename, copy/move clipboard, batch ops,
 ///   archive extract/compress with live task polling, and 24h direct links)
@@ -48,7 +50,14 @@ class FilesPage extends ConsumerStatefulWidget {
 }
 
 class _FilesPageState extends ConsumerState<FilesPage> {
+  static const double _swipeTriggerDistance = 72.0;
+  static const double _swipeTriggerVelocity = 550.0;
+  static const double _swipeMaxOffset = 92.0;
+
   final _scrollController = ScrollController();
+  double _swipeDx = 0;
+  bool _swipeHapticFired = false;
+  bool _isScrolled = false;
 
   @override
   void initState() {
@@ -66,8 +75,55 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
+    final scrolled = position.pixels > 2;
+    if (scrolled != _isScrolled) {
+      setState(() => _isScrolled = scrolled);
+    }
     if (position.pixels >= position.maxScrollExtent - 320) {
       ref.read(filesControllerProvider.notifier).loadMore();
+    }
+  }
+
+  void _onSwipeBackStart(DragStartDetails details) {
+    _swipeHapticFired = false;
+    if (_swipeDx != 0) {
+      setState(() => _swipeDx = 0);
+    }
+  }
+
+  void _onSwipeBackUpdate(DragUpdateDetails details) {
+    final next = (_swipeDx + details.delta.dx).clamp(0.0, _swipeMaxOffset);
+    if (next >= _swipeTriggerDistance && !_swipeHapticFired) {
+      _swipeHapticFired = true;
+      HapticFeedback.lightImpact();
+    } else if (next < _swipeTriggerDistance * 0.8) {
+      _swipeHapticFired = false;
+    }
+    if (next != _swipeDx) {
+      setState(() => _swipeDx = next);
+    }
+  }
+
+  void _onSwipeBackEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final shouldGoUp =
+        _swipeDx >= _swipeTriggerDistance ||
+        (_swipeDx >= 24 && velocity >= _swipeTriggerVelocity);
+    setState(() {
+      _swipeDx = 0;
+      _swipeHapticFired = false;
+    });
+    if (shouldGoUp) {
+      ref.read(filesControllerProvider.notifier).goUp();
+    }
+  }
+
+  void _resetSwipeBack() {
+    if (_swipeDx != 0 || _swipeHapticFired) {
+      setState(() {
+        _swipeDx = 0;
+        _swipeHapticFired = false;
+      });
     }
   }
 
@@ -714,7 +770,6 @@ class _FilesPageState extends ConsumerState<FilesPage> {
       onExtract: () => _handleExtractArchive(entry),
       onCompress: () => _handleCompressSingle(entry),
       onDelete: () => _handleDeleteSingle(entry, caps, isAdmin),
-      onEnterSelection: () => notifier.enterSelectionMode(entry),
     );
   }
 
@@ -815,8 +870,11 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
     final isZh = locale.languageCode.startsWith('zh');
-    final width = MediaQuery.sizeOf(context).width;
-    final isTabletLandscape = width >= AppConstants.tabletPortraitMaxWidth;
+    final viewportSize = MediaQuery.sizeOf(context);
+    final width = viewportSize.width;
+    final isTabletLandscape =
+        viewportSize.shortestSide >= AppConstants.phoneMaxWidth &&
+        width >= AppConstants.tabletPortraitMaxWidth;
 
     final auth = ref.watch(authControllerProvider);
     final filesState = ref.watch(filesControllerProvider);
@@ -829,6 +887,13 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         filesState.selectionMode && filesState.selectedPaths.isNotEmpty;
     final showClipboardBar = !filesState.selectionMode &&
         filesState.clipboard != null &&
+        selectedStorage != null;
+    final canSwipeBack =
+        !filesState.selectionMode && filesState.currentPath.isNotEmpty;
+
+    final showSortMetaRow = !filesState.loadingStorages &&
+        !filesState.loadingEntries &&
+        filesState.errorKey == null &&
         selectedStorage != null;
 
     final masterPane = PopScope(
@@ -846,145 +911,245 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         bottom: false,
         child: Stack(
           children: [
-            RefreshIndicator(
-              color: tokens.brand,
-              onRefresh: () =>
-                  ref.read(filesControllerProvider.notifier).refresh(),
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  // 1. Header / Selection Toolbar + Archive Banner + Search + Storage Pills + Breadcrumbs
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (filesState.selectionMode)
-                            _buildSelectionHeader(context, filesState)
-                          else
-                            _buildHeaderRow(
-                              context: context,
-                              isAdmin: isAdmin,
-                              storageName: isAdmin
-                                  ? (selectedStorage?.name ?? l10n.navFiles)
-                                  : l10n.filesMySpace,
-                              filesState: filesState,
-                              caps: caps,
-                            ),
-                          if (filesState.activeArchiveTask != null) ...[
-                            const SizedBox(height: 10),
-                            _ArchiveTaskBanner(
-                              task: filesState.activeArchiveTask!,
-                              onDismiss: () => ref
-                                  .read(filesControllerProvider.notifier)
-                                  .dismissArchiveTask(),
-                            ),
-                          ],
-                          if (!filesState.selectionMode &&
-                              selectedStorage != null &&
-                              selectedStorage.capabilities.search &&
-                              server != null) ...[
-                            const SizedBox(height: 12),
-                            _SearchCapsule(
-                              hint: l10n.filesSearchHint,
-                              onTap: () => _openSearch(
-                                server: server,
-                                storage: selectedStorage,
-                                isAdmin: isAdmin,
-                                currentPath: filesState.currentPath,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. Pinned Header (Selection bar or Title + Search/View/Create + Breadcrumbs)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  decoration: BoxDecoration(
+                    color: tokens.canvas,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: _isScrolled
+                            ? tokens.hairline
+                            : Colors.transparent,
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      12,
+                      16,
+                      filesState.breadcrumbs.isNotEmpty ? 10 : 8,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (filesState.selectionMode)
+                          _buildSelectionHeader(context, filesState)
+                        else
+                          _buildHeaderRow(
+                            context: context,
+                            server: server,
+                            isAdmin: isAdmin,
+                            storageName: isAdmin
+                                ? (selectedStorage?.name ?? l10n.navFiles)
+                                : l10n.filesMySpace,
+                            filesState: filesState,
+                            caps: caps,
+                          ),
+                        if (filesState.breadcrumbs.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          _BreadcrumbStrip(
+                            rootLabel: l10n.filesRootLabel,
+                            segments: filesState.breadcrumbs,
+                            onSelectDepth: (depth) => ref
+                                .read(filesControllerProvider.notifier)
+                                .jumpToBreadcrumb(depth),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+
+                // 2. Scrollable Body (Archive Banner + Sort/Count row + List/Grid + Footer)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onHorizontalDragStart:
+                        canSwipeBack ? _onSwipeBackStart : null,
+                    onHorizontalDragUpdate:
+                        canSwipeBack ? _onSwipeBackUpdate : null,
+                    onHorizontalDragEnd: canSwipeBack ? _onSwipeBackEnd : null,
+                    onHorizontalDragCancel:
+                        canSwipeBack ? _resetSwipeBack : null,
+                    child: RefreshIndicator(
+                      color: tokens.brand,
+                      onRefresh: () =>
+                          ref.read(filesControllerProvider.notifier).refresh(),
+                      child: CustomScrollView(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          if (filesState.activeArchiveTask != null ||
+                              showSortMetaRow)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (filesState.activeArchiveTask !=
+                                        null) ...[
+                                      _ArchiveTaskBanner(
+                                        task: filesState.activeArchiveTask!,
+                                        onDismiss: () => ref
+                                            .read(
+                                              filesControllerProvider.notifier,
+                                            )
+                                            .dismissArchiveTask(),
+                                      ),
+                                      if (showSortMetaRow)
+                                        const SizedBox(height: 8),
+                                    ],
+                                    if (showSortMetaRow)
+                                      Row(
+                                        children: [
+                                          Tooltip(
+                                            message: l10n.filesSortTitle,
+                                            child: Material(
+                                              color: Colors.transparent,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                onTap: () =>
+                                                    _showSortPicker(filesState),
+                                                child: Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 4,
+                                                    vertical: 4,
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        LucideIcons.arrowUpDown,
+                                                        size: 13,
+                                                        color:
+                                                            tokens.inkSecondary,
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Text(
+                                                        '${_sortFieldLabel(l10n, filesState.sortField)} · ${filesState.sortOrder == SortOrder.asc ? l10n.filesSortAsc : l10n.filesSortDesc}',
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                          color: tokens
+                                                              .inkSecondary,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 3),
+                                                      Icon(
+                                                        LucideIcons.chevronDown,
+                                                        size: 13,
+                                                        color:
+                                                            tokens.inkTertiary,
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Text(
+                                            l10n.filesItemCount(
+                                              filesState.total,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: tokens.inkSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ],
-                          if (filesState.breadcrumbs.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            _BreadcrumbStrip(
-                              rootLabel: l10n.filesRootLabel,
-                              segments: filesState.breadcrumbs,
-                              onSelectDepth: (depth) => ref
-                                  .read(filesControllerProvider.notifier)
-                                  .jumpToBreadcrumb(depth),
+
+                          // Content State: Loading / Error / Empty / List or Grid
+                          ..._buildBodySlivers(
+                            context: context,
+                            filesState: filesState,
+                            server: server,
+                            isAdmin: isAdmin,
+                            isZh: isZh,
+                            isTabletLandscape: isTabletLandscape,
+                            viewportWidth: width,
+                          ),
+
+                          // Cursor Pagination Footer + clearance for floating bars
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                top: 12,
+                                bottom: (showBatchBar || showClipboardBar)
+                                    ? 92
+                                    : 28,
+                              ),
+                              child: filesState.loadingMore
+                                  ? Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: tokens.brand,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          l10n.filesLoadingMore,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: tokens.inkSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : const SizedBox(height: 12),
                             ),
-                          ],
-                          if (!filesState.loadingStorages &&
-                              !filesState.loadingEntries &&
-                              filesState.errorKey == null &&
-                              selectedStorage != null) ...[
-                            const SizedBox(height: 12),
-                            Row(
-                              children: [
-                                Text(
-                                  '${_sortFieldLabel(l10n, filesState.sortField)} · ${filesState.sortOrder == SortOrder.asc ? l10n.filesSortAsc : l10n.filesSortDesc}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: tokens.inkSecondary,
-                                  ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  l10n.filesItemCount(filesState.total),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: tokens.inkSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
                   ),
+                ),
+              ],
+            ),
 
-                  // 2. Content State: Loading / Error / Empty / List or Grid
-                  ..._buildBodySlivers(
-                    context: context,
-                    filesState: filesState,
-                    server: server,
-                    isAdmin: isAdmin,
-                    isZh: isZh,
-                    isTabletLandscape: isTabletLandscape,
-                    viewportWidth: width,
-                  ),
-
-                  // 3. Cursor Pagination Footer + clearance for floating bars
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: 12,
-                        bottom: (showBatchBar || showClipboardBar) ? 92 : 28,
-                      ),
-                      child: filesState.loadingMore
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 15,
-                                  height: 15,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: tokens.brand,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  l10n.filesLoadingMore,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: tokens.inkSecondary,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : const SizedBox(height: 12),
+            // Tactile left-edge feedback pill while right-swiping to parent folder
+            if (canSwipeBack && _swipeDx > 6)
+              Positioned(
+                left: 12,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: _SwipeBackIndicator(
+                      progress:
+                          (_swipeDx / _swipeTriggerDistance).clamp(0.0, 1.0),
+                      ready: _swipeDx >= _swipeTriggerDistance,
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
 
             // Floating Multi-select Batch Action Bar
             if (showBatchBar && selectedStorage != null)
@@ -1165,6 +1330,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
 
   Widget _buildHeaderRow({
     required BuildContext context,
+    required Server? server,
     required bool isAdmin,
     required String storageName,
     required FilesState filesState,
@@ -1175,6 +1341,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     final isGrid = filesState.viewMode == FileViewMode.grid;
     final storage = filesState.selectedStorage;
     final canSwitchStorage = isAdmin && filesState.storages.length > 1;
+    final canSearch = storage != null && caps.search && server != null;
     final canCreate = storage != null &&
         (caps.upload ||
             EntryActionGuard.canCreateDirectory(caps) ||
@@ -1248,12 +1415,19 @@ class _FilesPageState extends ConsumerState<FilesPage> {
           ),
         ),
         const SizedBox(width: 8),
-        _CircleActionButton(
-          icon: LucideIcons.arrowUpDown,
-          tooltip: l10n.filesSortTitle,
-          onTap: () => _showSortPicker(filesState),
-        ),
-        const SizedBox(width: 8),
+        if (canSearch) ...[
+          _CircleActionButton(
+            icon: LucideIcons.search,
+            tooltip: l10n.filesSearchTitle,
+            onTap: () => _openSearch(
+              server: server,
+              storage: storage,
+              isAdmin: isAdmin,
+              currentPath: filesState.currentPath,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
         _CircleActionButton(
           icon: isGrid ? LucideIcons.list : LucideIcons.layoutGrid,
           tooltip:
@@ -1408,20 +1582,9 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     }
 
     final entries = filesState.entries;
-    final hasParentRow = filesState.currentPath.isNotEmpty;
 
     if (entries.isEmpty) {
       return [
-        if (hasParentRow)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            sliver: SliverToBoxAdapter(
-              child: _ParentFolderCard(
-                label: l10n.filesUpLevel,
-                onTap: () => ref.read(filesControllerProvider.notifier).goUp(),
-              ),
-            ),
-          ),
         SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
@@ -1463,16 +1626,6 @@ class _FilesPageState extends ConsumerState<FilesPage> {
           ? 4
           : (viewportWidth >= AppConstants.phoneMaxWidth ? 3 : 2);
       return [
-        if (hasParentRow)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            sliver: SliverToBoxAdapter(
-              child: _ParentFolderCard(
-                label: l10n.filesUpLevel,
-                onTap: () => ref.read(filesControllerProvider.notifier).goUp(),
-              ),
-            ),
-          ),
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           sliver: SliverGrid.builder(
@@ -1481,7 +1634,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
               crossAxisCount: crossAxisCount,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 0.88,
+              childAspectRatio: 0.98,
             ),
             itemBuilder: (context, index) {
               final entry = entries[index];
@@ -1532,7 +1685,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     }
 
     // List View
-    final totalRows = entries.length + (hasParentRow ? 1 : 0);
+    final totalRows = entries.length;
     return [
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1542,49 +1695,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
             final isFirst = index == 0;
             final isLast = index == totalRows - 1;
 
-            if (hasParentRow && index == 0) {
-              return _GroupedRowWrapper(
-                isFirst: isFirst,
-                isLast: isLast,
-                child: InkWell(
-                  onTap: () => ref.read(filesControllerProvider.notifier).goUp(),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: tokens.surfaceVariant,
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Icon(
-                            LucideIcons.cornerLeftUp,
-                            size: 18,
-                            color: tokens.inkSecondary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          l10n.filesUpLevel,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: tokens.inkSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            final entry = entries[hasParentRow ? index - 1 : index];
+            final entry = entries[index];
             final statusBadge =
                 isAdmin ? filesState.statusByPath[entry.path] : null;
             final isBatchChecked = filesState.selectedPaths.contains(entry.path);
@@ -2083,55 +2194,6 @@ class _CircleActionButton extends StatelessWidget {
   }
 }
 
-class _SearchCapsule extends StatelessWidget {
-  const _SearchCapsule({
-    required this.hint,
-    required this.onTap,
-  });
-
-  final String hint;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.cloudAir;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-        border: isDark ? Border.all(color: tokens.hairline) : null,
-        boxShadow: tokens.cardShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Icon(LucideIcons.search, size: 17, color: tokens.inkTertiary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: tokens.inkTertiary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _StorageOptionTile extends StatelessWidget {
   const _StorageOptionTile({
     required this.storage,
@@ -2220,7 +2282,45 @@ class _StorageOptionTile extends StatelessWidget {
   }
 }
 
-class _BreadcrumbStrip extends StatelessWidget {
+class _SwipeBackIndicator extends StatelessWidget {
+  const _SwipeBackIndicator({
+    required this.progress,
+    required this.ready,
+  });
+
+  final double progress;
+  final bool ready;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Opacity(
+      opacity: (0.35 + progress * 0.65).clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset((progress - 1) * 18, 0),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: ready ? tokens.brand : tokens.surface,
+            shape: BoxShape.circle,
+            border: !ready && isDark ? Border.all(color: tokens.hairline) : null,
+            boxShadow: tokens.navShadow,
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            LucideIcons.chevronLeft,
+            size: 20,
+            color: ready ? Colors.white : tokens.ink,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BreadcrumbStrip extends StatefulWidget {
   const _BreadcrumbStrip({
     required this.rootLabel,
     required this.segments,
@@ -2232,13 +2332,55 @@ class _BreadcrumbStrip extends StatelessWidget {
   final ValueChanged<int> onSelectDepth;
 
   @override
+  State<_BreadcrumbStrip> createState() => _BreadcrumbStripState();
+}
+
+class _BreadcrumbStripState extends State<_BreadcrumbStrip> {
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollToEnd();
+  }
+
+  @override
+  void didUpdateWidget(covariant _BreadcrumbStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.segments.join('/') != widget.segments.join('/')) {
+      _scrollToEnd();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final target = _scrollController.position.maxScrollExtent;
+      if (target > 0) {
+        _scrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
     return SizedBox(
       height: 30,
       child: ListView.separated(
+        controller: _scrollController,
         scrollDirection: Axis.horizontal,
-        itemCount: segments.length + 1,
+        itemCount: widget.segments.length + 1,
         separatorBuilder: (_, _) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Icon(
@@ -2249,8 +2391,8 @@ class _BreadcrumbStrip extends StatelessWidget {
         ),
         itemBuilder: (context, index) {
           final isRoot = index == 0;
-          final isCurrent = index == segments.length;
-          final label = isRoot ? rootLabel : segments[index - 1];
+          final isCurrent = index == widget.segments.length;
+          final label = isRoot ? widget.rootLabel : widget.segments[index - 1];
           return Material(
             color: isCurrent
                 ? tokens.brandSoft
@@ -2258,7 +2400,7 @@ class _BreadcrumbStrip extends StatelessWidget {
             borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
             child: InkWell(
               borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-              onTap: isCurrent ? null : () => onSelectDepth(index - 1),
+              onTap: isCurrent ? null : () => widget.onSelectDepth(index - 1),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 11),
                 child: Row(
@@ -2287,48 +2429,6 @@ class _BreadcrumbStrip extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _ParentFolderCard extends StatelessWidget {
-  const _ParentFolderCard({
-    required this.label,
-    required this.onTap,
-  });
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.cloudAir;
-    return CloudAirCard(
-      radius: CloudAirTokens.radiusItem,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            children: [
-              Icon(
-                LucideIcons.cornerLeftUp,
-                size: 16,
-                color: tokens.inkSecondary,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.inkSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -2444,7 +2544,6 @@ class _FileGridCard extends StatelessWidget {
               children: [
                 // Upper visual preview canvas (full-bleed thumbnail or centered icon)
                 Expanded(
-                  flex: 57,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
                     child: ClipRRect(
@@ -2477,22 +2576,11 @@ class _FileGridCard extends StatelessWidget {
                             )
                           else if (showStatusBadge)
                             Positioned(
-                              top: 7,
-                              right: 7,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: tokens.surface.withValues(alpha: 0.88),
-                                  borderRadius: BorderRadius.circular(99),
-                                  border: Border.all(color: tokens.hairline),
-                                ),
-                                child: _StatusIndicator(
-                                  badge: statusBadge!,
-                                  compact: true,
-                                ),
+                              top: 9,
+                              right: 9,
+                              child: _StatusIndicator(
+                                badge: statusBadge!,
+                                compact: true,
                               ),
                             ),
                         ],
@@ -2501,69 +2589,64 @@ class _FileGridCard extends StatelessWidget {
                   ),
                 ),
 
-                // Lower compact metadata section
-                Expanded(
-                  flex: 43,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(11, 8, 6, 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Flexible(
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 5),
+                // Lower compact single-line metadata section (preserves extension)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 9, 6, 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(right: 5),
+                        child: _SingleLineFileName(
+                          name: entry.name,
+                          isDir: entry.isDir,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                            color: tokens.ink,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Expanded(
                             child: Text(
-                              entry.name,
-                              maxLines: 2,
+                              entry.isDir
+                                  ? Formatters.relativeDateTime(
+                                      entry.modifiedAt,
+                                      isZh: isZh,
+                                    )
+                                  : Formatters.fileSize(entry.size),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                height: 1.25,
-                                color: tokens.ink,
+                                fontSize: 11,
+                                color: tokens.inkSecondary,
                               ),
                             ),
                           ),
-                        ),
-                        const Spacer(),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.isDir
-                                    ? Formatters.relativeDateTime(
-                                        entry.modifiedAt,
-                                        isZh: isZh,
-                                      )
-                                    : Formatters.fileSize(entry.size),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: tokens.inkSecondary,
-                                ),
-                              ),
-                            ),
-                            if (!selectionMode)
-                              Tooltip(
-                                message: l10n.filesMoreActionsTooltip,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: onSecondaryAction,
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Icon(
-                                      LucideIcons.ellipsis,
-                                      size: 15,
-                                      color: tokens.inkTertiary,
-                                    ),
+                          if (!selectionMode)
+                            Tooltip(
+                              message: l10n.filesMoreActionsTooltip,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: onSecondaryAction,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: Icon(
+                                    LucideIcons.ellipsis,
+                                    size: 15,
+                                    color: tokens.inkTertiary,
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
-                      ],
-                    ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -2571,6 +2654,63 @@ class _FileGridCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Renders a crisp single-line file or folder name that truncates long file
+/// stems with an ellipsis while keeping the trailing extension (e.g. `.mp3`)
+/// always visible.
+class _SingleLineFileName extends StatelessWidget {
+  const _SingleLineFileName({
+    required this.name,
+    required this.isDir,
+    required this.style,
+  });
+
+  final String name;
+  final bool isDir;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDir) {
+      final dot = name.lastIndexOf('.');
+      final extLen = dot > 0 ? name.length - dot : 0;
+      if (dot > 0 && extLen >= 2 && extLen <= 9) {
+        final ext = name.substring(dot);
+        if (!ext.contains(' ')) {
+          final stem = name.substring(0, dot);
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  stem,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              Text(
+                ext,
+                maxLines: 1,
+                softWrap: false,
+                style: style,
+              ),
+            ],
+          );
+        }
+      }
+    }
+
+    return Text(
+      name,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: style,
     );
   }
 }
@@ -2594,11 +2734,19 @@ class _StatusIndicator extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 6,
-            height: 6,
+            width: compact ? 7.5 : 6,
+            height: compact ? 7.5 : 6,
             decoration: BoxDecoration(
               color: tokens.successDot,
               shape: BoxShape.circle,
+              boxShadow: compact
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.14),
+                        blurRadius: 3,
+                      ),
+                    ]
+                  : null,
             ),
           ),
           if (!compact) ...[
@@ -2620,7 +2768,19 @@ class _StatusIndicator extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.link2, size: 12, color: tokens.inkSecondary),
+          Icon(
+            LucideIcons.link2,
+            size: compact ? 13 : 12,
+            color: tokens.inkSecondary,
+            shadows: compact
+                ? [
+                    Shadow(
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 3,
+                    ),
+                  ]
+                : null,
+          ),
           if (!compact) ...[
             const SizedBox(width: 3),
             Text(
@@ -2723,7 +2883,7 @@ class _SkeletonFileList extends StatelessWidget {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 0.88,
+          childAspectRatio: 0.98,
         ),
         itemBuilder: (_, _) => CloudAirCard(
           radius: 16,
@@ -2731,7 +2891,6 @@ class _SkeletonFileList extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                flex: 57,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
                   child: Container(
@@ -2751,32 +2910,30 @@ class _SkeletonFileList extends StatelessWidget {
                   ),
                 ),
               ),
-              Expanded(
-                flex: 43,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 12,
-                        width: 96,
-                        decoration: BoxDecoration(
-                          color: tokens.surfaceVariant,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 12,
+                      width: 96,
+                      decoration: BoxDecoration(
+                        color: tokens.surfaceVariant,
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      const Spacer(),
-                      Container(
-                        height: 10,
-                        width: 56,
-                        decoration: BoxDecoration(
-                          color: tokens.surfaceVariant.withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      height: 10,
+                      width: 56,
+                      decoration: BoxDecoration(
+                        color: tokens.surfaceVariant.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],

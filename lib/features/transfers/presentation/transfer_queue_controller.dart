@@ -451,13 +451,18 @@ class TransferQueueController extends Notifier<TransferQueueState> {
         ),
       );
 
-      // Refresh directory if an upload finished in the currently viewed folder
+      // Invalidate cached listing for uploaded folder; refresh immediately if active.
       if (task.parsedDirection == TransferDirection.upload) {
+        final filesNotifier = ref.read(filesControllerProvider.notifier);
+        filesNotifier.invalidateDirectoryCache(
+          storageId: task.storageId,
+          path: task.remotePath,
+        );
         final filesState = ref.read(filesControllerProvider);
         if (filesState.selectedStorage?.id == task.storageId &&
             _trimSlashes(filesState.currentPath) ==
                 _trimSlashes(task.remotePath)) {
-          unawaited(ref.read(filesControllerProvider.notifier).refresh());
+          unawaited(filesNotifier.refresh());
         }
       }
     } on DioException catch (err) {

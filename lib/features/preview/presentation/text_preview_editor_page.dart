@@ -367,20 +367,10 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
                   icon: const Icon(LucideIcons.copy, size: 18),
                 ),
                 if (_canEdit)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                      ),
-                      onPressed: () => setState(() => _editing = true),
-                      icon: const Icon(LucideIcons.pencil, size: 15),
-                      label: Text(
-                        l10n.previewEditAction,
-                        style: const TextStyle(fontSize: 13),
-                      ),
-                    ),
+                  IconButton(
+                    tooltip: l10n.previewEditAction,
+                    onPressed: () => setState(() => _editing = true),
+                    icon: const Icon(LucideIcons.pencil, size: 18),
                   ),
               ] else
                 Padding(

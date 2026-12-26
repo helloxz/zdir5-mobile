@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -161,20 +162,66 @@ class FilesState {
   }
 }
 
-/// Manages storage selection, cursor-paginated directory browsing, sorting,
-/// list/grid preferences, multi-select batch operations, clipboard staging,
-/// temporary direct links, and asynchronous archive task polling.
+/// Cached directory listing snapshot stored in memory with LRU eviction.
+class _DirectoryCacheEntry {
+  const _DirectoryCacheEntry({
+    required this.entries,
+    required this.total,
+    required this.nextCursor,
+    required this.cachedAt,
+  });
+
+  final List<FileEntry> entries;
+  final int total;
+  final String? nextCursor;
+  final DateTime cachedAt;
+
+  bool isFresh(DateTime now) =>
+      now.difference(cachedAt) < FilesController.directoryCacheTtl;
+}
+
+/// Cached admin publication/share status snapshot for a single storage.
+class _AdminStatusCacheEntry {
+  const _AdminStatusCacheEntry({
+    required this.statusByPath,
+    required this.cachedAt,
+  });
+
+  final Map<String, EntryStatusBadge> statusByPath;
+  final DateTime cachedAt;
+
+  bool isFresh(DateTime now) =>
+      now.difference(cachedAt) < FilesController.directoryCacheTtl;
+}
+
+/// Manages storage selection, cursor-paginated directory browsing with a
+/// 10-minute in-memory LRU cache (supporting instant navigation, SWR background
+/// revalidation after expiry, pull-to-refresh bypass, and automatic write
+/// invalidation), sorting, list/grid preferences, multi-select batch
+/// operations, clipboard staging, temporary direct links, and archive polling.
 class FilesController extends Notifier<FilesState> {
   static const int _pageSize = 50;
+  static const int _maxCachedDirectories = 50;
   static const Duration _archivePollInterval = Duration(milliseconds: 1200);
+
+  /// Time-to-live for cached directory listings before background revalidation.
+  static const Duration directoryCacheTtl = Duration(minutes: 10);
+
+  /// Overridable clock hook used by unit tests to verify cache expiry/SWR.
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
 
   int _requestGeneration = 0;
   Timer? _archivePollTimer;
+  final LinkedHashMap<String, _DirectoryCacheEntry> _dirCache =
+      LinkedHashMap<String, _DirectoryCacheEntry>();
+  final Map<String, _AdminStatusCacheEntry> _adminStatusCache = {};
 
   @override
   FilesState build() {
     ref.onDispose(_stopArchivePolling);
     _stopArchivePolling();
+    _clearAllCaches();
 
     final prefs = ref.read(preferencesServiceProvider);
     final auth = ref.watch(authControllerProvider);
@@ -191,6 +238,71 @@ class FilesController extends Notifier<FilesState> {
     }
 
     return initial;
+  }
+
+  void _clearAllCaches() {
+    _dirCache.clear();
+    _adminStatusCache.clear();
+  }
+
+  /// Invalidates cached directory listings for [storageId] at [path] across all
+  /// sort orders. When [includeDescendants] is `true`, nested subdirectories
+  /// under [path] are invalidated as well (used after directory moves/deletes).
+  void invalidateDirectoryCache({
+    required int storageId,
+    required String path,
+    bool includeDescendants = false,
+  }) {
+    final serverId = ref.read(authControllerProvider).server?.id;
+    if (serverId == null) return;
+    final clean = _cleanPath(path);
+    final prefix = '$serverId|$storageId|';
+
+    _dirCache.removeWhere((key, _) {
+      if (!key.startsWith(prefix)) return false;
+      final parts = key.split('|');
+      if (parts.length < 5) return false;
+      final cachedPath = parts[2];
+      if (cachedPath == clean) return true;
+      if (includeDescendants) {
+        if (clean.isEmpty) return true;
+        return cachedPath.startsWith('$clean/');
+      }
+      return false;
+    });
+  }
+
+  void _invalidateAdminStatusCache({
+    required int serverId,
+    required int storageId,
+  }) {
+    _adminStatusCache.remove('$serverId|$storageId');
+  }
+
+  String _dirCacheKey({
+    required int serverId,
+    required int storageId,
+    required String path,
+    required FileSortField sort,
+    required SortOrder order,
+  }) {
+    return '$serverId|$storageId|${_cleanPath(path)}|${sort.wireValue}|${order.wireValue}';
+  }
+
+  _DirectoryCacheEntry? _readDirCache(String key) {
+    final entry = _dirCache.remove(key);
+    if (entry != null) {
+      _dirCache[key] = entry;
+    }
+    return entry;
+  }
+
+  void _writeDirCache(String key, _DirectoryCacheEntry entry) {
+    _dirCache.remove(key);
+    _dirCache[key] = entry;
+    while (_dirCache.length > _maxCachedDirectories) {
+      _dirCache.remove(_dirCache.keys.first);
+    }
   }
 
   void _stopArchivePolling() {
@@ -306,10 +418,6 @@ class FilesController extends Notifier<FilesState> {
     state = state.copyWith(
       selectedStorage: storage,
       currentPath: '',
-      entries: const [],
-      total: 0,
-      clearNextCursor: true,
-      statusByPath: const {},
       selectionMode: false,
       selectedPaths: const {},
       clearClipboard: true,
@@ -322,6 +430,7 @@ class FilesController extends Notifier<FilesState> {
       path: '',
       refresh: false,
       reloadAdminStatus: true,
+      useCache: true,
     );
   }
 
@@ -333,16 +442,18 @@ class FilesController extends Notifier<FilesState> {
 
     state = state.copyWith(
       currentPath: cleanPath,
-      entries: const [],
-      total: 0,
-      clearNextCursor: true,
       selectionMode: false,
       selectedPaths: const {},
       clearSelectedEntry: true,
       clearError: true,
     );
 
-    await _loadEntries(storage: storage, path: cleanPath, refresh: false);
+    await _loadEntries(
+      storage: storage,
+      path: cleanPath,
+      refresh: false,
+      useCache: true,
+    );
   }
 
   /// Navigates up one parent level. Returns `true` if navigation occurred.
@@ -370,18 +481,27 @@ class FilesController extends Notifier<FilesState> {
     await openDirectory(segments.sublist(0, depth + 1).join('/'));
   }
 
-  /// Refreshes the active directory (or reloads storages if none loaded yet).
+  /// Refreshes the active directory (bypassing and updating its client cache).
   Future<void> refresh() async {
     final storage = state.selectedStorage;
     if (storage == null) {
       await _loadInitialForSession();
       return;
     }
+    final server = ref.read(authControllerProvider).server;
+    if (server != null) {
+      invalidateDirectoryCache(
+        storageId: storage.id,
+        path: state.currentPath,
+      );
+      _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
+    }
     await _loadEntries(
       storage: storage,
       path: state.currentPath,
       refresh: true,
       reloadAdminStatus: true,
+      useCache: false,
     );
   }
 
@@ -412,8 +532,26 @@ class FilesController extends Notifier<FilesState> {
             cursor: cursor,
           );
       if (gen != _requestGeneration) return;
+      final merged = [...state.entries, ...page.entries];
+      final key = _dirCacheKey(
+        serverId: server.id,
+        storageId: storage.id,
+        path: state.currentPath,
+        sort: state.sortField,
+        order: state.sortOrder,
+      );
+      final existing = _readDirCache(key);
+      _writeDirCache(
+        key,
+        _DirectoryCacheEntry(
+          entries: List<FileEntry>.unmodifiable(merged),
+          total: page.total,
+          nextCursor: page.hasMore ? page.nextCursor : null,
+          cachedAt: existing?.cachedAt ?? clock(),
+        ),
+      );
       state = state.copyWith(
-        entries: [...state.entries, ...page.entries],
+        entries: merged,
         total: page.total,
         nextCursor: page.nextCursor,
         clearNextCursor: !page.hasMore,
@@ -450,6 +588,7 @@ class FilesController extends Notifier<FilesState> {
         storage: storage,
         path: state.currentPath,
         refresh: false,
+        useCache: true,
       );
     }
   }
@@ -518,10 +657,12 @@ class FilesController extends Notifier<FilesState> {
             storageId: storage.id,
             path: targetPath,
           );
+      invalidateDirectoryCache(storageId: storage.id, path: state.currentPath);
       await _loadEntries(
         storage: storage,
         path: state.currentPath,
         refresh: true,
+        useCache: false,
       );
       return created;
     } finally {
@@ -540,10 +681,12 @@ class FilesController extends Notifier<FilesState> {
             storageId: storage.id,
             path: targetPath,
           );
+      invalidateDirectoryCache(storageId: storage.id, path: state.currentPath);
       await _loadEntries(
         storage: storage,
         path: state.currentPath,
         refresh: true,
+        useCache: false,
       );
       return created;
     } finally {
@@ -568,11 +711,18 @@ class FilesController extends Notifier<FilesState> {
             destination: destination,
             confirmUnpublish: confirmUnpublish,
           );
+      invalidateDirectoryCache(
+        storageId: storage.id,
+        path: state.currentPath,
+        includeDescendants: entry.isDir,
+      );
+      _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
       await _loadEntries(
         storage: storage,
         path: state.currentPath,
         refresh: true,
         reloadAdminStatus: true,
+        useCache: false,
       );
       if (state.selectedEntry?.path == entry.path) {
         state = state.copyWith(selectedEntry: renamed);
@@ -597,11 +747,18 @@ class FilesController extends Notifier<FilesState> {
       if (state.selectedEntry?.path == entry.path) {
         state = state.copyWith(clearSelectedEntry: true);
       }
+      invalidateDirectoryCache(
+        storageId: storage.id,
+        path: state.currentPath,
+        includeDescendants: entry.isDir,
+      );
+      _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
       await _loadEntries(
         storage: storage,
         path: state.currentPath,
         refresh: true,
         reloadAdminStatus: true,
+        useCache: false,
       );
     } finally {
       state = state.copyWith(operating: false);
@@ -669,11 +826,24 @@ class FilesController extends Notifier<FilesState> {
       if (result.succeeded > 0 || !result.hasFailures) {
         state = state.copyWith(clearClipboard: true);
       }
+      final movedDirs = clip.operation == BatchTransferOperation.move &&
+          clip.entries.any((e) => e.isDir);
+      invalidateDirectoryCache(
+        storageId: storage.id,
+        path: clip.sourceDir,
+        includeDescendants: movedDirs,
+      );
+      invalidateDirectoryCache(
+        storageId: storage.id,
+        path: state.currentPath,
+      );
+      _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
       await _loadEntries(
         storage: storage,
         path: state.currentPath,
         refresh: true,
         reloadAdminStatus: true,
+        useCache: false,
       );
       return result;
     } finally {
@@ -703,11 +873,18 @@ class FilesController extends Notifier<FilesState> {
         selectedPaths: const {},
         clearSelectedEntry: true,
       );
+      invalidateDirectoryCache(
+        storageId: storage.id,
+        path: state.currentPath,
+        includeDescendants: hasDirs,
+      );
+      _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
       await _loadEntries(
         storage: storage,
         path: state.currentPath,
         refresh: true,
         reloadAdminStatus: true,
+        useCache: false,
       );
       return result;
     } finally {
@@ -799,13 +976,20 @@ class FilesController extends Notifier<FilesState> {
         state = state.copyWith(activeArchiveTask: latest);
         if (latest.status.isTerminal) {
           _stopArchivePolling();
-          if (latest.status == ArchiveTaskStatus.completed &&
-              state.selectedStorage?.id == latest.storageId) {
-            await _loadEntries(
-              storage: state.selectedStorage!,
+          if (latest.status == ArchiveTaskStatus.completed) {
+            invalidateDirectoryCache(
+              storageId: latest.storageId,
               path: state.currentPath,
-              refresh: true,
+              includeDescendants: true,
             );
+            if (state.selectedStorage?.id == latest.storageId) {
+              await _loadEntries(
+                storage: state.selectedStorage!,
+                path: state.currentPath,
+                refresh: true,
+                useCache: false,
+              );
+            }
           }
         }
       } catch (_) {
@@ -828,17 +1012,91 @@ class FilesController extends Notifier<FilesState> {
     required String path,
     required bool refresh,
     bool reloadAdminStatus = false,
+    bool useCache = false,
   }) async {
     final auth = ref.read(authControllerProvider);
     final server = auth.server;
     if (server == null) return;
 
-    final gen = ++_requestGeneration;
-    state = state.copyWith(
-      loadingEntries: true,
-      loadingMore: false,
-      clearError: true,
+    final now = clock();
+    final cacheKey = _dirCacheKey(
+      serverId: server.id,
+      storageId: storage.id,
+      path: path,
+      sort: state.sortField,
+      order: state.sortOrder,
     );
+    final statusCacheKey = '${server.id}|${storage.id}';
+    final cachedDir = useCache ? _readDirCache(cacheKey) : null;
+    final cachedStatus = auth.isAdmin ? _adminStatusCache[statusCacheKey] : null;
+    final hasFreshStatus = cachedStatus != null && cachedStatus.isFresh(now);
+
+    // 1. Fresh cache hit (< 10 min): display instantaneously with zero API calls.
+    if (cachedDir != null && cachedDir.isFresh(now)) {
+      final gen = ++_requestGeneration;
+      final needAdminStatusFetch =
+          auth.isAdmin && reloadAdminStatus && !hasFreshStatus;
+      state = state.copyWith(
+        entries: cachedDir.entries,
+        total: cachedDir.total,
+        nextCursor: cachedDir.nextCursor,
+        clearNextCursor:
+            cachedDir.nextCursor == null || cachedDir.nextCursor!.isEmpty,
+        statusByPath: auth.isAdmin
+            ? (cachedStatus?.statusByPath ?? state.statusByPath)
+            : const {},
+        loadingEntries: false,
+        loadingMore: false,
+        clearError: true,
+      );
+      if (needAdminStatusFetch) {
+        unawaited(
+          _refreshAdminStatusSilently(
+            gen: gen,
+            server: server,
+            storage: storage,
+          ),
+        );
+      }
+      return;
+    }
+
+    // 2. Stale cache hit (>= 10 min): show cached entries immediately (SWR)
+    //    and revalidate silently in the background without skeleton flicker.
+    final isStaleWhileRevalidate = cachedDir != null;
+    final gen = ++_requestGeneration;
+    if (isStaleWhileRevalidate) {
+      state = state.copyWith(
+        entries: cachedDir.entries,
+        total: cachedDir.total,
+        nextCursor: cachedDir.nextCursor,
+        clearNextCursor:
+            cachedDir.nextCursor == null || cachedDir.nextCursor!.isEmpty,
+        statusByPath: auth.isAdmin
+            ? (cachedStatus?.statusByPath ?? state.statusByPath)
+            : const {},
+        loadingEntries: false,
+        loadingMore: false,
+        clearError: true,
+      );
+    } else if (!refresh) {
+      state = state.copyWith(
+        entries: const [],
+        total: 0,
+        clearNextCursor: true,
+        statusByPath:
+            auth.isAdmin && reloadAdminStatus ? const {} : state.statusByPath,
+        loadingEntries: true,
+        loadingMore: false,
+        clearError: true,
+      );
+    } else {
+      state = state.copyWith(
+        loadingEntries: true,
+        loadingMore: false,
+        clearError: true,
+      );
+    }
 
     final repo = ref.read(filesRepositoryProvider);
     try {
@@ -852,8 +1110,11 @@ class FilesController extends Notifier<FilesState> {
         refresh: refresh,
       );
 
+      final shouldFetchAdminStatus = auth.isAdmin &&
+          (reloadAdminStatus || isStaleWhileRevalidate) &&
+          (refresh || !hasFreshStatus);
       final Future<Map<String, EntryStatusBadge>>? statusFuture =
-          (auth.isAdmin && reloadAdminStatus)
+          shouldFetchAdminStatus
               ? repo.fetchAdminStatusMap(
                   server: server,
                   storageId: storage.id,
@@ -864,12 +1125,31 @@ class FilesController extends Notifier<FilesState> {
               : null;
 
       final page = await pageFuture;
-      final statusMap =
-          statusFuture != null ? await statusFuture : state.statusByPath;
+      final statusMap = statusFuture != null
+          ? await statusFuture
+          : (cachedStatus?.statusByPath ?? state.statusByPath);
 
       if (gen != _requestGeneration) return;
+      final fetchedAt = clock();
+      final immutableEntries = List<FileEntry>.unmodifiable(page.entries);
+      _writeDirCache(
+        cacheKey,
+        _DirectoryCacheEntry(
+          entries: immutableEntries,
+          total: page.total,
+          nextCursor: page.hasMore ? page.nextCursor : null,
+          cachedAt: fetchedAt,
+        ),
+      );
+      if (auth.isAdmin && statusFuture != null) {
+        _adminStatusCache[statusCacheKey] = _AdminStatusCacheEntry(
+          statusByPath: Map<String, EntryStatusBadge>.unmodifiable(statusMap),
+          cachedAt: fetchedAt,
+        );
+      }
+
       state = state.copyWith(
-        entries: page.entries,
+        entries: immutableEntries,
         total: page.total,
         nextCursor: page.nextCursor,
         clearNextCursor: !page.hasMore,
@@ -879,16 +1159,42 @@ class FilesController extends Notifier<FilesState> {
       );
     } on ApiException catch (err) {
       if (gen != _requestGeneration) return;
+      if (isStaleWhileRevalidate) return;
       state = state.copyWith(
         loadingEntries: false,
         errorKey: err.errorKey,
       );
     } catch (_) {
       if (gen != _requestGeneration) return;
+      if (isStaleWhileRevalidate) return;
       state = state.copyWith(
         loadingEntries: false,
         errorKey: 'ui.errors.network',
       );
+    }
+  }
+
+  Future<void> _refreshAdminStatusSilently({
+    required int gen,
+    required dynamic server,
+    required StorageInfo storage,
+  }) async {
+    try {
+      final statusMap = await ref.read(filesRepositoryProvider).fetchAdminStatusMap(
+            server: server,
+            storageId: storage.id,
+            includePublic: storage.capabilities.public,
+            includeShares: storage.capabilities.share && (state.isPro ?? true),
+          );
+      if (gen != _requestGeneration) return;
+      final key = '${server.id}|${storage.id}';
+      _adminStatusCache[key] = _AdminStatusCacheEntry(
+        statusByPath: Map<String, EntryStatusBadge>.unmodifiable(statusMap),
+        cachedAt: clock(),
+      );
+      state = state.copyWith(statusByPath: statusMap);
+    } catch (_) {
+      // Non-fatal background status refresh failure.
     }
   }
 

@@ -277,5 +277,70 @@ void main() {
       await container.read(filesControllerProvider.notifier).jumpToBreadcrumb(-1);
       expect(container.read(filesControllerProvider).currentPath, '');
     });
+
+    test(
+        'uses 10-minute LRU directory cache, bypasses on refresh, and revalidates after expiry',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fakeRepo = _FakeFilesRepository();
+      var fakeNow = DateTime(2026, 12, 26, 12, 0, 0);
+      FilesController.clock = () => fakeNow;
+      addTearDown(() => FilesController.clock = DateTime.now);
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          filesRepositoryProvider.overrideWithValue(fakeRepo),
+          authControllerProvider.overrideWith(
+            () => _FixedAuthController(
+              AuthState(
+                status: AuthStatus.authenticated,
+                server: sampleServer,
+                user: const AuthUser(
+                  username: 'admin',
+                  role: UserRole.admin,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(filesControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final notifier = container.read(filesControllerProvider.notifier);
+
+      expect(fakeRepo.requestedPaths, ['1::p1']);
+      await notifier.loadMore();
+      expect(container.read(filesControllerProvider).entries.length, 2);
+
+      // Visit child folder, then return to root within 10 minutes -> fresh cache hit.
+      await notifier.openDirectory('docs');
+      expect(fakeRepo.requestedPaths, ['1::p1', '1::next_page', '1:docs:p1']);
+
+      fakeNow = fakeNow.add(const Duration(minutes: 5));
+      await notifier.goUp();
+      expect(container.read(filesControllerProvider).currentPath, '');
+      // No additional network call for root, and paginated items stay intact.
+      expect(fakeRepo.requestedPaths, ['1::p1', '1::next_page', '1:docs:p1']);
+      expect(container.read(filesControllerProvider).entries.length, 2);
+
+      // Pull-to-refresh forces a fresh backend call for the active path.
+      await notifier.refresh();
+      expect(
+        fakeRepo.requestedPaths,
+        ['1::p1', '1::next_page', '1:docs:p1', '1::p1'],
+      );
+
+      // After 10 minutes TTL expires, revisiting `docs` triggers SWR revalidation.
+      fakeNow = fakeNow.add(const Duration(minutes: 11));
+      await notifier.openDirectory('docs');
+      expect(
+        fakeRepo.requestedPaths,
+        ['1::p1', '1::next_page', '1:docs:p1', '1::p1', '1:docs:p1'],
+      );
+    });
   });
 }
