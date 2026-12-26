@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -58,15 +56,13 @@ class AudioMiniPlayerBar extends ConsumerWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            decoration: BoxDecoration(
-              color: tokens.navGlass,
-              borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
-              border: Border.all(color: tokens.hairline),
-            ),
-            child: Material(
+        child: Container(
+          decoration: BoxDecoration(
+            color: tokens.navGlass,
+            borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
+            border: Border.all(color: tokens.hairline),
+          ),
+          child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
@@ -267,7 +263,6 @@ class AudioMiniPlayerBar extends ConsumerWidget {
               ),
             ),
           ),
-        ),
       ),
     );
   }

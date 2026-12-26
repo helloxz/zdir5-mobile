@@ -55,7 +55,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   static const double _swipeMaxOffset = 92.0;
 
   final _scrollController = ScrollController();
-  double _swipeDx = 0;
+  final _swipeDxNotifier = ValueNotifier<double>(0);
   bool _swipeHapticFired = false;
   bool _isScrolled = false;
 
@@ -69,6 +69,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _swipeDxNotifier.dispose();
     super.dispose();
   }
 
@@ -86,44 +87,42 @@ class _FilesPageState extends ConsumerState<FilesPage> {
 
   void _onSwipeBackStart(DragStartDetails details) {
     _swipeHapticFired = false;
-    if (_swipeDx != 0) {
-      setState(() => _swipeDx = 0);
+    if (_swipeDxNotifier.value != 0) {
+      _swipeDxNotifier.value = 0;
     }
   }
 
   void _onSwipeBackUpdate(DragUpdateDetails details) {
-    final next = (_swipeDx + details.delta.dx).clamp(0.0, _swipeMaxOffset);
+    final current = _swipeDxNotifier.value;
+    final next = (current + details.delta.dx).clamp(0.0, _swipeMaxOffset);
     if (next >= _swipeTriggerDistance && !_swipeHapticFired) {
       _swipeHapticFired = true;
       HapticFeedback.lightImpact();
     } else if (next < _swipeTriggerDistance * 0.8) {
       _swipeHapticFired = false;
     }
-    if (next != _swipeDx) {
-      setState(() => _swipeDx = next);
+    if (next != current) {
+      _swipeDxNotifier.value = next;
     }
   }
 
   void _onSwipeBackEnd(DragEndDetails details) {
+    final dx = _swipeDxNotifier.value;
     final velocity = details.primaryVelocity ?? 0;
     final shouldGoUp =
-        _swipeDx >= _swipeTriggerDistance ||
-        (_swipeDx >= 24 && velocity >= _swipeTriggerVelocity);
-    setState(() {
-      _swipeDx = 0;
-      _swipeHapticFired = false;
-    });
+        dx >= _swipeTriggerDistance ||
+        (dx >= 24 && velocity >= _swipeTriggerVelocity);
+    _swipeHapticFired = false;
+    _swipeDxNotifier.value = 0;
     if (shouldGoUp) {
       ref.read(filesControllerProvider.notifier).goUp();
     }
   }
 
   void _resetSwipeBack() {
-    if (_swipeDx != 0 || _swipeHapticFired) {
-      setState(() {
-        _swipeDx = 0;
-        _swipeHapticFired = false;
-      });
+    _swipeHapticFired = false;
+    if (_swipeDxNotifier.value != 0) {
+      _swipeDxNotifier.value = 0;
     }
   }
 
@@ -1134,19 +1133,26 @@ class _FilesPageState extends ConsumerState<FilesPage> {
               ],
             ),
 
-            // Tactile left-edge feedback pill while right-swiping to parent folder
-            if (canSwipeBack && _swipeDx > 6)
+            // Tactile left-edge feedback pill while right-swiping to parent folder.
+            // Scoped to a ValueListenableBuilder so dragging never rebuilds the list/grid.
+            if (canSwipeBack)
               Positioned(
                 left: 12,
                 top: 0,
                 bottom: 0,
                 child: IgnorePointer(
-                  child: Center(
-                    child: _SwipeBackIndicator(
-                      progress:
-                          (_swipeDx / _swipeTriggerDistance).clamp(0.0, 1.0),
-                      ready: _swipeDx >= _swipeTriggerDistance,
-                    ),
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _swipeDxNotifier,
+                    builder: (_, swipeDx, _) {
+                      if (swipeDx <= 6) return const SizedBox.shrink();
+                      return Center(
+                        child: _SwipeBackIndicator(
+                          progress: (swipeDx / _swipeTriggerDistance)
+                              .clamp(0.0, 1.0),
+                          ready: swipeDx >= _swipeTriggerDistance,
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

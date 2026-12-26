@@ -2,14 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cloud_air_tokens.dart';
 
-/// Builds Material 3 light and dark [ThemeData] configured with the Cloud Air
-/// design language.
+/// Builds and caches Material 3 light and dark [ThemeData] configured with the
+/// Cloud Air design language.
 abstract final class CloudAirTheme {
-  /// Light theme instance.
-  static ThemeData light() => _build(Brightness.light, CloudAirTokens.light);
+  static final ThemeData _light = _build(Brightness.light, CloudAirTokens.light);
+  static final ThemeData _dark = _build(Brightness.dark, CloudAirTokens.dark);
 
-  /// Dark theme instance.
-  static ThemeData dark() => _build(Brightness.dark, CloudAirTokens.dark);
+  /// Cached light theme instance.
+  static ThemeData light() => _light;
+
+  /// Cached dark theme instance.
+  static ThemeData dark() => _dark;
 
   static ThemeData _build(Brightness brightness, CloudAirTokens tokens) {
     final isDark = brightness == Brightness.dark;

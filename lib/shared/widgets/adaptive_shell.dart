@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -137,34 +135,31 @@ class _PhoneFloatingNavShell extends StatelessWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.navGlass,
-                      borderRadius:
-                          BorderRadius.circular(CloudAirTokens.radiusPill),
-                      border: Border.all(color: tokens.hairline),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        for (final dest in destinations)
-                          _FloatingNavItem(
-                            icon: dest.iconForRole(role),
-                            label: dest.labelForRole(l10n, role),
-                            selected: dest == currentDestination,
-                            badgeCount: dest == AppDestination.transfers
-                                ? transferBadgeCount
-                                : 0,
-                            onTap: () => onSelectDestination(dest),
-                          ),
-                      ],
-                    ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.navGlass,
+                    borderRadius:
+                        BorderRadius.circular(CloudAirTokens.radiusPill),
+                    border: Border.all(color: tokens.hairline),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      for (final dest in destinations)
+                        _FloatingNavItem(
+                          icon: dest.iconForRole(role),
+                          label: dest.labelForRole(l10n, role),
+                          selected: dest == currentDestination,
+                          badgeCount: dest == AppDestination.transfers
+                              ? transferBadgeCount
+                              : 0,
+                          onTap: () => onSelectDestination(dest),
+                        ),
+                    ],
                   ),
                 ),
               ),

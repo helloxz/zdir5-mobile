@@ -42,6 +42,7 @@ class FileSearchPage extends ConsumerStatefulWidget {
 class _FileSearchPageState extends ConsumerState<FileSearchPage> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
+  late final Stream<List<SearchHistory>> _historyStream;
 
   bool _searching = false;
   bool _hasSearched = false;
@@ -49,6 +50,13 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
   FileSearchResult? _result;
   String? _errorKey;
   int _searchGen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _historyStream =
+        ref.read(appDatabaseProvider).watchSearchHistory(widget.server.id);
+  }
 
   @override
   void dispose() {
@@ -158,7 +166,6 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
                             autofocus: true,
                             textInputAction: TextInputAction.search,
                             onSubmitted: _executeSearch,
-                            onChanged: (_) => setState(() {}),
                             decoration: InputDecoration(
                               hintText: l10n.filesSearchHint,
                               filled: false,
@@ -174,16 +181,23 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
                                 size: 17,
                                 color: tokens.inkSecondary,
                               ),
-                              suffixIcon: _controller.text.isNotEmpty
-                                  ? IconButton(
-                                      onPressed: _clearSearch,
-                                      icon: Icon(
-                                        LucideIcons.x,
-                                        size: 16,
-                                        color: tokens.inkSecondary,
-                                      ),
-                                    )
-                                  : null,
+                              suffixIcon:
+                                  ValueListenableBuilder<TextEditingValue>(
+                                valueListenable: _controller,
+                                builder: (_, value, _) {
+                                  if (value.text.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return IconButton(
+                                    onPressed: _clearSearch,
+                                    icon: Icon(
+                                      LucideIcons.x,
+                                      size: 16,
+                                      color: tokens.inkSecondary,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -224,10 +238,10 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
   Widget _buildHistoryView(BuildContext context) {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
-    final db = ref.watch(appDatabaseProvider);
+    final db = ref.read(appDatabaseProvider);
 
     return StreamBuilder<List<SearchHistory>>(
-      stream: db.watchSearchHistory(widget.server.id),
+      stream: _historyStream,
       builder: (context, snapshot) {
         final history = snapshot.data ?? const [];
         if (history.isEmpty) {
@@ -362,129 +376,169 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      children: [
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return CustomScrollView(
+      slivers: [
         if (res != null && (res.truncated || res.incomplete))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: BoxDecoration(
-                color: tokens.warning.withValues(alpha: 0.13),
-                borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
-              ),
-              child: Text(
-                res.truncated
-                    ? l10n.filesSearchTruncated
-                    : l10n.filesSearchIncomplete,
-                style: TextStyle(fontSize: 12, color: tokens.warning),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            sliver: SliverToBoxAdapter(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: tokens.warning.withValues(alpha: 0.13),
+                  borderRadius:
+                      BorderRadius.circular(CloudAirTokens.radiusItem),
+                ),
+                child: Text(
+                  res.truncated
+                      ? l10n.filesSearchTruncated
+                      : l10n.filesSearchIncomplete,
+                  style: TextStyle(fontSize: 12, color: tokens.warning),
+                ),
               ),
             ),
           ),
-        CloudAirCard(
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          sliver: SliverList.builder(
             itemCount: entries.length,
-            separatorBuilder: (_, _) =>
-                Divider(height: 1, color: tokens.hairline),
             itemBuilder: (context, index) {
               final entry = entries[index];
+              final isFirst = index == 0;
+              final isLast = index == entries.length - 1;
+              final radius = BorderRadius.vertical(
+                top: isFirst
+                    ? const Radius.circular(CloudAirTokens.radiusCard)
+                    : Radius.zero,
+                bottom: isLast
+                    ? const Radius.circular(CloudAirTokens.radiusCard)
+                    : Radius.zero,
+              );
               final parentLabel =
                   entry.parentPath.isEmpty ? '/' : '/${entry.parentPath}';
               final meta = entry.isDir
                   ? parentLabel
                   : '$parentLabel · ${Formatters.fileSize(entry.size)} · ${Formatters.relativeDateTime(entry.modifiedAt, isZh: isZh)}';
-              return InkWell(
-                onTap: () {
-                  if (entry.isDir) {
-                    Navigator.of(context).pop(entry.path);
-                  } else if (widget.storage.capabilities.preview &&
-                      PreviewClassifier.classify(entry).isSupported) {
-                    PreviewLauncher.openPreview(
-                      context: context,
-                      server: widget.server,
-                      storageId: widget.storage.id,
-                      entry: entry,
-                      capabilities: widget.storage.capabilities,
-                      siblingEntries: entries,
-                    );
-                  } else {
-                    FileDetailPanel.showBottomSheet(
-                      context: context,
-                      entry: entry,
-                      server: widget.server,
-                      storageId: widget.storage.id,
-                      isAdmin: widget.isAdmin,
-                      capabilities: widget.storage.capabilities,
-                      actions: FileEntryActions(
-                        onOpenExternal: () =>
-                            PreviewLauncher.downloadAndDispatch(
-                          context: context,
-                          ref: ref,
-                          server: widget.server,
-                          storageId: widget.storage.id,
-                          entry: entry,
-                          share: false,
-                        ),
-                        onShareFile: () => PreviewLauncher.downloadAndDispatch(
-                          context: context,
-                          ref: ref,
-                          server: widget.server,
-                          storageId: widget.storage.id,
-                          entry: entry,
-                          share: true,
-                        ),
-                      ),
-                    );
-                  }
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+              return Container(
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  borderRadius: radius,
+                  border: Border(
+                    top: isFirst && isDark
+                        ? BorderSide(color: tokens.hairline)
+                        : BorderSide.none,
+                    left: isDark
+                        ? BorderSide(color: tokens.hairline)
+                        : BorderSide.none,
+                    right: isDark
+                        ? BorderSide(color: tokens.hairline)
+                        : BorderSide.none,
+                    bottom: isLast
+                        ? (isDark
+                            ? BorderSide(color: tokens.hairline)
+                            : BorderSide.none)
+                        : BorderSide(color: tokens.hairline),
                   ),
-                  child: Row(
-                    children: [
-                      FileThumbnailBadge(
-                        entry: entry,
-                        server: widget.server,
-                        storageId: widget.storage.id,
-                        size: 40,
-                        iconSize: 19,
-                        radius: 13,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _HighlightedName(
-                              text: entry.name,
-                              query: _activeQuery,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              meta,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: tokens.inkSecondary,
+                ),
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        if (entry.isDir) {
+                          Navigator.of(context).pop(entry.path);
+                        } else if (widget.storage.capabilities.preview &&
+                            PreviewClassifier.classify(entry).isSupported) {
+                          PreviewLauncher.openPreview(
+                            context: context,
+                            server: widget.server,
+                            storageId: widget.storage.id,
+                            entry: entry,
+                            capabilities: widget.storage.capabilities,
+                            siblingEntries: entries,
+                          );
+                        } else {
+                          FileDetailPanel.showBottomSheet(
+                            context: context,
+                            entry: entry,
+                            server: widget.server,
+                            storageId: widget.storage.id,
+                            isAdmin: widget.isAdmin,
+                            capabilities: widget.storage.capabilities,
+                            actions: FileEntryActions(
+                              onOpenExternal: () =>
+                                  PreviewLauncher.downloadAndDispatch(
+                                context: context,
+                                ref: ref,
+                                server: widget.server,
+                                storageId: widget.storage.id,
+                                entry: entry,
+                                share: false,
                               ),
+                              onShareFile: () =>
+                                  PreviewLauncher.downloadAndDispatch(
+                                context: context,
+                                ref: ref,
+                                server: widget.server,
+                                storageId: widget.storage.id,
+                                entry: entry,
+                                share: true,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          children: [
+                            FileThumbnailBadge(
+                              entry: entry,
+                              server: widget.server,
+                              storageId: widget.storage.id,
+                              size: 40,
+                              iconSize: 19,
+                              radius: 13,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _HighlightedName(
+                                    text: entry.name,
+                                    query: _activeQuery,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    meta,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: tokens.inkSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              entry.isDir
+                                  ? LucideIcons.chevronRight
+                                  : LucideIcons.ellipsis,
+                              size: 16,
+                              color: tokens.inkTertiary,
                             ),
                           ],
                         ),
                       ),
-                      Icon(
-                        entry.isDir
-                            ? LucideIcons.chevronRight
-                            : LucideIcons.ellipsis,
-                        size: 16,
-                        color: tokens.inkTertiary,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               );

@@ -56,6 +56,14 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
   String _etag = '';
   List<HighlightToken> _highlightTokens = const [];
 
+  String _lastEditorText = '';
+  int _cachedByteCount = 0;
+  bool _cachedDirty = false;
+  String _cachedLineNumbers = '1';
+  TextSpan? _cachedCodeSpan;
+  Brightness? _cachedCodeBrightness;
+  List<HighlightToken>? _cachedCodeTokens;
+
   bool get _isMarkdown =>
       PreviewClassifier.classify(widget.entry) == PreviewKind.markdown;
 
@@ -63,13 +71,12 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
       !_tooLarge &&
       PreviewClassifier.canEditText(widget.entry, widget.capabilities);
 
-  bool get _hasUnsavedChanges =>
-      _editing && _editController.text != _baselineContent;
+  bool get _hasUnsavedChanges => _editing && _cachedDirty;
 
-  int get _currentByteCount => utf8.encode(_editController.text).length;
+  int get _currentByteCount => _cachedByteCount;
 
   bool get _exceedsEditLimit =>
-      _currentByteCount > PreviewClassifier.maxTextPreviewBytes;
+      _cachedByteCount > PreviewClassifier.maxTextPreviewBytes;
 
   @override
   void initState() {
@@ -85,7 +92,29 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
     super.dispose();
   }
 
+  void _syncEditorMetrics(String text) {
+    _lastEditorText = text;
+    _cachedByteCount = utf8.encode(text).length;
+    _cachedDirty = text != _baselineContent;
+  }
+
+  void _updateCachedReadOnlyDerived(
+    String content,
+    List<HighlightToken> tokens,
+  ) {
+    final lineCount = '\n'.allMatches(content).length + 1;
+    _cachedLineNumbers = List.generate(lineCount, (i) => '${i + 1}').join('\n');
+    _highlightTokens = tokens;
+    _cachedCodeSpan = null;
+    _cachedCodeTokens = null;
+  }
+
   void _onEditorTextChanged() {
+    final text = _editController.text;
+    // Ignore cursor/selection-only notifications so caret taps never trigger
+    // full-buffer UTF-8 encoding or widget rebuilds.
+    if (text == _lastEditorText) return;
+    _syncEditorMetrics(text);
     if (_editing && mounted) {
       setState(() {});
     }
@@ -120,8 +149,9 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
       setState(() {
         _baselineContent = payload.content;
         _etag = payload.etag;
+        _updateCachedReadOnlyDerived(payload.content, tokens);
+        _syncEditorMetrics(payload.content);
         _editController.text = payload.content;
-        _highlightTokens = tokens;
         _loading = false;
       });
     } on ApiException catch (err) {
@@ -164,7 +194,8 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
       setState(() {
         _baselineContent = content;
         _etag = res.etag.isNotEmpty ? res.etag : _etag;
-        _highlightTokens = tokens;
+        _updateCachedReadOnlyDerived(content, tokens);
+        _syncEditorMetrics(content);
         _saving = false;
         _didModifyFile = true;
       });
@@ -259,6 +290,7 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
     if (!await _confirmDiscardIfDirty()) return;
     if (!mounted) return;
     setState(() {
+      _syncEditorMetrics(_baselineContent);
       _editController.text = _baselineContent;
       _editing = false;
     });
@@ -593,15 +625,23 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
 
     // Syntax-highlighted code viewer with synchronized line-number gutter
     final brightness = Theme.of(context).brightness;
-    final lineCount = '\n'.allMatches(_baselineContent).length + 1;
-    final lineNumbers =
-        List.generate(lineCount, (i) => '${i + 1}').join('\n');
     final codeStyle = TextStyle(
       fontFamily: 'monospace',
       fontSize: 13,
       height: 1.55,
       color: tokens.ink,
     );
+    if (_cachedCodeSpan == null ||
+        _cachedCodeBrightness != brightness ||
+        !identical(_cachedCodeTokens, _highlightTokens)) {
+      _cachedCodeSpan = CodeHighlighter.buildTextSpan(
+        tokens: _highlightTokens,
+        brightness: brightness,
+        baseStyle: codeStyle,
+      );
+      _cachedCodeBrightness = brightness;
+      _cachedCodeTokens = _highlightTokens;
+    }
 
     return Padding(
       padding: const EdgeInsets.all(14),
@@ -617,7 +657,7 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
                   border: Border(right: BorderSide(color: tokens.hairline)),
                 ),
                 child: Text(
-                  lineNumbers,
+                  _cachedLineNumbers,
                   textAlign: TextAlign.right,
                   style: codeStyle.copyWith(color: tokens.inkTertiary),
                 ),
@@ -626,13 +666,7 @@ class _TextPreviewEditorPageState extends ConsumerState<TextPreviewEditorPage> {
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: SelectableText.rich(
-                    CodeHighlighter.buildTextSpan(
-                      tokens: _highlightTokens,
-                      brightness: brightness,
-                      baseStyle: codeStyle,
-                    ),
-                  ),
+                  child: SelectableText.rich(_cachedCodeSpan!),
                 ),
               ),
             ],
