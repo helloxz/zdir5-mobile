@@ -739,6 +739,7 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
     final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
       builder: (ctx) {

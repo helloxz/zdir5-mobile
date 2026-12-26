@@ -24,6 +24,7 @@ class ServerFormSheet extends ConsumerStatefulWidget {
   static Future<Server?> show(BuildContext context, {Server? existing}) {
     return showModalBottomSheet<Server>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => ServerFormSheet(existing: existing),

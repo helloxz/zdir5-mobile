@@ -28,6 +28,7 @@ class WebDavSettingsSheet extends ConsumerStatefulWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => WebDavSettingsSheet(server: server),

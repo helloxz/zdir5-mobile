@@ -43,7 +43,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loginSubtitle => '连接到你的私有 Zdir5 文件服务';
 
   @override
-  String get serverSectionTitle => '服务器';
+  String get serverSectionTitle => 'Zdir5 服务器';
 
   @override
   String get serverSelectPrompt => '添加或选择一个 Zdir5 服务器';

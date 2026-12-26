@@ -11,7 +11,7 @@
   "roleUser": "User",
   "loginTitle": "Sign in to Zdir5",
   "loginSubtitle": "Connect to your self-hosted Zdir5 instance",
-  "serverSectionTitle": "Server",
+  "serverSectionTitle": "Zdir5 Server",
   "serverSelectPrompt": "Add or select a Zdir5 server",
   "serverManageAction": "Manage",
   "serverAddTitle": "Add Server",

@@ -342,5 +342,95 @@ void main() {
         ['1::p1', '1::next_page', '1:docs:p1', '1::p1', '1:docs:p1'],
       );
     });
+
+    test(
+        'remembers last selected storage per server on cold restart and falls back safely',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final fakeRepo = _FakeFilesRepository();
+
+      // Session 1: admin switches from default storage 1 to storage 2.
+      final container1 = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          filesRepositoryProvider.overrideWithValue(fakeRepo),
+          authControllerProvider.overrideWith(
+            () => _FixedAuthController(
+              AuthState(
+                status: AuthStatus.authenticated,
+                server: sampleServer,
+                user: const AuthUser(
+                  username: 'admin',
+                  role: UserRole.admin,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container1.dispose);
+
+      container1.read(filesControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(container1.read(filesControllerProvider).selectedStorage?.id, 1);
+
+      await container1
+          .read(filesControllerProvider.notifier)
+          .selectStorage(fakeRepo.fakeStorages[1]);
+      expect(container1.read(filesControllerProvider).selectedStorage?.id, 2);
+
+      // Session 2 (cold restart): automatically restores storage 2 at root.
+      final container2 = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          filesRepositoryProvider.overrideWithValue(fakeRepo),
+          authControllerProvider.overrideWith(
+            () => _FixedAuthController(
+              AuthState(
+                status: AuthStatus.authenticated,
+                server: sampleServer,
+                user: const AuthUser(
+                  username: 'admin',
+                  role: UserRole.admin,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container2.dispose);
+
+      container2.read(filesControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(container2.read(filesControllerProvider).selectedStorage?.id, 2);
+      expect(container2.read(filesControllerProvider).currentPath, '');
+
+      // If saved storage ID no longer exists, safely falls back to default (1).
+      await prefs.setInt('pref_last_storage_id_${sampleServer.id}', 999);
+      final container3 = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          filesRepositoryProvider.overrideWithValue(fakeRepo),
+          authControllerProvider.overrideWith(
+            () => _FixedAuthController(
+              AuthState(
+                status: AuthStatus.authenticated,
+                server: sampleServer,
+                user: const AuthUser(
+                  username: 'admin',
+                  role: UserRole.admin,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container3.dispose);
+
+      container3.read(filesControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(container3.read(filesControllerProvider).selectedStorage?.id, 1);
+    });
   });
 }

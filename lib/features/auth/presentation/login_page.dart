@@ -332,17 +332,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           color: tokens.ink,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        server?.baseUrl ??
-                                            l10n.serverSelectPrompt,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: tokens.inkSecondary,
+                                      if (server != null) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          server.baseUrl,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: tokens.inkSecondary,
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -399,7 +400,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                   controller: _passwordController,
                                   enabled: !_submitting,
                                   obscureText: _obscurePassword,
-                                  textInputAction: TextInputAction.next,
+                                  textInputAction: server != null
+                                      ? TextInputAction.next
+                                      : TextInputAction.done,
                                   validator: (v) => (v == null || v.isEmpty)
                                       ? l10n.validationRequired
                                       : null,
@@ -423,58 +426,63 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 14),
 
-                                // Graphical Captcha Row
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: TextFormField(
-                                        controller: _captchaController,
-                                        enabled: !_submitting && server != null,
-                                        autocorrect: false,
-                                        textInputAction: TextInputAction.done,
-                                        onFieldSubmitted: (_) => _submit(server),
-                                        validator: (v) =>
-                                            (v == null || v.trim().isEmpty)
-                                                ? l10n.validationRequired
-                                                : null,
-                                        decoration: InputDecoration(
-                                          labelText: l10n.captchaLabel,
-                                          hintText: l10n.captchaHint,
-                                          prefixIcon: const Icon(
-                                            LucideIcons.shieldCheck,
-                                            size: 18,
+                                if (server != null) ...[
+                                  const SizedBox(height: 14),
+
+                                  // Graphical Captcha Row (shown once a server is selected)
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: TextFormField(
+                                          controller: _captchaController,
+                                          enabled: !_submitting,
+                                          autocorrect: false,
+                                          textInputAction: TextInputAction.done,
+                                          onFieldSubmitted: (_) =>
+                                              _submit(server),
+                                          validator: (v) =>
+                                              (v == null || v.trim().isEmpty)
+                                                  ? l10n.validationRequired
+                                                  : null,
+                                          decoration: InputDecoration(
+                                            labelText: l10n.captchaLabel,
+                                            hintText: l10n.captchaHint,
+                                            prefixIcon: const Icon(
+                                              LucideIcons.shieldCheck,
+                                              size: 18,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    _CaptchaTile(
-                                      loading: _captchaLoading,
-                                      bytes: _captchaBytes,
-                                      hasServer: server != null,
-                                      hasError: _captchaErrorKey != null,
-                                      onTap: server == null || _captchaLoading
-                                          ? null
-                                          : () => _loadCaptcha(server),
+                                      const SizedBox(width: 10),
+                                      _CaptchaTile(
+                                        loading: _captchaLoading,
+                                        bytes: _captchaBytes,
+                                        hasServer: true,
+                                        hasError: _captchaErrorKey != null,
+                                        onTap: _captchaLoading
+                                            ? null
+                                            : () => _loadCaptcha(server),
+                                      ),
+                                    ],
+                                  ),
+
+                                  if (_captchaErrorKey != null) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      BackendErrorMapper.translate(
+                                        _captchaErrorKey!,
+                                        locale,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: tokens.danger,
+                                      ),
                                     ),
                                   ],
-                                ),
-
-                                if (_captchaErrorKey != null) ...[
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    BackendErrorMapper.translate(
-                                      _captchaErrorKey!,
-                                      locale,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: tokens.danger,
-                                    ),
-                                  ),
                                 ],
 
                                 if (_formErrorKey != null) ...[
@@ -636,10 +644,12 @@ class _CaptchaTile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
         child: Container(
-          width: 118,
+          width: 132,
           height: 52,
           decoration: BoxDecoration(
-            color: tokens.surfaceVariant,
+            color: bytes != null
+                ? const Color(0xFFF5F7FB)
+                : tokens.surfaceVariant,
             borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
             border: Border.all(color: tokens.hairline),
           ),
@@ -654,8 +664,8 @@ class _CaptchaTile extends StatelessWidget {
               : bytes != null
                   ? Image.memory(
                       bytes!,
-                      fit: BoxFit.cover,
-                      width: 118,
+                      fit: BoxFit.contain,
+                      width: 132,
                       height: 52,
                       gaplessPlayback: true,
                     )

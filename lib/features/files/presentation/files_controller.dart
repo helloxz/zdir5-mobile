@@ -349,9 +349,13 @@ class FilesController extends Notifier<FilesState> {
       }
       if (gen != _requestGeneration) return;
 
+      final preferredStorageId = user.role.isAdmin
+          ? ref.read(preferencesServiceProvider).getLastStorageId(server.id)
+          : null;
       final selected = _pickInitialStorage(
         storages: storages,
         boundStorageId: user.role.isRegularUser ? user.storageId : null,
+        preferredStorageId: preferredStorageId,
       );
 
       state = state.copyWith(
@@ -394,11 +398,17 @@ class FilesController extends Notifier<FilesState> {
   static StorageInfo? _pickInitialStorage({
     required List<StorageInfo> storages,
     int? boundStorageId,
+    int? preferredStorageId,
   }) {
     if (storages.isEmpty) return null;
     if (boundStorageId != null) {
       for (final s in storages) {
         if (s.id == boundStorageId) return s;
+      }
+    }
+    if (preferredStorageId != null) {
+      for (final s in storages) {
+        if (s.id == preferredStorageId) return s;
       }
     }
     for (final s in storages) {
@@ -407,10 +417,19 @@ class FilesController extends Notifier<FilesState> {
     return storages.first;
   }
 
-  /// Switches the active storage (admin-only action) and resets directory state.
+  /// Switches the active storage (admin-only action), persists the choice per
+  /// server, and resets directory state to the storage root.
   Future<void> selectStorage(StorageInfo storage) async {
     final auth = ref.read(authControllerProvider);
     if (!auth.isAdmin) return;
+    final server = auth.server;
+    if (server != null) {
+      unawaited(
+        ref
+            .read(preferencesServiceProvider)
+            .setLastStorageId(server.id, storage.id),
+      );
+    }
     if (state.selectedStorage?.id == storage.id && state.currentPath.isEmpty) {
       return;
     }

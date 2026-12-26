@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/cloud_air_tokens.dart';
 
-/// Zdir5 rounded brand icon rendered from the bundled app icon asset across
-/// splash, authentication, and tablet navigation surfaces.
+/// Zdir5 smooth squircle brand icon rendered from the bundled app icon asset
+/// across splash, authentication, and tablet navigation surfaces.
 class BrandMark extends StatelessWidget {
   const BrandMark({
     super.key,
@@ -17,26 +17,28 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
-    final radius = size * 0.24;
+    final squircle = ContinuousRectangleBorder(
+      borderRadius: BorderRadius.circular(size * 0.50),
+    );
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final cachePx = (size * dpr).round().clamp(64, 512);
 
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: tokens.brand,
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
+        shape: squircle,
+        shadows: [
           BoxShadow(
-            color: tokens.brand.withValues(alpha: 0.26),
+            color: tokens.brand.withValues(alpha: 0.24),
             blurRadius: size * 0.30,
             offset: Offset(0, size * 0.10),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
+      child: ClipPath(
+        clipper: ShapeBorderClipper(shape: squircle),
         child: Image.asset(
           assetPath,
           width: size,

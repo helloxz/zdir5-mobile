@@ -11,7 +11,7 @@
   "roleUser": "普通用户",
   "loginTitle": "登录 Zdir5",
   "loginSubtitle": "连接到你的私有 Zdir5 文件服务",
-  "serverSectionTitle": "服务器",
+  "serverSectionTitle": "Zdir5 服务器",
   "serverSelectPrompt": "添加或选择一个 Zdir5 服务器",
   "serverManageAction": "管理",
   "serverAddTitle": "添加服务器",

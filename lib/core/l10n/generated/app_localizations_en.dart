@@ -43,7 +43,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginSubtitle => 'Connect to your self-hosted Zdir5 instance';
 
   @override
-  String get serverSectionTitle => 'Server';
+  String get serverSectionTitle => 'Zdir5 Server';
 
   @override
   String get serverSelectPrompt => 'Add or select a Zdir5 server';

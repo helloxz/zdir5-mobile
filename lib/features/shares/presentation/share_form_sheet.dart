@@ -41,6 +41,7 @@ class ShareFormSheet extends ConsumerStatefulWidget {
   }) {
     return showModalBottomSheet<ShareItem>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => ShareFormSheet(
@@ -401,6 +402,7 @@ Future<void> showShareCreatedSheet({
 
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     builder: (ctx) => SafeArea(
       child: Padding(

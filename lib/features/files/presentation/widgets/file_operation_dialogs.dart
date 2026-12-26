@@ -26,6 +26,7 @@ Future<CreateEntryKind?> showCreateMenuSheet({
 
   return showModalBottomSheet<CreateEntryKind>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     builder: (ctx) => SafeArea(
       child: Padding(
@@ -104,24 +105,77 @@ Future<String?> showEntryNameDialog({
   required String confirmLabel,
   String initialValue = '',
   bool selectBaseName = false,
-}) async {
-  final l10n = AppLocalizations.of(context);
-  final controller = TextEditingController(text: initialValue);
-  if (initialValue.isNotEmpty) {
-    final dot = selectBaseName ? initialValue.lastIndexOf('.') : -1;
-    final extent = dot > 0 ? dot : initialValue.length;
-    controller.selection = TextSelection(baseOffset: 0, extentOffset: extent);
-  }
-  final formKey = GlobalKey<FormState>();
-
-  final result = await showDialog<String>(
+}) {
+  return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
+    builder: (_) => _EntryNameDialog(
+      title: title,
+      hint: hint,
+      confirmLabel: confirmLabel,
+      initialValue: initialValue,
+      selectBaseName: selectBaseName,
+    ),
+  );
+}
+
+class _EntryNameDialog extends StatefulWidget {
+  const _EntryNameDialog({
+    required this.title,
+    required this.hint,
+    required this.confirmLabel,
+    required this.initialValue,
+    required this.selectBaseName,
+  });
+
+  final String title;
+  final String hint;
+  final String confirmLabel;
+  final String initialValue;
+  final bool selectBaseName;
+
+  @override
+  State<_EntryNameDialog> createState() => _EntryNameDialogState();
+}
+
+class _EntryNameDialogState extends State<_EntryNameDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+    if (widget.initialValue.isNotEmpty) {
+      final dot =
+          widget.selectBaseName ? widget.initialValue.lastIndexOf('.') : -1;
+      final extent = dot > 0 ? dot : widget.initialValue.length;
+      _controller.selection = TextSelection(baseOffset: 0, extentOffset: extent);
+    }
+  }
+
+  @override
+  void dispose() {
+    // Disposing inside State guarantees the controller outlives the dialog's
+    // exit transition and its TextFormField dependents.
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState?.validate() ?? false) {
+      Navigator.of(context).pop(_controller.text.trim());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
       content: Form(
-        key: formKey,
+        key: _formKey,
         child: TextFormField(
-          controller: controller,
+          controller: _controller,
           autofocus: true,
           textInputAction: TextInputAction.done,
           validator: (raw) {
@@ -135,33 +189,22 @@ Future<String?> showEntryNameDialog({
             }
             return null;
           },
-          onFieldSubmitted: (_) {
-            if (formKey.currentState?.validate() ?? false) {
-              Navigator.of(ctx).pop(controller.text.trim());
-            }
-          },
-          decoration: InputDecoration(hintText: hint),
+          onFieldSubmitted: (_) => _submit(),
+          decoration: InputDecoration(hintText: widget.hint),
         ),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
+          onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancelAction),
         ),
         FilledButton(
-          onPressed: () {
-            if (formKey.currentState?.validate() ?? false) {
-              Navigator.of(ctx).pop(controller.text.trim());
-            }
-          },
-          child: Text(confirmLabel),
+          onPressed: _submit,
+          child: Text(widget.confirmLabel),
         ),
       ],
-    ),
-  );
-
-  controller.dispose();
-  return result;
+    );
+  }
 }
 
 /// Shows a role-aware and storage-trash-aware deletion confirmation dialog.
@@ -306,6 +349,7 @@ Future<void> showFileLinkSheet({
 
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     builder: (ctx) => SafeArea(
       child: Padding(

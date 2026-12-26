@@ -167,7 +167,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverSectionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Server'**
+  /// **'Zdir5 Server'**
   String get serverSectionTitle;
 
   /// No description provided for @serverSelectPrompt.

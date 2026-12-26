@@ -25,6 +25,7 @@ class ChangePasswordSheet extends ConsumerStatefulWidget {
   }) {
     return showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => ChangePasswordSheet(server: server),

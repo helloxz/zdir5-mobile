@@ -58,6 +58,8 @@ class FileDetailPanel extends StatelessWidget {
     this.actions,
     this.onOpenFolder,
     this.showCloseButton = false,
+    this.compact = false,
+    this.onClose,
   });
 
   final FileEntry entry;
@@ -70,7 +72,15 @@ class FileDetailPanel extends StatelessWidget {
   final VoidCallback? onOpenFolder;
   final bool showCloseButton;
 
-  /// Presents this detail view in a Cloud Air bottom sheet on phone viewports.
+  /// When `true` (used inside phone modal bottom sheets), renders a compact
+  /// metadata section and 3-column icon-top action grid to reduce sheet height.
+  final bool compact;
+
+  /// Optional callback invoked when the header close button is tapped.
+  final VoidCallback? onClose;
+
+  /// Presents this detail view in a height-capped root-modal Cloud Air bottom
+  /// sheet on phone viewports with a pinned drag handle and compact header.
   static Future<void> showBottomSheet({
     required BuildContext context,
     required FileEntry entry,
@@ -82,10 +92,12 @@ class FileDetailPanel extends StatelessWidget {
     FileEntryActions? actions,
     VoidCallback? onOpenFolder,
   }) {
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
+
     VoidCallback? wrap(VoidCallback? fn) {
       if (fn == null) return null;
       return () {
-        Navigator.of(context).pop();
+        rootNavigator.pop();
         fn();
       };
     }
@@ -108,40 +120,103 @@ class FileDetailPanel extends StatelessWidget {
             onDelete: wrap(actions.onDelete),
           );
 
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.72;
+
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        child: SingleChildScrollView(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      builder: (ctx) {
+        final tokens = ctx.cloudAir;
+        final l10n = AppLocalizations.of(ctx);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: ctx.cloudAir.inkTertiary.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(99),
+              // Pinned drag handle & compact horizontal header (outside scroll)
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.inkTertiary.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
                 ),
               ),
-              const SizedBox(height: 16),
-              FileDetailPanel(
-                entry: entry,
-                server: server,
-                storageId: storageId,
-                isAdmin: isAdmin,
-                capabilities: capabilities,
-                statusBadge: statusBadge,
-                actions: wrappedActions,
-                showCloseButton: true,
-                onOpenFolder: wrap(onOpenFolder),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  FileThumbnailBadge(
+                    entry: entry,
+                    server: server,
+                    storageId: storageId,
+                    size: 48,
+                    iconSize: 23,
+                    radius: 14,
+                    loadThumbnail: true,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          entry.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: tokens.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          entry.isDir
+                              ? l10n.filesDetailTypeFolder
+                              : '${Formatters.fileSize(entry.size)} · ${entry.extension.isEmpty ? l10n.filesDetailTypeFile : entry.extension.toUpperCase()}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tokens.inkSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Scrollable metadata & actions body
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: FileDetailPanel(
+                    entry: entry,
+                    server: server,
+                    storageId: storageId,
+                    isAdmin: isAdmin,
+                    capabilities: capabilities,
+                    statusBadge: statusBadge,
+                    actions: wrappedActions,
+                    compact: true,
+                    onOpenFolder: wrap(onOpenFolder),
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -237,60 +312,65 @@ class FileDetailPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Hero thumbnail / semantic icon + name
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: tokens.canvas,
-            borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
-            border: Border.all(color: tokens.hairline),
-          ),
-          child: Column(
-            children: [
-              FileThumbnailBadge(
-                entry: entry,
-                server: server,
-                storageId: storageId,
-                size: 72,
-                iconSize: 34,
-                radius: 20,
-                loadThumbnail: true,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                entry.name,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: tokens.ink,
+        // Hero thumbnail / semantic icon + name (shown in non-compact side pane)
+        if (!compact) ...[
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: tokens.canvas,
+              borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
+              border: Border.all(color: tokens.hairline),
+            ),
+            child: Column(
+              children: [
+                FileThumbnailBadge(
+                  entry: entry,
+                  server: server,
+                  storageId: storageId,
+                  size: 72,
+                  iconSize: 34,
+                  radius: 20,
+                  loadThumbnail: true,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                entry.isDir
-                    ? l10n.filesDetailTypeFolder
-                    : '${Formatters.fileSize(entry.size)} · ${entry.extension.isEmpty ? l10n.filesDetailTypeFile : entry.extension.toUpperCase()}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: tokens.inkSecondary,
+                const SizedBox(height: 14),
+                Text(
+                  entry.name,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: tokens.ink,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  entry.isDir
+                      ? l10n.filesDetailTypeFolder
+                      : '${Formatters.fileSize(entry.size)} · ${entry.extension.isEmpty ? l10n.filesDetailTypeFile : entry.extension.toUpperCase()}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: tokens.inkSecondary,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
+          const SizedBox(height: 14),
+        ],
 
         // Structured metadata rows
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: compact ? 8 : 10,
+          ),
           decoration: BoxDecoration(
             color: tokens.surfaceVariant.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
           ),
           child: Column(
             children: [
-              if (!entry.isDir)
+              if (!compact && !entry.isDir)
                 _MetaRow(
                   label: l10n.filesDetailSize,
                   value: Formatters.fileSize(entry.size),
@@ -298,21 +378,24 @@ class FileDetailPanel extends StatelessWidget {
               _MetaRow(
                 label: l10n.filesDetailModified,
                 value: Formatters.fullDateTime(entry.modifiedAt),
+                compact: compact,
               ),
               _MetaRow(
                 label: l10n.filesDetailPath,
                 value: displayPath,
+                compact: compact,
               ),
               if (isAdmin)
                 _MetaRow(
                   label: l10n.filesDetailStatus,
                   value: _statusSummary(l10n),
+                  compact: compact,
                 ),
             ],
           ),
         ),
 
-        const SizedBox(height: 14),
+        SizedBox(height: compact ? 12 : 14),
 
         // Primary CTA: Open Folder, Native Preview, or 24h Temporary Direct Link
         if (entry.isDir && effectiveOpenFolder != null)
@@ -336,18 +419,18 @@ class FileDetailPanel extends StatelessWidget {
             label: Text(l10n.filesActionDirectLink),
           ),
 
-        // Capability-gated 2-column action grid
+        // Capability-gated action grid (compact 3-col icon-top in sheet, 2-col in side pane)
         if (secondaryButtons.isNotEmpty) ...[
           const SizedBox(height: 10),
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: secondaryButtons.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: compact ? 3 : 2,
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
-              mainAxisExtent: 44,
+              mainAxisExtent: compact ? 60 : 44,
             ),
             itemBuilder: (context, idx) {
               final spec = secondaryButtons[idx];
@@ -362,28 +445,50 @@ class FileDetailPanel extends StatelessWidget {
                   borderRadius:
                       BorderRadius.circular(CloudAirTokens.radiusItem),
                   onTap: spec.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(spec.icon, size: 15, color: fg),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            spec.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: fg,
-                            ),
+                  child: compact
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(spec.icon, size: 18, color: fg),
+                              const SizedBox(height: 5),
+                              Text(
+                                spec.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: fg,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(spec.icon, size: 15, color: fg),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  spec.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: fg,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
                 ),
               );
             },
@@ -423,16 +528,18 @@ class _MetaRow extends StatelessWidget {
   const _MetaRow({
     required this.label,
     required this.value,
+    this.compact = false,
   });
 
   final String label;
   final String value;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: EdgeInsets.symmetric(vertical: compact ? 3.5 : 5),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -450,6 +557,8 @@ class _MetaRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
+              maxLines: compact ? 2 : null,
+              overflow: compact ? TextOverflow.ellipsis : null,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,

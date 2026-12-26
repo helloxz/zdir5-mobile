@@ -50,6 +50,7 @@ class PreferencesService {
   static const String _fileViewModeKey = 'pref_file_view_mode';
   static const String _sortFieldKey = 'pref_sort_field';
   static const String _sortOrderKey = 'pref_sort_order';
+  static const String _lastStorageIdPrefix = 'pref_last_storage_id_';
 
   /// Reads the saved [ThemeMode], defaulting to [ThemeMode.system].
   ThemeMode getThemeMode() {
@@ -114,4 +115,17 @@ class PreferencesService {
   /// Saves the preferred sort order.
   Future<void> setSortOrder(String order) =>
       _prefs.setString(_sortOrderKey, order);
+
+  /// Reads the last selected storage ID for [serverId] (admin sessions only).
+  int? getLastStorageId(int serverId) =>
+      _prefs.getInt('$_lastStorageIdPrefix$serverId');
+
+  /// Saves or clears the last selected storage ID for [serverId].
+  Future<void> setLastStorageId(int serverId, int? storageId) {
+    final key = '$_lastStorageIdPrefix$serverId';
+    if (storageId == null) {
+      return _prefs.remove(key);
+    }
+    return _prefs.setInt(key, storageId);
+  }
 }

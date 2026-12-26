@@ -132,6 +132,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final current = ref.read(themeModeProvider);
     final chosen = await showModalBottomSheet<ThemeMode>(
       context: context,
+      useRootNavigator: true,
       useSafeArea: true,
       builder: (ctx) => _OptionPickerSheet<ThemeMode>(
         title: l10n.settingsTheme,
@@ -153,6 +154,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final current = ref.read(localePreferenceProvider);
     final chosen = await showModalBottomSheet<AppLocalePreference>(
       context: context,
+      useRootNavigator: true,
       useSafeArea: true,
       builder: (ctx) => _OptionPickerSheet<AppLocalePreference>(
         title: l10n.settingsLanguage,

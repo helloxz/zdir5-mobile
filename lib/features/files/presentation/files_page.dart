@@ -56,8 +56,8 @@ class _FilesPageState extends ConsumerState<FilesPage> {
 
   final _scrollController = ScrollController();
   final _swipeDxNotifier = ValueNotifier<double>(0);
+  final _isScrolledNotifier = ValueNotifier<bool>(false);
   bool _swipeHapticFired = false;
-  bool _isScrolled = false;
 
   @override
   void initState() {
@@ -70,6 +70,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _swipeDxNotifier.dispose();
+    _isScrolledNotifier.dispose();
     super.dispose();
   }
 
@@ -77,8 +78,8 @@ class _FilesPageState extends ConsumerState<FilesPage> {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     final scrolled = position.pixels > 2;
-    if (scrolled != _isScrolled) {
-      setState(() => _isScrolled = scrolled);
+    if (scrolled != _isScrolledNotifier.value) {
+      _isScrolledNotifier.value = scrolled;
     }
     if (position.pixels >= position.maxScrollExtent - 320) {
       ref.read(filesControllerProvider.notifier).loadMore();
@@ -182,6 +183,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
 
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
       builder: (ctx) {
@@ -278,6 +280,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
 
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       useSafeArea: true,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -914,17 +917,20 @@ class _FilesPageState extends ConsumerState<FilesPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Pinned Header (Selection bar or Title + Search/View/Create + Breadcrumbs)
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  decoration: BoxDecoration(
-                    color: tokens.canvas,
-                    border: Border(
-                      bottom: BorderSide(
-                        color: _isScrolled
-                            ? tokens.hairline
-                            : Colors.transparent,
+                ValueListenableBuilder<bool>(
+                  valueListenable: _isScrolledNotifier,
+                  builder: (context, isScrolled, child) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    decoration: BoxDecoration(
+                      color: tokens.canvas,
+                      border: Border(
+                        bottom: BorderSide(
+                          color:
+                              isScrolled ? tokens.hairline : Colors.transparent,
+                        ),
                       ),
                     ),
+                    child: child,
                   ),
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(
@@ -982,7 +988,9 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                           ref.read(filesControllerProvider.notifier).refresh(),
                       child: CustomScrollView(
                         controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
                         slivers: [
                           if (filesState.activeArchiveTask != null ||
                               showSortMetaRow)
@@ -2466,6 +2474,7 @@ class _GroupedRowWrapper extends StatelessWidget {
           : Radius.zero,
     );
 
+    final materialChild = Material(color: Colors.transparent, child: child);
     return Container(
       decoration: BoxDecoration(
         color: highlighted ? tokens.brandSoft : tokens.surface,
@@ -2481,10 +2490,9 @@ class _GroupedRowWrapper extends StatelessWidget {
               : BorderSide(color: tokens.hairline),
         ),
       ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Material(color: Colors.transparent, child: child),
-      ),
+      child: (isFirst || isLast)
+          ? ClipRRect(borderRadius: radius, child: materialChild)
+          : materialChild,
     );
   }
 }
@@ -2526,136 +2534,139 @@ class _FileGridCard extends StatelessWidget {
     final showStatusBadge =
         !selectionMode && isAdmin && statusBadge != null && statusBadge!.hasStatus;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: checked ? tokens.brandSoft : tokens.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: selected
-              ? tokens.brand
-              : (isDark ? tokens.hairline : Colors.transparent),
-          width: selected ? 1.8 : 1,
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: checked ? tokens.brandSoft : tokens.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected
+                ? tokens.brand
+                : (isDark ? tokens.hairline : Colors.transparent),
+            width: selected ? 1.8 : 1,
+          ),
+          boxShadow: tokens.cardShadow,
         ),
-        boxShadow: tokens.cardShadow,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Upper visual preview canvas (full-bleed thumbnail or centered icon)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(11),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          FileThumbnailBadge(
-                            entry: entry,
-                            server: server,
-                            storageId: storageId,
-                            size: 62,
-                            iconSize: 29,
-                            radius: 17,
-                            loadThumbnail: true,
-                            fillContainer: true,
-                          ),
-                          if (selectionMode)
-                            Positioned(
-                              top: 7,
-                              right: 7,
-                              child: Container(
-                                padding: const EdgeInsets.all(2),
-                                decoration: BoxDecoration(
-                                  color: tokens.surface.withValues(alpha: 0.82),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: _SelectionCircle(checked: checked),
-                              ),
-                            )
-                          else if (showStatusBadge)
-                            Positioned(
-                              top: 9,
-                              right: 9,
-                              child: _StatusIndicator(
-                                badge: statusBadge!,
-                                compact: true,
-                              ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Upper visual preview canvas (full-bleed thumbnail or centered icon)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            FileThumbnailBadge(
+                              entry: entry,
+                              server: server,
+                              storageId: storageId,
+                              size: 62,
+                              iconSize: 29,
+                              radius: 17,
+                              loadThumbnail: true,
+                              fillContainer: true,
                             ),
-                        ],
+                            if (selectionMode)
+                              Positioned(
+                                top: 7,
+                                right: 7,
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        tokens.surface.withValues(alpha: 0.82),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: _SelectionCircle(checked: checked),
+                                ),
+                              )
+                            else if (showStatusBadge)
+                              Positioned(
+                                top: 9,
+                                right: 9,
+                                child: _StatusIndicator(
+                                  badge: statusBadge!,
+                                  compact: true,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
 
-                // Lower compact single-line metadata section (preserves extension)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(11, 9, 6, 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(right: 5),
-                        child: _SingleLineFileName(
-                          name: entry.name,
-                          isDir: entry.isDir,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            height: 1.3,
-                            color: tokens.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              entry.isDir
-                                  ? Formatters.relativeDateTime(
-                                      entry.modifiedAt,
-                                      isZh: isZh,
-                                    )
-                                  : Formatters.fileSize(entry.size),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: tokens.inkSecondary,
-                              ),
+                  // Lower compact single-line metadata section (preserves extension)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 9, 6, 8),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: _SingleLineFileName(
+                            name: entry.name,
+                            isDir: entry.isDir,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                              color: tokens.ink,
                             ),
                           ),
-                          if (!selectionMode)
-                            Tooltip(
-                              message: l10n.filesMoreActionsTooltip,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: onSecondaryAction,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(4),
-                                  child: Icon(
-                                    LucideIcons.ellipsis,
-                                    size: 15,
-                                    color: tokens.inkTertiary,
-                                  ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                entry.isDir
+                                    ? Formatters.relativeDateTime(
+                                        entry.modifiedAt,
+                                        isZh: isZh,
+                                      )
+                                    : Formatters.fileSize(entry.size),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: tokens.inkSecondary,
                                 ),
                               ),
                             ),
-                        ],
-                      ),
-                    ],
+                            if (!selectionMode)
+                              Tooltip(
+                                message: l10n.filesMoreActionsTooltip,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: onSecondaryAction,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      LucideIcons.ellipsis,
+                                      size: 15,
+                                      color: tokens.inkTertiary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
