@@ -64,7 +64,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(refreshNotifier.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
@@ -89,24 +89,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       ShellRoute(
         builder: (context, state, child) {
-          final authState = ref.watch(authControllerProvider);
-          final transferBadgeCount = ref.watch(
-            transferQueueControllerProvider.select((s) => s.activeCount),
-          );
-          final role = authState.user?.role ?? UserRole.user;
-          final currentDest = AppDestination.fromPath(state.matchedLocation);
-          return AdaptiveShell(
-            currentDestination: currentDest,
-            role: role,
-            username: authState.user?.username ?? '',
-            serverName: authState.server?.name ?? '',
-            transferBadgeCount: transferBadgeCount,
-            onSelectDestination: (dest) {
-              if (dest.routePath != state.matchedLocation) {
-                context.go(dest.routePath);
-              }
+          final currentLocation = state.matchedLocation;
+          final currentDest = AppDestination.fromPath(currentLocation);
+          // Watch reactive providers via a widget-scoped Consumer rather than
+          // appRouterProvider's ref so badge or auth updates never recreate GoRouter.
+          return Consumer(
+            builder: (context, widgetRef, _) {
+              final authState = widgetRef.watch(authControllerProvider);
+              final transferBadgeCount = widgetRef.watch(
+                transferQueueControllerProvider.select((s) => s.activeCount),
+              );
+              final role = authState.user?.role ?? UserRole.user;
+              return AdaptiveShell(
+                currentDestination: currentDest,
+                role: role,
+                username: authState.user?.username ?? '',
+                serverName: authState.server?.name ?? '',
+                transferBadgeCount: transferBadgeCount,
+                onSelectDestination: (dest) {
+                  if (dest.routePath != currentLocation) {
+                    context.go(dest.routePath);
+                  }
+                },
+                child: child,
+              );
             },
-            child: child,
           );
         },
         routes: [
@@ -144,6 +151,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(router.dispose);
+  return router;
 });
 
 class _SplashCheckingPage extends StatelessWidget {

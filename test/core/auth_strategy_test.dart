@@ -4,16 +4,21 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zdir5_mobile/core/auth/auth_strategy.dart';
 import 'package:zdir5_mobile/core/config/app_constants.dart';
+import 'package:zdir5_mobile/core/network/zdir_api_client.dart';
 import 'package:zdir5_mobile/core/storage/secure_storage_service.dart';
 
 class _InMemorySecureStore implements SecureKeyValueStore {
   final Map<String, String> _data = {};
+  int readCount = 0;
 
   @override
   Future<void> delete(String key) async => _data.remove(key);
 
   @override
-  Future<String?> read(String key) async => _data[key];
+  Future<String?> read(String key) async {
+    readCount++;
+    return _data[key];
+  }
 
   @override
   Future<void> write(String key, String value) async => _data[key] = value;
@@ -97,6 +102,48 @@ void main() {
       expect(opts.headers[HttpHeaders.authorizationHeader], 'Bearer zdir_pat_demo');
       expect(opts.headers[HttpHeaders.cookieHeader], isNull);
       expect(opts.headers[AppConstants.csrfHeaderName], isNull);
+    });
+  });
+
+  group('SecureStorageService & ZdirApiClientFactory optimizations', () {
+    test('caches credential reads in memory and invalidates on write/clear',
+        () async {
+      final backing = _InMemorySecureStore();
+      await backing.write('zdir5_session_5', 'initial_cookie');
+      final storage = SecureStorageService(backing);
+
+      expect(await storage.readSessionCookie(5), 'initial_cookie');
+      expect(await storage.readSessionCookie(5), 'initial_cookie');
+      expect(backing.readCount, 1);
+
+      await storage.writeSessionCookie(5, 'rotated_cookie');
+      expect(await storage.readSessionCookie(5), 'rotated_cookie');
+      expect(backing.readCount, 1);
+
+      await storage.clearServerCredentials(5);
+      expect(await storage.readSessionCookie(5), isNull);
+      expect(backing.readCount, 2);
+    });
+
+    test('ZdirApiClientFactory shares a single HttpClientAdapter across clients',
+        () {
+      final factory = ZdirApiClientFactory(
+        SecureStorageService(_InMemorySecureStore()),
+      );
+      addTearDown(factory.close);
+
+      final c1 = factory.createSessionClient(
+        serverId: 1,
+        baseUrl: 'https://a.example.com',
+      );
+      final c2 = factory.createSessionClient(
+        serverId: 2,
+        baseUrl: 'https://b.example.com',
+      );
+      final probe = factory.createProbeClient('https://c.example.com');
+
+      expect(identical(c1.dio.httpClientAdapter, c2.dio.httpClientAdapter), isTrue);
+      expect(identical(c1.dio.httpClientAdapter, probe.dio.httpClientAdapter), isTrue);
     });
   });
 }

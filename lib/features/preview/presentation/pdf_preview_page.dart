@@ -45,6 +45,7 @@ class _PdfPreviewPageState extends ConsumerState<PdfPreviewPage> {
   File? _localFile;
   bool _loading = true;
   double? _progress;
+  int _lastProgressPct = -1;
   String? _errorKey;
   int _currentPage = 1;
   int _pageCount = 0;
@@ -68,6 +69,7 @@ class _PdfPreviewPageState extends ConsumerState<PdfPreviewPage> {
       _loading = true;
       _errorKey = null;
       _progress = null;
+      _lastProgressPct = -1;
     });
 
     try {
@@ -78,7 +80,11 @@ class _PdfPreviewPageState extends ConsumerState<PdfPreviewPage> {
             cancelToken: _cancelToken,
             onProgress: (received, total) {
               if (!mounted || total <= 0) return;
-              setState(() => _progress = (received / total).clamp(0.0, 1.0));
+              final ratio = (received / total).clamp(0.0, 1.0);
+              final pct = (ratio * 100).round();
+              if (pct == _lastProgressPct) return;
+              _lastProgressPct = pct;
+              setState(() => _progress = ratio);
             },
           );
       if (!mounted) return;

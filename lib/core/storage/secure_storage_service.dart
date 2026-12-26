@@ -35,46 +35,69 @@ class PlatformSecureKeyValueStore implements SecureKeyValueStore {
 /// Stores sensitive server-scoped credentials (session cookies, CSRF tokens,
 /// and reserved API tokens) strictly isolated by [serverId].
 ///
-/// Sensitive values are never written to SQLite, SharedPreferences, or logs.
+/// Uses an in-memory write-through cache to avoid repeated Keychain/Keystore
+/// platform channel IPC on every API and thumbnail request. Sensitive values
+/// are never written to SQLite, SharedPreferences, or logs.
 class SecureStorageService {
   SecureStorageService(this._store);
 
   final SecureKeyValueStore _store;
+  final Map<String, String?> _memoryCache = {};
 
   static String _sessionKey(int serverId) => 'zdir5_session_$serverId';
   static String _csrfKey(int serverId) => 'zdir5_csrf_$serverId';
   static String _apiTokenKey(int serverId) => 'zdir5_api_token_$serverId';
 
+  Future<String?> _readCached(String key) async {
+    if (_memoryCache.containsKey(key)) {
+      return _memoryCache[key];
+    }
+    final value = await _store.read(key);
+    _memoryCache[key] = value;
+    return value;
+  }
+
+  Future<void> _writeCached(String key, String value) async {
+    await _store.write(key, value);
+    _memoryCache[key] = value;
+  }
+
   /// Reads the stored `zdir_session` cookie value for [serverId].
   Future<String?> readSessionCookie(int serverId) =>
-      _store.read(_sessionKey(serverId));
+      _readCached(_sessionKey(serverId));
 
   /// Persists the `zdir_session` cookie value for [serverId].
   Future<void> writeSessionCookie(int serverId, String cookieValue) =>
-      _store.write(_sessionKey(serverId), cookieValue);
+      _writeCached(_sessionKey(serverId), cookieValue);
 
   /// Reads the cached `X-CSRF-Token` for [serverId].
   Future<String?> readCsrfToken(int serverId) =>
-      _store.read(_csrfKey(serverId));
+      _readCached(_csrfKey(serverId));
 
   /// Persists the `X-CSRF-Token` for [serverId].
   Future<void> writeCsrfToken(int serverId, String csrfToken) =>
-      _store.write(_csrfKey(serverId), csrfToken);
+      _writeCached(_csrfKey(serverId), csrfToken);
 
   /// Reads the reserved Bearer API token for [serverId] (Phase 2 extension).
   Future<String?> readApiToken(int serverId) =>
-      _store.read(_apiTokenKey(serverId));
+      _readCached(_apiTokenKey(serverId));
 
   /// Persists a Bearer API token for [serverId] (Phase 2 extension).
   Future<void> writeApiToken(int serverId, String token) =>
-      _store.write(_apiTokenKey(serverId), token);
+      _writeCached(_apiTokenKey(serverId), token);
 
   /// Removes all sensitive credentials belonging to [serverId].
   Future<void> clearServerCredentials(int serverId) async {
+    final sessionKey = _sessionKey(serverId);
+    final csrfKey = _csrfKey(serverId);
+    final apiTokenKey = _apiTokenKey(serverId);
+    _memoryCache.remove(sessionKey);
+    _memoryCache.remove(csrfKey);
+    _memoryCache.remove(apiTokenKey);
     await Future.wait([
-      _store.delete(_sessionKey(serverId)),
-      _store.delete(_csrfKey(serverId)),
-      _store.delete(_apiTokenKey(serverId)),
+      _store.delete(sessionKey),
+      _store.delete(csrfKey),
+      _store.delete(apiTokenKey),
     ]);
   }
 }

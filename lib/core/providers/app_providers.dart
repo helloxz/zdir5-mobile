@@ -43,7 +43,9 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
 
 /// Factory for creating server-scoped [ZdirApiClient] instances.
 final apiClientFactoryProvider = Provider<ZdirApiClientFactory>((ref) {
-  return ZdirApiClientFactory(ref.watch(secureStorageServiceProvider));
+  final factory = ZdirApiClientFactory(ref.watch(secureStorageServiceProvider));
+  ref.onDispose(factory.close);
+  return factory;
 });
 
 /// Multi-server profile repository provider.

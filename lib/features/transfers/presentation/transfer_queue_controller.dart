@@ -118,6 +118,7 @@ class UploadQueueItem {
 /// resumable downloads, and cleanly cancels in-flight jobs on logout or dispose.
 class TransferQueueController extends Notifier<TransferQueueState> {
   static const int maxConcurrent = 2;
+  static const Duration _uiProgressThrottle = Duration(milliseconds: 90);
   static const Duration _dbProgressThrottle = Duration(milliseconds: 450);
   static final Random _random = Random.secure();
 
@@ -133,6 +134,7 @@ class TransferQueueController extends Notifier<TransferQueueState> {
   final Set<String> _runningIds = {};
   final Set<String> _userPausedIds = {};
   final Set<String> _userCancelledIds = {};
+  final Map<String, DateTime> _lastUiProgressEmit = {};
   final Map<String, DateTime> _lastDbProgressWrite = {};
 
   int? _boundServerId;
@@ -168,6 +170,7 @@ class TransferQueueController extends Notifier<TransferQueueState> {
     _runningIds.clear();
     _userPausedIds.clear();
     _userCancelledIds.clear();
+    _lastUiProgressEmit.clear();
     _lastDbProgressWrite.clear();
   }
 
@@ -493,6 +496,7 @@ class TransferQueueController extends Notifier<TransferQueueState> {
     } finally {
       _cancelTokens.remove(initialTask.id);
       _runningIds.remove(initialTask.id);
+      _lastUiProgressEmit.remove(initialTask.id);
       _lastDbProgressWrite.remove(initialTask.id);
       _userPausedIds.remove(initialTask.id);
       _userCancelledIds.remove(initialTask.id);
@@ -732,16 +736,27 @@ class TransferQueueController extends Notifier<TransferQueueState> {
         );
   }
 
+  /// Throttles both high-frequency UI state emissions and SQLite writes so
+  /// fast LAN transfers do not flood the UI isolate with per-chunk rebuilds.
   void _reportProgress(
     String taskId,
     int transferredBytes, {
     int? totalOverride,
   }) {
-    final nextMap = Map<String, int>.from(state.liveTransferredBytes)
-      ..[taskId] = transferredBytes;
-    state = state.copyWith(liveTransferredBytes: nextMap);
-
     final now = DateTime.now();
+    final lastUiEmit = _lastUiProgressEmit[taskId];
+    final reachedTotal = totalOverride != null &&
+        totalOverride > 0 &&
+        transferredBytes >= totalOverride;
+    if (lastUiEmit == null ||
+        reachedTotal ||
+        now.difference(lastUiEmit) >= _uiProgressThrottle) {
+      _lastUiProgressEmit[taskId] = now;
+      final nextMap = Map<String, int>.from(state.liveTransferredBytes)
+        ..[taskId] = transferredBytes;
+      state = state.copyWith(liveTransferredBytes: nextMap);
+    }
+
     final lastWrite = _lastDbProgressWrite[taskId];
     if (lastWrite == null || now.difference(lastWrite) >= _dbProgressThrottle) {
       _lastDbProgressWrite[taskId] = now;

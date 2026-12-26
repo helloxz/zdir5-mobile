@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 
 import '../../shared/models/api_envelope.dart';
 import '../auth/auth_strategy.dart';
@@ -20,6 +21,7 @@ class ZdirApiClient {
     required String baseUrl,
     required this.authStrategy,
     Dio? dio,
+    HttpClientAdapter? httpClientAdapter,
     this._onUnauthorized,
   }) : _dio = dio ??
             Dio(
@@ -33,6 +35,9 @@ class ZdirApiClient {
                 responseType: ResponseType.json,
               ),
             ) {
+    if (dio == null && httpClientAdapter != null) {
+      _dio.httpClientAdapter = httpClientAdapter;
+    }
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -223,17 +228,28 @@ class ZdirApiClient {
   }
 }
 
-/// Factory that creates isolated [ZdirApiClient] instances per server ID.
+/// Factory that creates isolated [ZdirApiClient] instances per server ID while
+/// sharing a single underlying [IOHttpClientAdapter] for TCP/TLS keep-alive
+/// connection pooling.
+///
+/// The shared adapter holds no cookies or auth headers (credentials are
+/// attached per request by [AuthStrategy]) and strictly enforces system TLS
+/// certificate validation.
 class ZdirApiClientFactory {
-  ZdirApiClientFactory(this._secureStorage);
+  ZdirApiClientFactory(
+    this._secureStorage, {
+    HttpClientAdapter? httpClientAdapter,
+  }) : _sharedAdapter = httpClientAdapter ?? IOHttpClientAdapter();
 
   final SecureStorageService _secureStorage;
+  final HttpClientAdapter _sharedAdapter;
 
   /// Creates an unauthenticated client for testing connectivity to [baseUrl].
   ZdirApiClient createProbeClient(String baseUrl) {
     return ZdirApiClient(
       baseUrl: baseUrl,
       authStrategy: const NoOpAuthStrategy(),
+      httpClientAdapter: _sharedAdapter,
     );
   }
 
@@ -249,7 +265,13 @@ class ZdirApiClientFactory {
         serverId: serverId,
         secureStorage: _secureStorage,
       ),
+      httpClientAdapter: _sharedAdapter,
       onUnauthorized: onUnauthorized,
     );
+  }
+
+  /// Closes the shared underlying HTTP connection pool.
+  void close({bool force = false}) {
+    _sharedAdapter.close(force: force);
   }
 }

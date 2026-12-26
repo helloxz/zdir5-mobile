@@ -25,8 +25,9 @@ class ZdirAudioHandler extends BaseAudioHandler with SeekHandler {
 
   AudioPlayer get player => _player;
 
-  /// Loads a remote audio stream with metadata for system lock-screen display
-  /// and starts playback immediately without awaiting track completion.
+  /// Loads a remote audio stream (or local cached file when [localFilePath] is
+  /// provided) with metadata for system lock-screen display and starts playback
+  /// immediately without awaiting track completion.
   ///
   /// Note: `just_audio`'s `AudioPlayer.play()` Future resolves only when the
   /// track completes, pauses, or stops, so playback is triggered via
@@ -35,11 +36,17 @@ class ZdirAudioHandler extends BaseAudioHandler with SeekHandler {
     required String id,
     required String title,
     required String album,
-    required String url,
+    String? url,
+    String? localFilePath,
     Map<String, String> headers = const {},
     double speed = 1.0,
     bool loopOne = false,
   }) async {
+    assert(
+      (localFilePath != null && localFilePath.isNotEmpty) ||
+          (url != null && url.isNotEmpty),
+      'Either localFilePath or url must be provided to loadTrack.',
+    );
     mediaItem.add(
       MediaItem(
         id: id,
@@ -47,12 +54,13 @@ class ZdirAudioHandler extends BaseAudioHandler with SeekHandler {
         album: album,
       ),
     );
-    final duration = await _player.setAudioSource(
-      AudioSource.uri(
-        Uri.parse(url),
-        headers: headers.isEmpty ? null : headers,
-      ),
-    );
+    final AudioSource source = (localFilePath != null && localFilePath.isNotEmpty)
+        ? AudioSource.file(localFilePath)
+        : AudioSource.uri(
+            Uri.parse(url!),
+            headers: headers.isEmpty ? null : headers,
+          );
+    final duration = await _player.setAudioSource(source);
     if (duration != null) {
       mediaItem.add(
         MediaItem(

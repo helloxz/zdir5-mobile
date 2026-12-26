@@ -15,19 +15,32 @@ import '../../../shared/models/file_operations_models.dart';
 import '../../../shared/models/preview_models.dart';
 
 /// Repository powering M4 native previews, text editing, temporary direct-link
-/// media resolution, and streaming downloads to local temporary cache files.
+/// media resolution, bounded 500 MiB LRU disk caching for images/PDFs/audio,
+/// and streaming downloads to local temporary cache files.
 class PreviewRepository {
+  /// Maximum individual audio file size eligible for automatic background
+  /// disk caching (20 MiB). Larger audio files stream online without caching.
+  static const int maxAudioCacheBytes = 20 * 1024 * 1024;
+
+  /// Default global disk quota for `zdir5_preview_cache/` (500 MiB).
+  static const int defaultMaxPreviewCacheBytes = 500 * 1024 * 1024;
+
   PreviewRepository({
     required this._clientFactory,
     required this._secureStorage,
     this._onUnauthorized,
     Future<Directory> Function()? tempDirProvider,
+    this.maxPreviewCacheBytes = defaultMaxPreviewCacheBytes,
   }) : _tempDirProvider = tempDirProvider ?? getTemporaryDirectory;
 
   final ZdirApiClientFactory _clientFactory;
   final SecureStorageService _secureStorage;
   final void Function()? _onUnauthorized;
   final Future<Directory> Function() _tempDirProvider;
+  final int maxPreviewCacheBytes;
+
+  final Map<String, Future<File?>> _inFlightAudioCaches = {};
+  Future<void>? _trimFuture;
 
   ZdirApiClient _clientFor(Server server) {
     return _clientFactory.createSessionClient(
@@ -154,10 +167,74 @@ class PreviewRepository {
     );
   }
 
+  /// Returns a valid local cached file for [entry] if already present in
+  /// `zdir5_preview_cache/`, updating its modification time for LRU tracking.
+  Future<File?> findCachedTempFile({
+    required int serverId,
+    required int storageId,
+    required FileEntry entry,
+  }) async {
+    final target = await _previewCacheFile(
+      serverId: serverId,
+      storageId: storageId,
+      entry: entry,
+    );
+    if (!await target.exists()) return null;
+    try {
+      final stat = await target.stat();
+      if (entry.size == 0 || stat.size == entry.size) {
+        await _touchFile(target);
+        return target;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// Downloads an eligible audio track (`0 < size <= 20 MiB`) into the local
+  /// preview cache in the background without blocking live playback.
+  ///
+  /// Concurrent requests for the same track are deduplicated. Failures are
+  /// swallowed silently so background caching never disrupts playback.
+  Future<File?> cacheAudioInBackground({
+    required Server server,
+    required int storageId,
+    required FileEntry entry,
+  }) {
+    if (entry.isDir ||
+        entry.size <= 0 ||
+        entry.size > maxAudioCacheBytes) {
+      return Future.value(null);
+    }
+
+    final key =
+        '${server.id}|$storageId|${entry.path}|${entry.size}|${entry.modifiedAtRaw}';
+    final existing = _inFlightAudioCaches[key];
+    if (existing != null) return existing;
+
+    final future = () async {
+      try {
+        return await downloadToTempFile(
+          server: server,
+          storageId: storageId,
+          entry: entry,
+        );
+      } catch (_) {
+        return null;
+      }
+    }()
+        .whenComplete(() {
+      _inFlightAudioCaches.remove(key);
+    });
+
+    _inFlightAudioCaches[key] = future;
+    return future;
+  }
+
   /// Streams [entry] directly onto local temporary disk cache without loading
   /// the entire file into memory.
   ///
-  /// Reuses an existing cached file when size matches the versioned filename.
+  /// Reuses an existing cached file when size matches the versioned filename,
+  /// and enforces [maxPreviewCacheBytes] LRU eviction after new writes.
   Future<File> downloadToTempFile({
     required Server server,
     required int storageId,
@@ -165,18 +242,18 @@ class PreviewRepository {
     void Function(int received, int total)? onProgress,
     CancelToken? cancelToken,
   }) async {
+    final cached = await findCachedTempFile(
+      serverId: server.id,
+      storageId: storageId,
+      entry: entry,
+    );
+    if (cached != null) return cached;
+
     final target = await _previewCacheFile(
       serverId: server.id,
       storageId: storageId,
       entry: entry,
     );
-
-    if (await target.exists()) {
-      final stat = await target.stat();
-      if (entry.size == 0 || stat.size == entry.size) {
-        return target;
-      }
-    }
 
     await target.parent.create(recursive: true);
     final tempPart = File('${target.path}.part');
@@ -199,7 +276,10 @@ class PreviewRepository {
       if (await target.exists()) {
         await target.delete();
       }
-      return await tempPart.rename(target.path);
+      final saved = await tempPart.rename(target.path);
+      await _touchFile(saved);
+      await trimPreviewCache(protectedPath: saved.path);
+      return saved;
     } on DioException catch (error) {
       if (await tempPart.exists()) {
         try {
@@ -207,6 +287,62 @@ class PreviewRepository {
         } catch (_) {}
       }
       throw _mapPlainDioError(error);
+    }
+  }
+
+  /// Enforces [maxPreviewCacheBytes] by evicting least-recently-used cached
+  /// preview files (oldest `modified` timestamp first), skipping [protectedPath]
+  /// and in-progress `.part` files.
+  Future<void> trimPreviewCache({String? protectedPath}) async {
+    if (_trimFuture != null) {
+      await _trimFuture;
+      return;
+    }
+    final completer = _runTrimPreviewCache(protectedPath: protectedPath);
+    _trimFuture = completer;
+    try {
+      await completer;
+    } finally {
+      _trimFuture = null;
+    }
+  }
+
+  Future<void> _runTrimPreviewCache({String? protectedPath}) async {
+    if (maxPreviewCacheBytes <= 0) return;
+    final base = await _tempDirProvider();
+    final root = Directory(p.join(base.path, 'zdir5_preview_cache'));
+    if (!await root.exists()) return;
+
+    final files = <({File file, int size, DateTime modified})>[];
+    var totalBytes = 0;
+
+    await for (final entity in root.list(recursive: true, followLinks: false)) {
+      if (entity is! File || entity.path.endsWith('.part')) continue;
+      try {
+        final stat = await entity.stat();
+        totalBytes += stat.size;
+        files.add((file: entity, size: stat.size, modified: stat.modified));
+      } catch (_) {}
+    }
+
+    if (totalBytes <= maxPreviewCacheBytes) return;
+
+    files.sort((a, b) => a.modified.compareTo(b.modified));
+    for (final item in files) {
+      if (totalBytes <= maxPreviewCacheBytes) break;
+      if (protectedPath != null && item.file.path == protectedPath) continue;
+      try {
+        await item.file.delete();
+        totalBytes -= item.size;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _touchFile(File file) async {
+    try {
+      await file.setLastModified(DateTime.now());
+    } catch (_) {
+      // Touch errors are non-fatal on restricted filesystems.
     }
   }
 

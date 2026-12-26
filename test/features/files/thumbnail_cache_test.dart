@@ -134,5 +134,66 @@ void main() {
       await cache2.clearAll();
       expect(await cache2.calculateDiskBytes(), 0);
     });
+
+    test('evicts oldest thumbnails on disk when exceeding maxDiskBytes cap',
+        () async {
+      // Each fake thumbnail is 4 bytes; cap at 8 bytes so 3rd write evicts 1st.
+      final cache = ThumbnailCacheService(
+        filesRepository: repo,
+        cacheDirectoryProvider: () async => tempDir,
+        maxDiskBytes: 8,
+      );
+
+      final photoA = FileEntry(
+        name: 'a.jpg',
+        path: 'a.jpg',
+        isDir: false,
+        size: 100,
+        modifiedAt: DateTime(2026),
+        modifiedAtRaw: '2026-01-01T00:00:00Z',
+      );
+      final photoB = FileEntry(
+        name: 'b.jpg',
+        path: 'b.jpg',
+        isDir: false,
+        size: 100,
+        modifiedAt: DateTime(2026),
+        modifiedAtRaw: '2026-01-02T00:00:00Z',
+      );
+      final photoC = FileEntry(
+        name: 'c.jpg',
+        path: 'c.jpg',
+        isDir: false,
+        size: 100,
+        modifiedAt: DateTime(2026),
+        modifiedAtRaw: '2026-01-03T00:00:00Z',
+      );
+
+      await cache.getOrFetch(server: server, storageId: 1, entry: photoA);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await cache.getOrFetch(server: server, storageId: 1, entry: photoB);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await cache.getOrFetch(server: server, storageId: 1, entry: photoC);
+
+      expect(await cache.calculateDiskBytes(), lessThanOrEqualTo(8));
+    });
+
+    test('memoizes cacheDirectoryProvider across repeated disk operations',
+        () async {
+      var dirLookups = 0;
+      final cache = ThumbnailCacheService(
+        filesRepository: repo,
+        cacheDirectoryProvider: () async {
+          dirLookups++;
+          return tempDir;
+        },
+      );
+
+      await cache.getOrFetch(server: server, storageId: 1, entry: photoV1);
+      await cache.getOrFetch(server: server, storageId: 1, entry: photoV2);
+      await cache.calculateDiskBytes();
+
+      expect(dirLookups, 1);
+    });
   });
 }

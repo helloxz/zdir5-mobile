@@ -9,24 +9,31 @@ import '../../../core/database/app_database.dart';
 import '../../../shared/models/file_models.dart';
 import 'files_repository.dart';
 
-/// Two-tier (bounded in-memory LRU + local disk) thumbnail cache.
+/// Two-tier (bounded in-memory LRU + bounded 100 MiB local disk LRU) thumbnail cache.
 ///
 /// Keys include server ID, storage ID, relative path, file size, and modified
 /// timestamp so overwritten files automatically invalidate stale thumbnails.
 class ThumbnailCacheService {
+  /// Default maximum disk budget for `zdir5_thumbnails/` (100 MiB).
+  static const int defaultMaxDiskBytes = 100 * 1024 * 1024;
+
   ThumbnailCacheService({
     required this._filesRepository,
     Future<Directory> Function()? cacheDirectoryProvider,
     this.maxMemoryEntries = 150,
+    this.maxDiskBytes = defaultMaxDiskBytes,
   }) : _cacheDirProvider = cacheDirectoryProvider ?? getTemporaryDirectory;
 
   final FilesRepository _filesRepository;
   final Future<Directory> Function() _cacheDirProvider;
   final int maxMemoryEntries;
+  final int maxDiskBytes;
 
   final LinkedHashMap<String, Uint8List> _memoryCache =
       LinkedHashMap<String, Uint8List>();
   final Map<String, Future<Uint8List?>> _inFlight = {};
+  Future<Directory>? _rootDirFuture;
+  Future<void>? _trimFuture;
 
   /// Returns cached thumbnail bytes immediately if present in memory.
   Uint8List? peekMemory({
@@ -95,6 +102,7 @@ class ThumbnailCacheService {
         final bytes = await file.readAsBytes();
         if (bytes.isNotEmpty) {
           _putMemory(key, bytes);
+          await _touchFile(file);
           return bytes;
         }
       } catch (_) {
@@ -113,10 +121,64 @@ class ThumbnailCacheService {
     try {
       await file.parent.create(recursive: true);
       await file.writeAsBytes(remoteBytes, flush: false);
+      await _touchFile(file);
+      await trimDiskCache(protectedPath: file.path);
     } catch (_) {
       // Disk write errors are non-fatal; thumbnail remains in memory.
     }
     return remoteBytes;
+  }
+
+  /// Evicts least-recently-used cached thumbnails on disk when total size
+  /// exceeds [maxDiskBytes], skipping [protectedPath].
+  Future<void> trimDiskCache({String? protectedPath}) async {
+    if (_trimFuture != null) {
+      await _trimFuture;
+      return;
+    }
+    final job = _runTrimDiskCache(protectedPath: protectedPath);
+    _trimFuture = job;
+    try {
+      await job;
+    } finally {
+      _trimFuture = null;
+    }
+  }
+
+  Future<void> _runTrimDiskCache({String? protectedPath}) async {
+    if (maxDiskBytes <= 0) return;
+    final root = await _thumbnailRootDir();
+    if (!await root.exists()) return;
+
+    final files = <({File file, int size, DateTime modified})>[];
+    var totalBytes = 0;
+
+    await for (final entity in root.list(recursive: true, followLinks: false)) {
+      if (entity is! File) continue;
+      try {
+        final stat = await entity.stat();
+        totalBytes += stat.size;
+        files.add((file: entity, size: stat.size, modified: stat.modified));
+      } catch (_) {}
+    }
+
+    if (totalBytes <= maxDiskBytes) return;
+
+    files.sort((a, b) => a.modified.compareTo(b.modified));
+    for (final item in files) {
+      if (totalBytes <= maxDiskBytes) break;
+      if (protectedPath != null && item.file.path == protectedPath) continue;
+      try {
+        await item.file.delete();
+        totalBytes -= item.size;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _touchFile(File file) async {
+    try {
+      await file.setLastModified(DateTime.now());
+    } catch (_) {}
   }
 
   /// Calculates total bytes currently occupied by on-disk cached thumbnails.
@@ -151,9 +213,22 @@ class ThumbnailCacheService {
     }
   }
 
-  Future<Directory> _thumbnailRootDir() async {
-    final base = await _cacheDirProvider();
-    return Directory(p.join(base.path, 'zdir5_thumbnails'));
+  Future<Directory> _thumbnailRootDir() {
+    final existing = _rootDirFuture;
+    if (existing != null) return existing;
+    final future = _cacheDirProvider().then(
+      (base) => Directory(p.join(base.path, 'zdir5_thumbnails')),
+    );
+    _rootDirFuture = future;
+    future.then(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_rootDirFuture, future)) {
+          _rootDirFuture = null;
+        }
+      },
+    );
+    return future;
   }
 
   Future<File> _diskFileFor(int serverId, String key) async {

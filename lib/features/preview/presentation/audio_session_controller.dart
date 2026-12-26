@@ -260,23 +260,53 @@ class AudioSessionController extends Notifier<AudioSessionState> {
       _bindHandlerCallbacks(handler);
 
       final track = state.tracks[index];
-      final source = await ref.read(previewRepositoryProvider).resolveMediaSource(
+      final previewRepo = ref.read(previewRepositoryProvider);
+      final cachedFile = await previewRepo.findCachedTempFile(
+        serverId: server.id,
+        storageId: storageId,
+        entry: track,
+      );
+      if (requestId != _loadRequestId) return;
+
+      if (cachedFile != null) {
+        state = state.copyWith(handler: handler);
+        await handler.loadTrack(
+          id: '${server.id}:$storageId:${track.path}',
+          title: track.name,
+          album: server.name,
+          localFilePath: cachedFile.path,
+          speed: state.speed,
+          loopOne: state.loopOne,
+        );
+      } else {
+        final source = await previewRepo.resolveMediaSource(
+          server: server,
+          storageId: storageId,
+          entry: track,
+        );
+        if (requestId != _loadRequestId) return;
+        state = state.copyWith(handler: handler);
+
+        await handler.loadTrack(
+          id: '${server.id}:$storageId:${track.path}',
+          title: track.name,
+          album: server.name,
+          url: source.url,
+          headers: source.headers,
+          speed: state.speed,
+          loopOne: state.loopOne,
+        );
+
+        // Cache eligible tracks (<= 20 MiB) silently in the background so
+        // subsequent plays start instantaneously from local disk.
+        unawaited(
+          previewRepo.cacheAudioInBackground(
             server: server,
             storageId: storageId,
             entry: track,
-          );
-      if (requestId != _loadRequestId) return;
-      state = state.copyWith(handler: handler);
-
-      await handler.loadTrack(
-        id: '${server.id}:$storageId:${track.path}',
-        title: track.name,
-        album: server.name,
-        url: source.url,
-        headers: source.headers,
-        speed: state.speed,
-        loopOne: state.loopOne,
-      );
+          ),
+        );
+      }
       if (requestId != _loadRequestId) return;
       state = state.copyWith(loading: false);
     } on ApiException catch (err) {

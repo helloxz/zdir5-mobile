@@ -87,6 +87,7 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
                 server: widget.server,
                 storageId: widget.storageId,
                 entry: widget.images[index],
+                initialFile: _downloadedFiles[index],
                 onTapCanvas: () =>
                     setState(() => _chromeVisible = !_chromeVisible),
                 onFileReady: (file) {
@@ -190,11 +191,13 @@ class _ZoomableImageSlide extends ConsumerStatefulWidget {
     required this.entry,
     required this.onTapCanvas,
     required this.onFileReady,
+    this.initialFile,
   });
 
   final Server server;
   final int storageId;
   final FileEntry entry;
+  final File? initialFile;
   final VoidCallback onTapCanvas;
   final ValueChanged<File> onFileReady;
 
@@ -203,24 +206,30 @@ class _ZoomableImageSlide extends ConsumerStatefulWidget {
       _ZoomableImageSlideState();
 }
 
-class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide>
-    with AutomaticKeepAliveClientMixin {
+/// Renders a single zoomable image slide without pinning off-screen pages in
+/// memory, so Flutter's [ImageCache] can evict full-resolution bitmaps as the
+/// user swipes through large photo folders.
+class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
   final _transformController = TransformationController();
   final _cancelToken = CancelToken();
 
   File? _file;
   double? _progress;
+  int _lastProgressPct = -1;
   String? _errorKey;
   bool _loading = true;
   Offset _doubleTapPosition = Offset.zero;
 
   @override
-  bool get wantKeepAlive => true;
-
-  @override
   void initState() {
     super.initState();
-    _load();
+    final cached = widget.initialFile;
+    if (cached != null) {
+      _file = cached;
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   @override
@@ -237,6 +246,7 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide>
       _loading = true;
       _errorKey = null;
       _progress = null;
+      _lastProgressPct = -1;
     });
 
     try {
@@ -247,7 +257,11 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide>
             cancelToken: _cancelToken,
             onProgress: (received, total) {
               if (!mounted || total <= 0) return;
-              setState(() => _progress = (received / total).clamp(0.0, 1.0));
+              final ratio = (received / total).clamp(0.0, 1.0);
+              final pct = (ratio * 100).round();
+              if (pct == _lastProgressPct) return;
+              _lastProgressPct = pct;
+              setState(() => _progress = ratio);
             },
           );
       if (!mounted) return;
@@ -285,7 +299,6 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context);
 

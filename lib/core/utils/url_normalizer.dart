@@ -18,21 +18,27 @@ enum UrlValidationError {
   unsupportedScheme,
 }
 
-/// Normalizes user-entered Zdir5 server addresses into canonical base URLs.
+/// Normalizes user-entered Zdir5 server addresses into canonical origin URLs
+/// (`scheme://host[:port]`).
 ///
 /// Examples:
-/// - `192.168.1.10:8060/` -> `http://192.168.1.10:8060`
-/// - `files.example.com` -> `https://files.example.com`
+/// - ` 192.168.1.10：8060/login ` -> `http://192.168.1.10:8060`
+/// - `files.example.com/admin/files` -> `https://files.example.com`
 /// - `https://zdir.example.com/api/v1/` -> `https://zdir.example.com`
 abstract final class ServerUrlNormalizer {
   static final RegExp _ipv4Pattern = RegExp(
     r'^(\d{1,3}\.){3}\d{1,3}(:\d+)?(/.*)?$',
   );
 
-  /// Validates and normalizes [rawInput] into a scheme + host (+ optional port/path)
-  /// base URL without trailing slashes or `/api/v1` suffix.
+  /// Validates and normalizes [rawInput] into a canonical `scheme://host[:port]`
+  /// origin URL, cleaning full-width punctuation/whitespace and stripping any
+  /// pasted web paths, query strings, fragments, or `/api/v1` suffixes.
   static UrlNormalizationResult normalize(String rawInput) {
-    var trimmed = rawInput.trim();
+    var trimmed = rawInput
+        .replaceAll('\u3000', ' ')
+        .replaceAll('：', ':')
+        .replaceAll('／', '/')
+        .trim();
     if (trimmed.isEmpty) {
       return const UrlNormalizationResult(errorCode: UrlValidationError.empty);
     }
@@ -63,19 +69,12 @@ abstract final class ServerUrlNormalizer {
       );
     }
 
-    var cleanPath = uri.path;
-    while (cleanPath.endsWith('/')) {
-      cleanPath = cleanPath.substring(0, cleanPath.length - 1);
-    }
-    if (cleanPath.endsWith('/api/v1')) {
-      cleanPath = cleanPath.substring(0, cleanPath.length - '/api/v1'.length);
-    }
-
+    // Strip any pasted web route path, query string, or fragment to yield the
+    // canonical Zdir5 server origin (`scheme://host[:port]`).
     final cleanUri = Uri(
       scheme: scheme,
       host: uri.host,
       port: uri.hasPort ? uri.port : null,
-      path: cleanPath,
     );
 
     return UrlNormalizationResult(normalizedUrl: cleanUri.toString());
