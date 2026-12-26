@@ -5,6 +5,7 @@ import '../../core/config/app_constants.dart';
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/router/app_destinations.dart';
 import '../../core/theme/cloud_air_tokens.dart';
+import '../../features/files/presentation/files_controller.dart';
 import '../../features/preview/presentation/audio_session_controller.dart';
 import '../../features/preview/presentation/widgets/audio_mini_player_bar.dart';
 import '../models/auth_models.dart';
@@ -41,9 +42,15 @@ class AdaptiveShell extends ConsumerWidget {
     final hasMiniPlayer = ref.watch(
       audioSessionControllerProvider.select((s) => s.hasActiveSession),
     );
+    final filesHasInternalBack = ref.watch(
+      filesControllerProvider.select(
+        (s) => s.selectionMode || s.currentPath.isNotEmpty,
+      ),
+    );
 
+    final Widget shell;
     if (isTablet && size.width >= AppConstants.tabletPortraitMaxWidth) {
-      return _TabletLandscapeShell(
+      shell = _TabletLandscapeShell(
         destinations: destinations,
         currentDestination: currentDestination,
         role: role,
@@ -54,10 +61,18 @@ class AdaptiveShell extends ConsumerWidget {
         onSelectDestination: onSelectDestination,
         child: child,
       );
-    }
-
-    if (isTablet) {
-      return _TabletPortraitShell(
+    } else if (isTablet) {
+      shell = _TabletPortraitShell(
+        destinations: destinations,
+        currentDestination: currentDestination,
+        role: role,
+        transferBadgeCount: transferBadgeCount,
+        hasMiniPlayer: hasMiniPlayer,
+        onSelectDestination: onSelectDestination,
+        child: child,
+      );
+    } else {
+      shell = _PhoneFloatingNavShell(
         destinations: destinations,
         currentDestination: currentDestination,
         role: role,
@@ -68,14 +83,23 @@ class AdaptiveShell extends ConsumerWidget {
       );
     }
 
-    return _PhoneFloatingNavShell(
-      destinations: destinations,
-      currentDestination: currentDestination,
-      role: role,
-      transferBadgeCount: transferBadgeCount,
-      hasMiniPlayer: hasMiniPlayer,
-      onSelectDestination: onSelectDestination,
-      child: child,
+    // GoRouter routes system back through the root Navigator while ShellRoute
+    // pages live in a nested Navigator, so PopScope must wrap the shell here to
+    // intercept Android back gestures before they close the activity.
+    return PopScope(
+      canPop: currentDestination != AppDestination.files ||
+          !filesHasInternalBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || currentDestination != AppDestination.files) return;
+        final notifier = ref.read(filesControllerProvider.notifier);
+        final filesState = ref.read(filesControllerProvider);
+        if (filesState.selectionMode) {
+          notifier.exitSelectionMode();
+        } else if (filesState.currentPath.isNotEmpty) {
+          notifier.goUp();
+        }
+      },
+      child: shell,
     );
   }
 }

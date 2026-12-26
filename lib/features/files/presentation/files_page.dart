@@ -898,324 +898,312 @@ class _FilesPageState extends ConsumerState<FilesPage> {
         filesState.errorKey == null &&
         selectedStorage != null;
 
-    final masterPane = PopScope(
-      canPop: !filesState.selectionMode && filesState.currentPath.isEmpty,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        final notifier = ref.read(filesControllerProvider.notifier);
-        if (filesState.selectionMode) {
-          notifier.exitSelectionMode();
-        } else if (filesState.currentPath.isNotEmpty) {
-          notifier.goUp();
-        }
-      },
-      child: SafeArea(
-        bottom: false,
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Pinned Header (Selection bar or Title + Search/View/Create + Breadcrumbs)
-                ValueListenableBuilder<bool>(
-                  valueListenable: _isScrolledNotifier,
-                  builder: (context, isScrolled, child) => AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    decoration: BoxDecoration(
-                      color: tokens.canvas,
-                      border: Border(
-                        bottom: BorderSide(
-                          color:
-                              isScrolled ? tokens.hairline : Colors.transparent,
-                        ),
+    final masterPane = SafeArea(
+      bottom: false,
+      child: Stack(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Pinned Header (Selection bar or Title + Search/View/Create + Breadcrumbs)
+              ValueListenableBuilder<bool>(
+                valueListenable: _isScrolledNotifier,
+                builder: (context, isScrolled, child) => AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  decoration: BoxDecoration(
+                    color: tokens.canvas,
+                    border: Border(
+                      bottom: BorderSide(
+                        color:
+                            isScrolled ? tokens.hairline : Colors.transparent,
                       ),
                     ),
-                    child: child,
                   ),
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      12,
-                      16,
-                      filesState.breadcrumbs.isNotEmpty ? 10 : 8,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (filesState.selectionMode)
-                          _buildSelectionHeader(context, filesState)
-                        else
-                          _buildHeaderRow(
-                            context: context,
-                            server: server,
-                            isAdmin: isAdmin,
-                            storageName: isAdmin
-                                ? (selectedStorage?.name ?? l10n.navFiles)
-                                : l10n.filesMySpace,
-                            filesState: filesState,
-                            caps: caps,
-                          ),
-                        if (filesState.breadcrumbs.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          _BreadcrumbStrip(
-                            rootLabel: l10n.filesRootLabel,
-                            segments: filesState.breadcrumbs,
-                            onSelectDepth: (depth) => ref
-                                .read(filesControllerProvider.notifier)
-                                .jumpToBreadcrumb(depth),
-                          ),
-                        ],
+                  child: child,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    12,
+                    16,
+                    filesState.breadcrumbs.isNotEmpty ? 10 : 8,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (filesState.selectionMode)
+                        _buildSelectionHeader(context, filesState)
+                      else
+                        _buildHeaderRow(
+                          context: context,
+                          server: server,
+                          isAdmin: isAdmin,
+                          storageName: isAdmin
+                              ? (selectedStorage?.name ?? l10n.navFiles)
+                              : l10n.filesMySpace,
+                          filesState: filesState,
+                          caps: caps,
+                        ),
+                      if (filesState.breadcrumbs.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        _BreadcrumbStrip(
+                          rootLabel: l10n.filesRootLabel,
+                          segments: filesState.breadcrumbs,
+                          onSelectDepth: (depth) => ref
+                              .read(filesControllerProvider.notifier)
+                              .jumpToBreadcrumb(depth),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
+              ),
 
-                // 2. Scrollable Body (Archive Banner + Sort/Count row + List/Grid + Footer)
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.translucent,
-                    onHorizontalDragStart:
-                        canSwipeBack ? _onSwipeBackStart : null,
-                    onHorizontalDragUpdate:
-                        canSwipeBack ? _onSwipeBackUpdate : null,
-                    onHorizontalDragEnd: canSwipeBack ? _onSwipeBackEnd : null,
-                    onHorizontalDragCancel:
-                        canSwipeBack ? _resetSwipeBack : null,
-                    child: RefreshIndicator(
-                      color: tokens.brand,
-                      onRefresh: () =>
-                          ref.read(filesControllerProvider.notifier).refresh(),
-                      child: CustomScrollView(
-                        controller: _scrollController,
-                        physics: const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
-                        ),
-                        slivers: [
-                          if (filesState.activeArchiveTask != null ||
-                              showSortMetaRow)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (filesState.activeArchiveTask !=
-                                        null) ...[
-                                      _ArchiveTaskBanner(
-                                        task: filesState.activeArchiveTask!,
-                                        onDismiss: () => ref
-                                            .read(
-                                              filesControllerProvider.notifier,
-                                            )
-                                            .dismissArchiveTask(),
-                                      ),
-                                      if (showSortMetaRow)
-                                        const SizedBox(height: 8),
-                                    ],
+              // 2. Scrollable Body (Archive Banner + Sort/Count row + List/Grid + Footer)
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragStart:
+                      canSwipeBack ? _onSwipeBackStart : null,
+                  onHorizontalDragUpdate:
+                      canSwipeBack ? _onSwipeBackUpdate : null,
+                  onHorizontalDragEnd: canSwipeBack ? _onSwipeBackEnd : null,
+                  onHorizontalDragCancel:
+                      canSwipeBack ? _resetSwipeBack : null,
+                  child: RefreshIndicator(
+                    color: tokens.brand,
+                    onRefresh: () =>
+                        ref.read(filesControllerProvider.notifier).refresh(),
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      slivers: [
+                        if (filesState.activeArchiveTask != null ||
+                            showSortMetaRow)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.stretch,
+                                children: [
+                                  if (filesState.activeArchiveTask !=
+                                      null) ...[
+                                    _ArchiveTaskBanner(
+                                      task: filesState.activeArchiveTask!,
+                                      onDismiss: () => ref
+                                          .read(
+                                            filesControllerProvider.notifier,
+                                          )
+                                          .dismissArchiveTask(),
+                                    ),
                                     if (showSortMetaRow)
-                                      Row(
-                                        children: [
-                                          Tooltip(
-                                            message: l10n.filesSortTitle,
-                                            child: Material(
-                                              color: Colors.transparent,
+                                      const SizedBox(height: 8),
+                                  ],
+                                  if (showSortMetaRow)
+                                    Row(
+                                      children: [
+                                        Tooltip(
+                                          message: l10n.filesSortTitle,
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            child: InkWell(
                                               borderRadius:
                                                   BorderRadius.circular(8),
-                                              child: InkWell(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                onTap: () =>
-                                                    _showSortPicker(filesState),
-                                                child: Padding(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 4,
-                                                    vertical: 4,
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Icon(
-                                                        LucideIcons.arrowUpDown,
-                                                        size: 13,
-                                                        color:
-                                                            tokens.inkSecondary,
+                                              onTap: () =>
+                                                  _showSortPicker(filesState),
+                                              child: Padding(
+                                                padding: const EdgeInsets
+                                                    .symmetric(
+                                                  horizontal: 4,
+                                                  vertical: 4,
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      LucideIcons.arrowUpDown,
+                                                      size: 13,
+                                                      color:
+                                                          tokens.inkSecondary,
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    Text(
+                                                      '${_sortFieldLabel(l10n, filesState.sortField)} · ${filesState.sortOrder == SortOrder.asc ? l10n.filesSortAsc : l10n.filesSortDesc}',
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        color: tokens
+                                                            .inkSecondary,
                                                       ),
-                                                      const SizedBox(width: 5),
-                                                      Text(
-                                                        '${_sortFieldLabel(l10n, filesState.sortField)} · ${filesState.sortOrder == SortOrder.asc ? l10n.filesSortAsc : l10n.filesSortDesc}',
-                                                        style: TextStyle(
-                                                          fontSize: 12,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                          color: tokens
-                                                              .inkSecondary,
-                                                        ),
-                                                      ),
-                                                      const SizedBox(width: 3),
-                                                      Icon(
-                                                        LucideIcons.chevronDown,
-                                                        size: 13,
-                                                        color:
-                                                            tokens.inkTertiary,
-                                                      ),
-                                                    ],
-                                                  ),
+                                                    ),
+                                                    const SizedBox(width: 3),
+                                                    Icon(
+                                                      LucideIcons.chevronDown,
+                                                      size: 13,
+                                                      color:
+                                                          tokens.inkTertiary,
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ),
                                           ),
-                                          const Spacer(),
-                                          Text(
-                                            l10n.filesItemCount(
-                                              filesState.total,
-                                            ),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                              color: tokens.inkSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                          // Content State: Loading / Error / Empty / List or Grid
-                          ..._buildBodySlivers(
-                            context: context,
-                            filesState: filesState,
-                            server: server,
-                            isAdmin: isAdmin,
-                            isZh: isZh,
-                            isTabletLandscape: isTabletLandscape,
-                            viewportWidth: width,
-                          ),
-
-                          // Cursor Pagination Footer + clearance for floating bars
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                top: 12,
-                                bottom: (showBatchBar || showClipboardBar)
-                                    ? 92
-                                    : 28,
-                              ),
-                              child: filesState.loadingMore
-                                  ? Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        SizedBox(
-                                          width: 15,
-                                          height: 15,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: tokens.brand,
-                                          ),
                                         ),
-                                        const SizedBox(width: 8),
+                                        const Spacer(),
                                         Text(
-                                          l10n.filesLoadingMore,
+                                          l10n.filesItemCount(
+                                            filesState.total,
+                                          ),
                                           style: TextStyle(
                                             fontSize: 12,
+                                            fontWeight: FontWeight.w500,
                                             color: tokens.inkSecondary,
                                           ),
                                         ),
                                       ],
-                                    )
-                                  : const SizedBox(height: 12),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
+
+                        // Content State: Loading / Error / Empty / List or Grid
+                        ..._buildBodySlivers(
+                          context: context,
+                          filesState: filesState,
+                          server: server,
+                          isAdmin: isAdmin,
+                          isZh: isZh,
+                          isTabletLandscape: isTabletLandscape,
+                          viewportWidth: width,
+                        ),
+
+                        // Cursor Pagination Footer + clearance for floating bars
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              top: 12,
+                              bottom: (showBatchBar || showClipboardBar)
+                                  ? 92
+                                  : 28,
+                            ),
+                            child: filesState.loadingMore
+                                ? Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      SizedBox(
+                                        width: 15,
+                                        height: 15,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: tokens.brand,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        l10n.filesLoadingMore,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: tokens.inkSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : const SizedBox(height: 12),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+
+          // Tactile left-edge feedback pill while right-swiping to parent folder.
+          // Scoped to a ValueListenableBuilder so dragging never rebuilds the list/grid.
+          if (canSwipeBack)
+            Positioned(
+              left: 12,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _swipeDxNotifier,
+                  builder: (_, swipeDx, _) {
+                    if (swipeDx <= 6) return const SizedBox.shrink();
+                    return Center(
+                      child: _SwipeBackIndicator(
+                        progress: (swipeDx / _swipeTriggerDistance)
+                            .clamp(0.0, 1.0),
+                        ready: swipeDx >= _swipeTriggerDistance,
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
 
-            // Tactile left-edge feedback pill while right-swiping to parent folder.
-            // Scoped to a ValueListenableBuilder so dragging never rebuilds the list/grid.
-            if (canSwipeBack)
-              Positioned(
-                left: 12,
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: ValueListenableBuilder<double>(
-                    valueListenable: _swipeDxNotifier,
-                    builder: (_, swipeDx, _) {
-                      if (swipeDx <= 6) return const SizedBox.shrink();
-                      return Center(
-                        child: _SwipeBackIndicator(
-                          progress: (swipeDx / _swipeTriggerDistance)
-                              .clamp(0.0, 1.0),
-                          ready: swipeDx >= _swipeTriggerDistance,
-                        ),
-                      );
-                    },
-                  ),
-                ),
+          // Floating Multi-select Batch Action Bar
+          if (showBatchBar && selectedStorage != null)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: _BatchActionBar(
+                entries: filesState.selectedEntries,
+                capabilities: caps,
+                busy: filesState.operating,
+                onDownload: () {
+                  final selected = filesState.selectedEntries;
+                  ref.read(filesControllerProvider.notifier).exitSelectionMode();
+                  _enqueueDownloadsWithFeedback(selectedStorage, selected);
+                },
+                onCopy: () => ref
+                    .read(filesControllerProvider.notifier)
+                    .stageClipboard(
+                      BatchTransferOperation.copy,
+                      filesState.selectedEntries,
+                    ),
+                onMove: () => ref
+                    .read(filesControllerProvider.notifier)
+                    .stageClipboard(
+                      BatchTransferOperation.move,
+                      filesState.selectedEntries,
+                    ),
+                onCompress: () => _handleCompressSelected(filesState),
+                onDelete: () =>
+                    _handleDeleteSelected(filesState, caps, isAdmin),
               ),
+            ),
 
-            // Floating Multi-select Batch Action Bar
-            if (showBatchBar && selectedStorage != null)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 14,
-                child: _BatchActionBar(
-                  entries: filesState.selectedEntries,
-                  capabilities: caps,
-                  busy: filesState.operating,
-                  onDownload: () {
-                    final selected = filesState.selectedEntries;
-                    ref.read(filesControllerProvider.notifier).exitSelectionMode();
-                    _enqueueDownloadsWithFeedback(selectedStorage, selected);
-                  },
-                  onCopy: () => ref
-                      .read(filesControllerProvider.notifier)
-                      .stageClipboard(
-                        BatchTransferOperation.copy,
-                        filesState.selectedEntries,
-                      ),
-                  onMove: () => ref
-                      .read(filesControllerProvider.notifier)
-                      .stageClipboard(
-                        BatchTransferOperation.move,
-                        filesState.selectedEntries,
-                      ),
-                  onCompress: () => _handleCompressSelected(filesState),
-                  onDelete: () =>
-                      _handleDeleteSelected(filesState, caps, isAdmin),
-                ),
+          // Floating Clipboard Paste Bar
+          if (showClipboardBar)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: _ClipboardBar(
+                clipboard: filesState.clipboard!,
+                canPaste: filesState.canPasteHere && !filesState.operating,
+                busy: filesState.operating,
+                onPaste: _handlePasteClipboard,
+                onCancel: () => ref
+                    .read(filesControllerProvider.notifier)
+                    .clearClipboard(),
               ),
-
-            // Floating Clipboard Paste Bar
-            if (showClipboardBar)
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 14,
-                child: _ClipboardBar(
-                  clipboard: filesState.clipboard!,
-                  canPaste: filesState.canPasteHere && !filesState.operating,
-                  busy: filesState.operating,
-                  onPaste: _handlePasteClipboard,
-                  onCancel: () => ref
-                      .read(filesControllerProvider.notifier)
-                      .clearClipboard(),
-                ),
-              ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
 
