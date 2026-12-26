@@ -1,0 +1,58 @@
+name: zdir5_mobile
+description: "Zdir5 Mobile Client"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  flutter_riverpod: ^2.6.1
+  go_router: ^14.8.1
+  dio: ^5.8.0+1
+  cookie_jar: ^4.0.8
+  dio_cookie_manager: ^3.2.0
+  drift: ^2.26.1
+  drift_flutter: ^0.2.4
+  sqlite3_flutter_libs: ^0.5.32
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  flutter_secure_storage: ^9.2.4
+  shared_preferences: ^2.5.3
+  intl: any
+  lucide_icons_flutter: ^3.1.0
+  media_kit: ^1.2.0
+  media_kit_video: ^1.3.0
+  media_kit_libs_video: ^1.0.6
+  just_audio: ^0.10.2
+  audio_service: ^0.18.18
+  pdfrx: ^3.9.0
+  flutter_markdown_plus: ^1.0.5
+  highlight: ^0.7.0
+  open_filex: ^4.7.0
+  share_plus: ^11.0.0
+  file_picker: ^10.1.9
+  image_picker: ^1.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.4.15
+  drift_dev: ^2.26.1
+
+# Pin shared_preferences_foundation below 2.6.x (which uses Swift 6.1 trailing
+# parameter commas requiring Xcode 16.3+) so Xcode 16.0 compiles cleanly.
+dependency_overrides:
+  shared_preferences_foundation: 2.5.4
+
+flutter:
+  uses-material-design: true
+  generate: true

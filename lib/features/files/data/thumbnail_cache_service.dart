@@ -1,0 +1,179 @@
+import 'dart:collection';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../shared/models/file_models.dart';
+import 'files_repository.dart';
+
+/// Two-tier (bounded in-memory LRU + local disk) thumbnail cache.
+///
+/// Keys include server ID, storage ID, relative path, file size, and modified
+/// timestamp so overwritten files automatically invalidate stale thumbnails.
+class ThumbnailCacheService {
+  ThumbnailCacheService({
+    required this._filesRepository,
+    Future<Directory> Function()? cacheDirectoryProvider,
+    this.maxMemoryEntries = 150,
+  }) : _cacheDirProvider = cacheDirectoryProvider ?? getTemporaryDirectory;
+
+  final FilesRepository _filesRepository;
+  final Future<Directory> Function() _cacheDirProvider;
+  final int maxMemoryEntries;
+
+  final LinkedHashMap<String, Uint8List> _memoryCache =
+      LinkedHashMap<String, Uint8List>();
+  final Map<String, Future<Uint8List?>> _inFlight = {};
+
+  /// Returns cached thumbnail bytes immediately if present in memory.
+  Uint8List? peekMemory({
+    required int serverId,
+    required int storageId,
+    required FileEntry entry,
+  }) {
+    final key = buildCacheKey(
+      serverId: serverId,
+      storageId: storageId,
+      entry: entry,
+    );
+    final bytes = _memoryCache.remove(key);
+    if (bytes != null) {
+      _memoryCache[key] = bytes;
+    }
+    return bytes;
+  }
+
+  /// Loads thumbnail bytes from memory cache, disk cache, or remote server,
+  /// deduplicating concurrent requests for the same entry.
+  Future<Uint8List?> getOrFetch({
+    required Server server,
+    required int storageId,
+    required FileEntry entry,
+  }) {
+    if (!entry.supportsThumbnail) return Future.value(null);
+
+    final key = buildCacheKey(
+      serverId: server.id,
+      storageId: storageId,
+      entry: entry,
+    );
+
+    final memHit = _memoryCache.remove(key);
+    if (memHit != null) {
+      _memoryCache[key] = memHit;
+      return Future.value(memHit);
+    }
+
+    final existing = _inFlight[key];
+    if (existing != null) return existing;
+
+    final future = _loadDiskOrNetwork(
+      key: key,
+      server: server,
+      storageId: storageId,
+      entry: entry,
+    ).whenComplete(() {
+      _inFlight.remove(key);
+    });
+
+    _inFlight[key] = future;
+    return future;
+  }
+
+  Future<Uint8List?> _loadDiskOrNetwork({
+    required String key,
+    required Server server,
+    required int storageId,
+    required FileEntry entry,
+  }) async {
+    final file = await _diskFileFor(server.id, key);
+    if (await file.exists()) {
+      try {
+        final bytes = await file.readAsBytes();
+        if (bytes.isNotEmpty) {
+          _putMemory(key, bytes);
+          return bytes;
+        }
+      } catch (_) {
+        // Fall through to remote fetch if local cache file is corrupted.
+      }
+    }
+
+    final remoteBytes = await _filesRepository.fetchThumbnailBytes(
+      server: server,
+      storageId: storageId,
+      entry: entry,
+    );
+    if (remoteBytes == null || remoteBytes.isEmpty) return null;
+
+    _putMemory(key, remoteBytes);
+    try {
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(remoteBytes, flush: false);
+    } catch (_) {
+      // Disk write errors are non-fatal; thumbnail remains in memory.
+    }
+    return remoteBytes;
+  }
+
+  /// Calculates total bytes currently occupied by on-disk cached thumbnails.
+  Future<int> calculateDiskBytes() async {
+    final root = await _thumbnailRootDir();
+    if (!await root.exists()) return 0;
+    var total = 0;
+    await for (final entity in root.list(recursive: true, followLinks: false)) {
+      if (entity is File) {
+        try {
+          total += await entity.length();
+        } catch (_) {}
+      }
+    }
+    return total;
+  }
+
+  /// Clears both in-memory and on-disk thumbnail caches.
+  Future<void> clearAll() async {
+    _memoryCache.clear();
+    final root = await _thumbnailRootDir();
+    if (await root.exists()) {
+      await root.delete(recursive: true);
+    }
+  }
+
+  void _putMemory(String key, Uint8List bytes) {
+    _memoryCache.remove(key);
+    _memoryCache[key] = bytes;
+    while (_memoryCache.length > maxMemoryEntries) {
+      _memoryCache.remove(_memoryCache.keys.first);
+    }
+  }
+
+  Future<Directory> _thumbnailRootDir() async {
+    final base = await _cacheDirProvider();
+    return Directory(p.join(base.path, 'zdir5_thumbnails'));
+  }
+
+  Future<File> _diskFileFor(int serverId, String key) async {
+    final root = await _thumbnailRootDir();
+    return File(p.join(root.path, 's_$serverId', '$key.jpg'));
+  }
+
+  /// Deterministic FNV-1a 64-bit hex cache key incorporating version metadata.
+  static String buildCacheKey({
+    required int serverId,
+    required int storageId,
+    required FileEntry entry,
+  }) {
+    final raw =
+        '$serverId|$storageId|${entry.path}|${entry.size}|${entry.modifiedAtRaw}';
+    var hash = 0xcbf29ce484222325;
+    for (final unit in raw.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x100000001b3) & 0x7fffffffffffffff;
+    }
+    return hash.toRadixString(16).padLeft(16, '0');
+  }
+}

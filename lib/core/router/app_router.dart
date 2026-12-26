@@ -1,0 +1,182 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/auth/presentation/auth_controller.dart';
+import '../../features/auth/presentation/login_page.dart';
+import '../../features/auth/presentation/two_factor_page.dart';
+import '../../features/files/presentation/files_page.dart';
+import '../../features/settings/presentation/settings_page.dart';
+import '../../features/shares/presentation/shares_page.dart';
+import '../../features/transfers/presentation/transfer_queue_controller.dart';
+import '../../features/transfers/presentation/transfers_page.dart';
+import '../../features/trash/presentation/trash_page.dart';
+import '../../shared/models/auth_models.dart';
+import '../../shared/widgets/adaptive_shell.dart';
+import '../../shared/widgets/brand_mark.dart';
+import '../l10n/generated/app_localizations.dart';
+import '../theme/cloud_air_tokens.dart';
+import 'app_destinations.dart';
+
+/// Bridges Riverpod [AuthState] transitions to [GoRouter.refreshListenable].
+class _AuthRouterRefreshNotifier extends ChangeNotifier {
+  void refresh() => notifyListeners();
+}
+
+/// Evaluates declarative route redirection based on authentication status and
+/// role-based permission boundaries.
+///
+/// Exposed as a pure helper so router guard rules can be unit-tested directly.
+String? resolveAuthRedirect({
+  required AuthState authState,
+  required String location,
+}) {
+  final isSplash = location == '/splash';
+  final isLogin = location == '/login';
+  final isTwoFactor = location == '/login/2fa';
+
+  switch (authState.status) {
+    case AuthStatus.checking:
+      return isSplash ? null : '/splash';
+    case AuthStatus.unauthenticated:
+      return isLogin ? null : '/login';
+    case AuthStatus.twoFactorRequired:
+      return isTwoFactor ? null : '/login/2fa';
+    case AuthStatus.authenticated:
+      if (isSplash || isLogin || isTwoFactor || location == '/') {
+        return AppDestination.files.routePath;
+      }
+      // Strictly block regular users from administrator-only routes.
+      final dest = AppDestination.fromPath(location);
+      if (dest.requiresAdmin && !authState.isAdmin) {
+        return AppDestination.files.routePath;
+      }
+      return null;
+  }
+}
+
+/// Application [GoRouter] provider with authentication and role guards.
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _AuthRouterRefreshNotifier();
+  ref.listen<AuthState>(
+    authControllerProvider,
+    (_, _) => refreshNotifier.refresh(),
+  );
+  ref.onDispose(refreshNotifier.dispose);
+
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final authState = ref.read(authControllerProvider);
+      return resolveAuthRedirect(
+        authState: authState,
+        location: state.matchedLocation,
+      );
+    },
+    routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (_, _) => const _SplashCheckingPage(),
+      ),
+      GoRoute(
+        path: '/login',
+        builder: (_, _) => const LoginPage(),
+      ),
+      GoRoute(
+        path: '/login/2fa',
+        builder: (_, _) => const TwoFactorPage(),
+      ),
+      ShellRoute(
+        builder: (context, state, child) {
+          final authState = ref.watch(authControllerProvider);
+          final transferBadgeCount = ref.watch(
+            transferQueueControllerProvider.select((s) => s.activeCount),
+          );
+          final role = authState.user?.role ?? UserRole.user;
+          final currentDest = AppDestination.fromPath(state.matchedLocation);
+          return AdaptiveShell(
+            currentDestination: currentDest,
+            role: role,
+            username: authState.user?.username ?? '',
+            serverName: authState.server?.name ?? '',
+            transferBadgeCount: transferBadgeCount,
+            onSelectDestination: (dest) {
+              if (dest.routePath != state.matchedLocation) {
+                context.go(dest.routePath);
+              }
+            },
+            child: child,
+          );
+        },
+        routes: [
+          GoRoute(
+            path: AppDestination.files.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: FilesPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.transfers.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: TransfersPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.shares.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: SharesPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.trash.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: TrashPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.settings.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: SettingsPage(),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+});
+
+class _SplashCheckingPage extends StatelessWidget {
+  const _SplashCheckingPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      backgroundColor: tokens.canvas,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const BrandMark(size: 56),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.4,
+                color: tokens.brand,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.sessionRestoring,
+              style: TextStyle(fontSize: 13, color: tokens.inkSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

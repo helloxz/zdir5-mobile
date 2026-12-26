@@ -1,0 +1,1155 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Zdir5';
+
+  @override
+  String get navFiles => 'Files';
+
+  @override
+  String get navTransfers => 'Transfers';
+
+  @override
+  String get navShares => 'Shares';
+
+  @override
+  String get navTrash => 'Trash';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get navAccount => 'Account';
+
+  @override
+  String get roleAdmin => 'Administrator';
+
+  @override
+  String get roleUser => 'User';
+
+  @override
+  String get loginTitle => 'Sign in to Zdir5';
+
+  @override
+  String get loginSubtitle => 'Connect to your self-hosted Zdir5 instance';
+
+  @override
+  String get serverSectionTitle => 'Server';
+
+  @override
+  String get serverSelectPrompt => 'Add or select a Zdir5 server';
+
+  @override
+  String get serverManageAction => 'Manage';
+
+  @override
+  String get serverAddTitle => 'Add Server';
+
+  @override
+  String get serverEditTitle => 'Edit Server';
+
+  @override
+  String get serverNameLabel => 'Display Name';
+
+  @override
+  String get serverNameHint => 'e.g. Home NAS';
+
+  @override
+  String get serverUrlLabel => 'Server Address';
+
+  @override
+  String get serverUrlHint =>
+      'https://files.example.com or http://192.168.1.10:8060';
+
+  @override
+  String get serverUrlHelper =>
+      'Supports both public HTTPS and LAN HTTP addresses';
+
+  @override
+  String get serverTestConnection => 'Test Connection';
+
+  @override
+  String get serverTesting => 'Testing...';
+
+  @override
+  String get serverTestSuccess => 'Server reachable and initialized';
+
+  @override
+  String get serverTestNotInitialized =>
+      'Server is reachable, but initial admin setup has not been completed on the web UI yet';
+
+  @override
+  String get serverEmptyTitle => 'No servers yet';
+
+  @override
+  String get serverEmptySubtitle => 'Add your Zdir5 server URL to get started';
+
+  @override
+  String get serverDeleteTitle => 'Remove Server';
+
+  @override
+  String serverDeleteConfirm(String name) {
+    return 'Remove \"$name\" and clear its saved session from this device?';
+  }
+
+  @override
+  String get serverSwitchTitle => 'Switch Server';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameHint => 'Enter your username';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get passwordHint => 'Enter your password';
+
+  @override
+  String get captchaLabel => 'Verification Code';
+
+  @override
+  String get captchaHint => 'Enter 4-character code';
+
+  @override
+  String get captchaLoading => 'Loading...';
+
+  @override
+  String get captchaRefreshTooltip => 'Refresh verification code';
+
+  @override
+  String get captchaLoadFailed => 'Tap to retry';
+
+  @override
+  String get signInButton => 'Sign In';
+
+  @override
+  String get signingIn => 'Signing in...';
+
+  @override
+  String get twoFactorTitle => 'Two-Factor Verification';
+
+  @override
+  String get twoFactorSubtitle =>
+      'Enter the 6-digit code from your authenticator app or a one-time recovery code.';
+
+  @override
+  String get twoFactorCodeLabel => 'Authenticator or Recovery Code';
+
+  @override
+  String get twoFactorCodeHint => '123456';
+
+  @override
+  String get twoFactorVerifyButton => 'Verify & Sign In';
+
+  @override
+  String get twoFactorVerifying => 'Verifying...';
+
+  @override
+  String get twoFactorBackToLogin => 'Back to Sign In';
+
+  @override
+  String get validationRequired => 'This field is required';
+
+  @override
+  String get validationUrlEmpty => 'Please enter a server address';
+
+  @override
+  String get validationUrlInvalid => 'Please enter a valid server URL';
+
+  @override
+  String get validationUrlScheme =>
+      'Only http:// and https:// URLs are supported';
+
+  @override
+  String get validationSelectServer => 'Please add and select a server first';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get accountTitle => 'Account & Settings';
+
+  @override
+  String get settingsAppearance => 'Appearance';
+
+  @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get themeSystem => 'Follow System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get languageSystem => 'Follow System';
+
+  @override
+  String get languageZh => '简体中文';
+
+  @override
+  String get languageEn => 'English';
+
+  @override
+  String get settingsServers => 'Server Connections';
+
+  @override
+  String get settingsCurrentServer => 'Current Server';
+
+  @override
+  String get settingsSwitchServer => 'Switch';
+
+  @override
+  String get settingsAccountSection => 'Account';
+
+  @override
+  String get settingsWebDavHint =>
+      'Personal WebDAV configuration will be available in M6.';
+
+  @override
+  String get signOutButton => 'Sign Out';
+
+  @override
+  String get signOutConfirmTitle => 'Sign Out';
+
+  @override
+  String signOutConfirmMessage(String server) {
+    return 'Sign out of \"$server\"? Saved session credentials for this server will be cleared.';
+  }
+
+  @override
+  String get cancelAction => 'Cancel';
+
+  @override
+  String get confirmAction => 'Confirm';
+
+  @override
+  String get saveAction => 'Save';
+
+  @override
+  String get deleteAction => 'Delete';
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String milestonePlaceholderTitle(String feature) {
+    return '$feature — Coming in Next Milestone';
+  }
+
+  @override
+  String milestoneFilesDesc(String username, String role) {
+    return 'Signed in successfully as $username ($role). File browsing, multi-storage switching, and preview arrive in M2–M4.';
+  }
+
+  @override
+  String get milestoneTransfersDesc =>
+      'Persistent chunked uploads and download queue backed by Drift SQLite arrive in M5.';
+
+  @override
+  String get milestoneSharesDesc =>
+      'Administrator share link creation and management arrive in M6.';
+
+  @override
+  String get milestoneTrashDesc =>
+      'Administrator trash recovery and cleanup arrive in M6.';
+
+  @override
+  String get sessionRestoring => 'Checking session...';
+
+  @override
+  String get sessionExpiredBanner =>
+      'Your session has expired. Please sign in again.';
+
+  @override
+  String get networkError =>
+      'Network error. Please check your connection and server address.';
+
+  @override
+  String get unknownError => 'Something went wrong. Please try again.';
+
+  @override
+  String get filesMySpace => 'My Files';
+
+  @override
+  String get filesRootLabel => 'Root';
+
+  @override
+  String get filesSearchHint => 'Search files and folders...';
+
+  @override
+  String filesItemCount(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get filesEmptyFolderTitle => 'This folder is empty';
+
+  @override
+  String get filesEmptyFolderSubtitle => 'No files or directories here yet.';
+
+  @override
+  String get filesNoStorageTitle => 'No accessible storages';
+
+  @override
+  String get filesNoStorageSubtitle =>
+      'Please check your storage configuration on the server.';
+
+  @override
+  String get filesLoadFailed => 'Unable to load files';
+
+  @override
+  String get filesSortTitle => 'Sort By';
+
+  @override
+  String get filesSortName => 'Name';
+
+  @override
+  String get filesSortSize => 'Size';
+
+  @override
+  String get filesSortModified => 'Modified Time';
+
+  @override
+  String get filesSortAsc => 'Ascending';
+
+  @override
+  String get filesSortDesc => 'Descending';
+
+  @override
+  String get filesViewListTooltip => 'Switch to list view';
+
+  @override
+  String get filesViewGridTooltip => 'Switch to grid view';
+
+  @override
+  String get filesUpLevel => 'Parent folder';
+
+  @override
+  String get filesStatusPublic => 'Public';
+
+  @override
+  String filesStatusShares(int count) {
+    return '$count shares';
+  }
+
+  @override
+  String get filesLoadingMore => 'Loading more...';
+
+  @override
+  String get filesSearchTitle => 'Search';
+
+  @override
+  String filesSearchSubmitHint(String storage) {
+    return 'Type a keyword to search in $storage';
+  }
+
+  @override
+  String get filesSearchHistoryTitle => 'Recent Searches';
+
+  @override
+  String get filesSearchHistoryClear => 'Clear';
+
+  @override
+  String get filesSearchNoResults => 'No matching files or folders';
+
+  @override
+  String get filesSearchNoResultsSubtitle =>
+      'Try a different keyword or check spelling.';
+
+  @override
+  String get filesSearchTruncated =>
+      'Showing top results. Narrow your query for more specific matches.';
+
+  @override
+  String get filesSearchIncomplete =>
+      'Some directories were skipped due to server scan limits.';
+
+  @override
+  String filesSearchInFolder(String path) {
+    return 'In $path';
+  }
+
+  @override
+  String get filesDetailHeader => 'Details';
+
+  @override
+  String get filesDetailEmptyHint => 'Select a file or folder to view details';
+
+  @override
+  String get filesDetailTypeFolder => 'Folder';
+
+  @override
+  String get filesDetailTypeFile => 'File';
+
+  @override
+  String get filesDetailSize => 'Size';
+
+  @override
+  String get filesDetailModified => 'Modified';
+
+  @override
+  String get filesDetailPath => 'Path';
+
+  @override
+  String get filesDetailStatus => 'Visibility';
+
+  @override
+  String get filesDetailPrivate => 'Private';
+
+  @override
+  String get filesDetailOpenFolder => 'Open Folder';
+
+  @override
+  String get filesDetailNextMilestoneHint =>
+      'Native preview and upload/download queue arrive in M4–M5.';
+
+  @override
+  String get filesCreateTitle => 'Create New';
+
+  @override
+  String get filesCreateFolder => 'New Folder';
+
+  @override
+  String get filesCreateFolderSubtitle => 'Create a subdirectory here';
+
+  @override
+  String get filesCreateFile => 'New Empty File';
+
+  @override
+  String get filesCreateFileSubtitle => 'Create a blank text or code file';
+
+  @override
+  String get filesCreateFolderHint => 'Folder name';
+
+  @override
+  String get filesCreateFileHint => 'e.g. notes.md';
+
+  @override
+  String get filesCreateAction => 'Create';
+
+  @override
+  String filesCreatedSuccess(String name) {
+    return 'Created \"$name\"';
+  }
+
+  @override
+  String get filesInvalidName => 'Name cannot contain / or \\ or be . / ..';
+
+  @override
+  String get filesActionRename => 'Rename';
+
+  @override
+  String get filesActionCopy => 'Copy';
+
+  @override
+  String get filesActionMove => 'Move';
+
+  @override
+  String get filesActionDelete => 'Delete';
+
+  @override
+  String get filesActionExtract => 'Extract Here';
+
+  @override
+  String get filesActionCompress => 'Compress ZIP';
+
+  @override
+  String get filesActionDirectLink => '24h Direct Link';
+
+  @override
+  String get filesActionSelect => 'Select';
+
+  @override
+  String get filesRenameTitle => 'Rename';
+
+  @override
+  String filesRenamedSuccess(String name) {
+    return 'Renamed to \"$name\"';
+  }
+
+  @override
+  String get filesDeleteTitle => 'Delete';
+
+  @override
+  String filesDeleteSingleConfirm(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String filesDeleteBatchConfirm(int count) {
+    return 'Delete $count selected items?';
+  }
+
+  @override
+  String get filesDeleteTrashAdminNote =>
+      'Deleted items will be moved to the Trash.';
+
+  @override
+  String get filesDeleteTrashUserNote =>
+      'Deleted items can only be recovered by an administrator.';
+
+  @override
+  String get filesDeletePermanentNote =>
+      'This storage does not support Trash. Deletion is permanent.';
+
+  @override
+  String get filesDeleteRecursiveNote =>
+      'Selected folders and all files inside them will also be removed.';
+
+  @override
+  String get filesDeletedSuccess => 'Deleted successfully';
+
+  @override
+  String filesSelectionCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get filesSelectAll => 'All';
+
+  @override
+  String get filesDeselectAll => 'Clear';
+
+  @override
+  String filesClipboardCopied(int count) {
+    return '$count copied · open destination';
+  }
+
+  @override
+  String filesClipboardMoving(int count) {
+    return '$count moving · open destination';
+  }
+
+  @override
+  String get filesPasteHere => 'Paste';
+
+  @override
+  String filesPasteSuccess(int count) {
+    return '$count item(s) pasted';
+  }
+
+  @override
+  String get filesUnpublishConfirmTitle => 'Unpublish Directory?';
+
+  @override
+  String get filesUnpublishConfirmMessage =>
+      'Moving a published top-level directory into a subfolder will automatically unpublish it from the public homepage. Continue?';
+
+  @override
+  String filesBatchResultSummary(int succeeded, int failed) {
+    return '$succeeded succeeded, $failed failed';
+  }
+
+  @override
+  String get filesDirectLinkTitle => '24-Hour Temporary Link';
+
+  @override
+  String filesDirectLinkExpires(String time) {
+    return 'Expires at $time';
+  }
+
+  @override
+  String get filesDirectLinkCopy => 'Copy Link';
+
+  @override
+  String get filesDirectLinkCopied => 'Temporary link copied to clipboard';
+
+  @override
+  String get filesCompressBatchTitle => 'Compress to ZIP';
+
+  @override
+  String get filesCompressBatchHint => 'Archive name (e.g. backup.zip)';
+
+  @override
+  String filesArchiveExtracting(String name) {
+    return 'Extracting $name...';
+  }
+
+  @override
+  String filesArchiveCompressing(String name) {
+    return 'Compressing into $name...';
+  }
+
+  @override
+  String filesArchiveCompleted(String target) {
+    return 'Archive task completed: $target';
+  }
+
+  @override
+  String get filesArchiveFailed => 'Archive task failed';
+
+  @override
+  String filesArchiveProcessed(String size) {
+    return 'Processed $size';
+  }
+
+  @override
+  String get previewOpenAction => 'Open Preview';
+
+  @override
+  String get previewOpenExternal => 'Open With';
+
+  @override
+  String get previewShareFile => 'Share';
+
+  @override
+  String get previewDownloading => 'Downloading...';
+
+  @override
+  String get previewPreparingOpen => 'Preparing file...';
+
+  @override
+  String get previewPreparingShare => 'Preparing to share...';
+
+  @override
+  String get previewLoadFailed => 'Unable to preview this file.';
+
+  @override
+  String get previewAudioTitle => 'Audio Player';
+
+  @override
+  String get previewAudioPlaylist => 'Playlist';
+
+  @override
+  String get previewAudioLoop => 'Repeat One';
+
+  @override
+  String get previewMarkdownRendered => 'Rendered view';
+
+  @override
+  String get previewMarkdownSource => 'Source view';
+
+  @override
+  String get previewCopyText => 'Copy text';
+
+  @override
+  String get previewCopied => 'Copied to clipboard';
+
+  @override
+  String get previewEditAction => 'Edit';
+
+  @override
+  String get previewEditSaved => 'Saved successfully';
+
+  @override
+  String get previewTextTooLargeTitle => 'File exceeds 100 KiB limit';
+
+  @override
+  String get previewTextTooLargeSubtitle =>
+      'Open this file with a system app to view or edit it.';
+
+  @override
+  String get previewEditTooLargeWarning =>
+      'Content exceeds the 100 KiB edit limit. Trim text before saving.';
+
+  @override
+  String get previewConflictTitle => 'File Modified on Server';
+
+  @override
+  String get previewConflictMessage =>
+      'This file was updated elsewhere since you opened it. Reload the latest version or force overwrite with your changes.';
+
+  @override
+  String get previewConflictReload => 'Reload Latest';
+
+  @override
+  String get previewConflictOverwrite => 'Force Overwrite';
+
+  @override
+  String get previewDiscardTitle => 'Discard Unsaved Changes?';
+
+  @override
+  String get previewDiscardMessage => 'Your edits have not been saved yet.';
+
+  @override
+  String get previewDiscardConfirm => 'Discard';
+
+  @override
+  String get filesCreateUploadFiles => 'Upload Files';
+
+  @override
+  String get filesCreateUploadFilesSubtitle =>
+      'Pick one or more files from this device';
+
+  @override
+  String get filesCreateUploadMedia => 'Upload Photos & Videos';
+
+  @override
+  String get filesCreateUploadMediaSubtitle =>
+      'Choose photos or videos from your library';
+
+  @override
+  String get filesActionDownload => 'Download';
+
+  @override
+  String get transfersTitle => 'Transfers';
+
+  @override
+  String transfersActiveCount(int count) {
+    return '$count active';
+  }
+
+  @override
+  String get transfersClearFinished => 'Clear Finished';
+
+  @override
+  String get transfersFilterAll => 'All';
+
+  @override
+  String get transfersFilterActive => 'Active';
+
+  @override
+  String get transfersFilterUploads => 'Uploads';
+
+  @override
+  String get transfersFilterDownloads => 'Downloads';
+
+  @override
+  String get transfersFilterCompleted => 'Completed';
+
+  @override
+  String get transfersEmptyTitle => 'No transfers yet';
+
+  @override
+  String get transfersEmptySubtitle =>
+      'Upload files or download items from your storages to track progress and resume anytime.';
+
+  @override
+  String get transfersEmptyFilterTitle => 'No matching transfers';
+
+  @override
+  String get transfersModeSingle => 'Standard Upload';
+
+  @override
+  String transfersModeChunked(int done, int total) {
+    return 'Chunks $done/$total';
+  }
+
+  @override
+  String get transfersModeDirect => 'S3 Direct';
+
+  @override
+  String get transfersModeDownload => 'Download';
+
+  @override
+  String get transfersStatusQueued => 'Queued';
+
+  @override
+  String get transfersStatusRunning => 'Transferring';
+
+  @override
+  String get transfersStatusPaused => 'Paused';
+
+  @override
+  String get transfersStatusConflict => 'Name Conflict';
+
+  @override
+  String get transfersStatusCompleted => 'Completed';
+
+  @override
+  String get transfersStatusFailed => 'Failed';
+
+  @override
+  String get transfersStatusCancelled => 'Cancelled';
+
+  @override
+  String get transfersActionPause => 'Pause';
+
+  @override
+  String get transfersActionResume => 'Resume';
+
+  @override
+  String get transfersActionRetry => 'Retry';
+
+  @override
+  String get transfersActionOverwrite => 'Overwrite';
+
+  @override
+  String get transfersActionCancel => 'Cancel';
+
+  @override
+  String get transfersActionRemove => 'Remove';
+
+  @override
+  String get transfersActionOpen => 'Open';
+
+  @override
+  String get transfersActionShare => 'Share';
+
+  @override
+  String get transfersConflictHint =>
+      'A file with this name already exists on the server. Overwrite it?';
+
+  @override
+  String transfersEnqueuedUploads(int count) {
+    return 'Added $count upload(s) to queue';
+  }
+
+  @override
+  String transfersEnqueuedDownloads(int count) {
+    return 'Added $count download(s) to queue';
+  }
+
+  @override
+  String get transfersViewQueue => 'View';
+
+  @override
+  String get transfersRemoveDialogTitle => 'Remove Transfer Record';
+
+  @override
+  String transfersRemoveDialogMessage(String name) {
+    return 'Remove \"$name\" from the transfer list?';
+  }
+
+  @override
+  String get transfersRemoveDeleteLocal => 'Also delete downloaded local file';
+
+  @override
+  String get transfersFileMissing =>
+      'Downloaded file no longer exists on this device.';
+
+  @override
+  String transfersTargetFolder(String path) {
+    return 'To /$path';
+  }
+
+  @override
+  String get transfersTargetRoot => 'To /';
+
+  @override
+  String get transfersSavedLocally => 'Saved to device';
+
+  @override
+  String get sharesTitle => 'Shares';
+
+  @override
+  String sharesTotalSummary(int count) {
+    return '$count share link(s)';
+  }
+
+  @override
+  String get sharesFilterAll => 'All';
+
+  @override
+  String get sharesFilterActive => 'Active';
+
+  @override
+  String get sharesFilterExpired => 'Expired';
+
+  @override
+  String get sharesStatusActive => 'Active';
+
+  @override
+  String get sharesStatusExpired => 'Expired';
+
+  @override
+  String get sharesStatusMissing => 'Target Missing';
+
+  @override
+  String get sharesPasswordBadge => 'Password Protected';
+
+  @override
+  String get sharesCopyLink => 'Copy Link';
+
+  @override
+  String get sharesLinkCopied => 'Share link copied to clipboard';
+
+  @override
+  String get sharesCreateTitle => 'Create Share';
+
+  @override
+  String get sharesEditTitle => 'Edit Share';
+
+  @override
+  String get sharesCreateAction => 'Create Share';
+
+  @override
+  String get sharesCreatedTitle => 'Share Link Ready';
+
+  @override
+  String get sharesUpdatedSuccess => 'Share updated';
+
+  @override
+  String get sharesRemarkLabel => 'Remark (optional)';
+
+  @override
+  String get sharesRemarkHint => 'e.g. Project Handover';
+
+  @override
+  String get sharesDescriptionLabel => 'Description (optional)';
+
+  @override
+  String get sharesDescriptionHint => 'Supports Markdown notes';
+
+  @override
+  String get sharesPasswordProtect => 'Require Access Password';
+
+  @override
+  String get sharesPasswordLabel => 'Access Password';
+
+  @override
+  String get sharesPasswordHint => 'Enter share access password';
+
+  @override
+  String get sharesExpiryLabel => 'Expiration';
+
+  @override
+  String get sharesExpiryPermanent => 'Never Expires';
+
+  @override
+  String get sharesExpiry1Day => '1 Day';
+
+  @override
+  String get sharesExpiry7Days => '7 Days';
+
+  @override
+  String get sharesExpiry30Days => '30 Days';
+
+  @override
+  String get sharesExpiryCustom => 'Custom Date';
+
+  @override
+  String get sharesExpiryInvalid => 'Please select a future expiration date';
+
+  @override
+  String get sharesDeleteTitle => 'Delete Share';
+
+  @override
+  String sharesDeleteConfirm(String name) {
+    return 'Delete share \"$name\"? Existing links will stop working immediately.';
+  }
+
+  @override
+  String get sharesDeletedSuccess => 'Share deleted';
+
+  @override
+  String sharesCleanupAction(int count) {
+    return 'Clean Expired ($count)';
+  }
+
+  @override
+  String get sharesCleanupTitle => 'Clean Up Expired Shares';
+
+  @override
+  String sharesCleanupConfirm(int count) {
+    return 'Remove all $count expired share records?';
+  }
+
+  @override
+  String sharesCleanupSuccess(int count) {
+    return 'Removed $count expired share(s)';
+  }
+
+  @override
+  String get sharesEmptyTitle => 'No share links yet';
+
+  @override
+  String get sharesEmptySubtitle =>
+      'Open any file or folder details in Files to create a share link.';
+
+  @override
+  String get sharesProNotice =>
+      'Creating share links requires a Zdir Pro license configured on your server.';
+
+  @override
+  String get trashTitle => 'Trash';
+
+  @override
+  String trashRetentionHint(int count, int days) {
+    return '$count item(s) · Auto-purged after $days days';
+  }
+
+  @override
+  String get trashRestoreAction => 'Restore';
+
+  @override
+  String get trashPurgeAction => 'Delete Permanently';
+
+  @override
+  String get trashEmptyAction => 'Empty Trash';
+
+  @override
+  String trashRestoredSuccess(String path) {
+    return 'Restored to /$path';
+  }
+
+  @override
+  String get trashConflictTitle => 'Restore Name Conflict';
+
+  @override
+  String trashConflictMessage(String name) {
+    return '\"$name\" already exists at the original path. Restore it with a new name instead?';
+  }
+
+  @override
+  String get trashConflictRenameAction => 'Restore & Rename';
+
+  @override
+  String get trashPurgeTitle => 'Permanent Deletion';
+
+  @override
+  String trashPurgeSingleConfirm(String name) {
+    return 'Permanently delete \"$name\"? This cannot be undone.';
+  }
+
+  @override
+  String trashPurgeBatchConfirm(int count) {
+    return 'Permanently delete $count selected item(s)? This cannot be undone.';
+  }
+
+  @override
+  String get trashPurgedSuccess => 'Permanently deleted';
+
+  @override
+  String get trashEmptyDialogTitle => 'Empty Trash';
+
+  @override
+  String trashEmptyDialogMessage(int count) {
+    return 'Permanently delete all $count item(s) in Trash? This cannot be undone.';
+  }
+
+  @override
+  String trashEmptiedSuccess(int count) {
+    return 'Trash emptied ($count deleted)';
+  }
+
+  @override
+  String trashDeletedBy(String actor, String time) {
+    return 'Deleted by $actor · $time';
+  }
+
+  @override
+  String get trashEmptyTitle => 'Trash is empty';
+
+  @override
+  String get trashEmptySubtitle =>
+      'Deleted items from local storages will appear here until auto-purged.';
+
+  @override
+  String get webdavTitle => 'Personal WebDAV';
+
+  @override
+  String get webdavSubtitle =>
+      'Connect WebDAV clients directly to your personal folder using a dedicated password.';
+
+  @override
+  String get webdavEndpointLabel => 'WebDAV Server URL';
+
+  @override
+  String get webdavPasswordLabel => 'WebDAV Password';
+
+  @override
+  String get webdavPasswordUnset => 'Not set yet';
+
+  @override
+  String get webdavEnableLabel => 'Enable WebDAV Access';
+
+  @override
+  String get webdavEnableHelp => 'Allow read/write access via /dav';
+
+  @override
+  String get webdavCustomPasswordLabel => 'Custom WebDAV Password (optional)';
+
+  @override
+  String get webdavCustomPasswordHint =>
+      '8–128 characters; leave blank to keep current';
+
+  @override
+  String get webdavRegenerateButton => 'Regenerate';
+
+  @override
+  String get webdavSavedSuccess => 'WebDAV settings saved';
+
+  @override
+  String get webdavRegeneratedSuccess => 'New WebDAV password generated';
+
+  @override
+  String get webdavCopiedEndpoint => 'WebDAV URL copied';
+
+  @override
+  String get webdavCopiedUsername => 'Username copied';
+
+  @override
+  String get webdavCopiedPassword => 'WebDAV password copied';
+
+  @override
+  String get settingsChangePasswordTitle => 'Change Password';
+
+  @override
+  String get settingsChangePasswordSubtitle =>
+      'Other active sessions for this account will be signed out after updating.';
+
+  @override
+  String get settingsCurrentPassword => 'Current Password';
+
+  @override
+  String get settingsNewPassword => 'New Password';
+
+  @override
+  String get settingsConfirmPassword => 'Confirm New Password';
+
+  @override
+  String get settingsPasswordLengthRule => 'Password must be 8–128 characters';
+
+  @override
+  String get settingsPasswordMismatch => 'Passwords do not match';
+
+  @override
+  String get settingsPasswordChanged => 'Password updated successfully';
+
+  @override
+  String get settingsLocalCache => 'Local Cache';
+
+  @override
+  String get settingsClearingCache => 'Clearing...';
+
+  @override
+  String get settingsClearCacheTitle => 'Clear Local Cache';
+
+  @override
+  String get settingsClearCacheConfirm =>
+      'Clear cached image thumbnails and temporary preview files? Downloaded files in Transfers will not be affected.';
+
+  @override
+  String get settingsCacheCleared => 'Local cache cleared';
+
+  @override
+  String get filesSwitchStorageTitle => 'Switch Storage';
+
+  @override
+  String get filesStorageTypeLocal => 'Local Storage';
+
+  @override
+  String get filesStorageTypeS3 => 'S3 Object Storage';
+
+  @override
+  String get filesStorageTypeWebdav => 'WebDAV';
+
+  @override
+  String get filesStorageTypeSftp => 'SFTP';
+
+  @override
+  String get filesStorageType115 => '115 Cloud';
+
+  @override
+  String get filesMoreActionsTooltip => 'More actions';
+}

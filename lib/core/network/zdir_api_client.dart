@@ -1,0 +1,255 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+
+import '../../shared/models/api_envelope.dart';
+import '../auth/auth_strategy.dart';
+import '../config/app_constants.dart';
+import '../errors/api_exception.dart';
+import '../storage/secure_storage_service.dart';
+
+/// HTTP client wrapper for Zdir5 `/api/v1/*` endpoints.
+///
+/// Responsibilities:
+/// - Applies [AuthStrategy] (session cookies + CSRF or reserved Bearer token)
+/// - Enforces strict system TLS certificate validation for HTTPS
+/// - Parses unified `{code, msg, data}` envelopes into typed models or [ApiException]
+/// - Never logs credentials, cookies, passwords, or CSRF tokens
+class ZdirApiClient {
+  ZdirApiClient({
+    required String baseUrl,
+    required this.authStrategy,
+    Dio? dio,
+    this._onUnauthorized,
+  }) : _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: _apiBaseUrl(baseUrl),
+                connectTimeout: AppConstants.connectTimeout,
+                receiveTimeout: AppConstants.receiveTimeout,
+                headers: const {
+                  HttpHeaders.acceptHeader: 'application/json',
+                },
+                responseType: ResponseType.json,
+              ),
+            ) {
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          await authStrategy.applyAuth(options);
+          handler.next(options);
+        },
+        onResponse: (response, handler) async {
+          await authStrategy.handleResponse(response);
+          handler.next(response);
+        },
+        onError: (error, handler) async {
+          if (error.response != null) {
+            await authStrategy.handleResponse(error.response!);
+          }
+          handler.next(error);
+        },
+      ),
+    );
+  }
+
+  final Dio _dio;
+  final AuthStrategy authStrategy;
+  final void Function()? _onUnauthorized;
+
+  /// Exposed for specialized upload/download streaming in later milestones.
+  Dio get dio => _dio;
+
+  static String _apiBaseUrl(String baseUrl) {
+    var clean = baseUrl.trim();
+    while (clean.endsWith('/')) {
+      clean = clean.substring(0, clean.length - 1);
+    }
+    return '$clean${AppConstants.apiV1Prefix}';
+  }
+
+  /// Sends a `GET` request and decodes the Zdir5 `{code, msg, data}` envelope.
+  Future<T> getJson<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    required T Function(dynamic raw) parseData,
+  }) async {
+    final Response<dynamic> response;
+    try {
+      response = await _dio.get<dynamic>(
+        path,
+        queryParameters: queryParameters,
+      );
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+    return _decodeEnvelope(response, parseData);
+  }
+
+  /// Sends a `POST` request with optional JSON [body] and decodes the envelope.
+  Future<T> postJson<T>(
+    String path, {
+    Object? body,
+    Map<String, dynamic>? queryParameters,
+    required T Function(dynamic raw) parseData,
+  }) async {
+    final Response<dynamic> response;
+    try {
+      response = await _dio.post<dynamic>(
+        path,
+        data: body,
+        queryParameters: queryParameters,
+      );
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+    return _decodeEnvelope(response, parseData);
+  }
+
+  /// Sends a `PATCH` request with optional JSON [body] and decodes the envelope.
+  Future<T> patchJson<T>(
+    String path, {
+    Object? body,
+    required T Function(dynamic raw) parseData,
+  }) async {
+    final Response<dynamic> response;
+    try {
+      response = await _dio.patch<dynamic>(path, data: body);
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+    return _decodeEnvelope(response, parseData);
+  }
+
+  /// Sends a `DELETE` request and decodes the envelope.
+  Future<T> deleteJson<T>(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    required T Function(dynamic raw) parseData,
+  }) async {
+    final Response<dynamic> response;
+    try {
+      response = await _dio.delete<dynamic>(
+        path,
+        queryParameters: queryParameters,
+      );
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+    return _decodeEnvelope(response, parseData);
+  }
+
+  T _decodeEnvelope<T>(
+    Response<dynamic> response,
+    T Function(dynamic raw) parseData,
+  ) {
+    final raw = response.data;
+    if (raw is! Map<String, dynamic>) {
+      throw ApiException(
+        errorKey: 'ui.errors.invalid_response',
+        statusCode: response.statusCode,
+      );
+    }
+    try {
+      final envelope = ApiEnvelope<T>.fromJson(raw, parseData);
+      if (envelope.code != 200) {
+        throw ApiException(
+          errorKey: envelope.msg.isNotEmpty ? envelope.msg : 'ui.errors.unknown',
+          statusCode: response.statusCode,
+        );
+      }
+      return envelope.data;
+    } on FormatException {
+      throw ApiException(
+        errorKey: 'ui.errors.invalid_response',
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
+  ApiException _mapDioError(DioException error) {
+    final response = error.response;
+    if (response != null) {
+      final status = response.statusCode;
+      final retryAfter = _parseRetryAfter(response.headers);
+      final raw = response.data;
+      String? msgKey;
+      if (raw is Map<String, dynamic> && raw['msg'] is String) {
+        msgKey = raw['msg'] as String;
+      }
+
+      if (status == 401) {
+        _onUnauthorized?.call();
+      }
+
+      return ApiException(
+        errorKey: (msgKey != null && msgKey.isNotEmpty)
+            ? msgKey
+            : _fallbackKeyForStatus(status),
+        statusCode: status,
+        retryAfterSeconds: retryAfter,
+      );
+    }
+
+    return switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout =>
+        const ApiException(errorKey: 'ui.errors.timeout'),
+      DioExceptionType.badCertificate =>
+        const ApiException(errorKey: 'ui.errors.tls'),
+      DioExceptionType.connectionError =>
+        const ApiException(errorKey: 'ui.errors.network'),
+      _ => const ApiException(errorKey: 'ui.errors.network'),
+    };
+  }
+
+  static int? _parseRetryAfter(Headers headers) {
+    final raw = headers.value('retry-after');
+    if (raw == null) return null;
+    return int.tryParse(raw.trim());
+  }
+
+  static String _fallbackKeyForStatus(int? status) {
+    return switch (status) {
+      401 => 'auth.unauthenticated',
+      403 => 'auth.scope_forbidden',
+      404 => 'http.not_found',
+      413 => 'files.too_large',
+      428 => 'system.not_initialized',
+      429 => 'auth.rate_limited',
+      _ => 'ui.errors.unknown',
+    };
+  }
+}
+
+/// Factory that creates isolated [ZdirApiClient] instances per server ID.
+class ZdirApiClientFactory {
+  ZdirApiClientFactory(this._secureStorage);
+
+  final SecureStorageService _secureStorage;
+
+  /// Creates an unauthenticated client for testing connectivity to [baseUrl].
+  ZdirApiClient createProbeClient(String baseUrl) {
+    return ZdirApiClient(
+      baseUrl: baseUrl,
+      authStrategy: const NoOpAuthStrategy(),
+    );
+  }
+
+  /// Creates a session-authenticated client bound to [serverId] and [baseUrl].
+  ZdirApiClient createSessionClient({
+    required int serverId,
+    required String baseUrl,
+    void Function()? onUnauthorized,
+  }) {
+    return ZdirApiClient(
+      baseUrl: baseUrl,
+      authStrategy: SessionCookieAuthStrategy(
+        serverId: serverId,
+        secureStorage: _secureStorage,
+      ),
+      onUnauthorized: onUnauthorized,
+    );
+  }
+}

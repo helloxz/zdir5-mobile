@@ -1,0 +1,647 @@
+{
+  "@@locale": "en",
+  "appTitle": "Zdir5",
+  "navFiles": "Files",
+  "navTransfers": "Transfers",
+  "navShares": "Shares",
+  "navTrash": "Trash",
+  "navSettings": "Settings",
+  "navAccount": "Account",
+  "roleAdmin": "Administrator",
+  "roleUser": "User",
+  "loginTitle": "Sign in to Zdir5",
+  "loginSubtitle": "Connect to your self-hosted Zdir5 instance",
+  "serverSectionTitle": "Server",
+  "serverSelectPrompt": "Add or select a Zdir5 server",
+  "serverManageAction": "Manage",
+  "serverAddTitle": "Add Server",
+  "serverEditTitle": "Edit Server",
+  "serverNameLabel": "Display Name",
+  "serverNameHint": "e.g. Home NAS",
+  "serverUrlLabel": "Server Address",
+  "serverUrlHint": "https://files.example.com or http://192.168.1.10:8060",
+  "serverUrlHelper": "Supports both public HTTPS and LAN HTTP addresses",
+  "serverTestConnection": "Test Connection",
+  "serverTesting": "Testing...",
+  "serverTestSuccess": "Server reachable and initialized",
+  "serverTestNotInitialized": "Server is reachable, but initial admin setup has not been completed on the web UI yet",
+  "serverEmptyTitle": "No servers yet",
+  "serverEmptySubtitle": "Add your Zdir5 server URL to get started",
+  "serverDeleteTitle": "Remove Server",
+  "serverDeleteConfirm": "Remove \"{name}\" and clear its saved session from this device?",
+  "@serverDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serverSwitchTitle": "Switch Server",
+  "usernameLabel": "Username",
+  "usernameHint": "Enter your username",
+  "passwordLabel": "Password",
+  "passwordHint": "Enter your password",
+  "captchaLabel": "Verification Code",
+  "captchaHint": "Enter 4-character code",
+  "captchaLoading": "Loading...",
+  "captchaRefreshTooltip": "Refresh verification code",
+  "captchaLoadFailed": "Tap to retry",
+  "signInButton": "Sign In",
+  "signingIn": "Signing in...",
+  "twoFactorTitle": "Two-Factor Verification",
+  "twoFactorSubtitle": "Enter the 6-digit code from your authenticator app or a one-time recovery code.",
+  "twoFactorCodeLabel": "Authenticator or Recovery Code",
+  "twoFactorCodeHint": "123456",
+  "twoFactorVerifyButton": "Verify & Sign In",
+  "twoFactorVerifying": "Verifying...",
+  "twoFactorBackToLogin": "Back to Sign In",
+  "validationRequired": "This field is required",
+  "validationUrlEmpty": "Please enter a server address",
+  "validationUrlInvalid": "Please enter a valid server URL",
+  "validationUrlScheme": "Only http:// and https:// URLs are supported",
+  "validationSelectServer": "Please add and select a server first",
+  "settingsTitle": "Settings",
+  "accountTitle": "Account & Settings",
+  "settingsAppearance": "Appearance",
+  "settingsTheme": "Theme",
+  "themeSystem": "Follow System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "settingsLanguage": "Language",
+  "languageSystem": "Follow System",
+  "languageZh": "简体中文",
+  "languageEn": "English",
+  "settingsServers": "Server Connections",
+  "settingsCurrentServer": "Current Server",
+  "settingsSwitchServer": "Switch",
+  "settingsAccountSection": "Account",
+  "settingsWebDavHint": "Personal WebDAV configuration will be available in M6.",
+  "signOutButton": "Sign Out",
+  "signOutConfirmTitle": "Sign Out",
+  "signOutConfirmMessage": "Sign out of \"{server}\"? Saved session credentials for this server will be cleared.",
+  "@signOutConfirmMessage": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "cancelAction": "Cancel",
+  "confirmAction": "Confirm",
+  "saveAction": "Save",
+  "deleteAction": "Delete",
+  "retryAction": "Retry",
+  "milestonePlaceholderTitle": "{feature} — Coming in Next Milestone",
+  "@milestonePlaceholderTitle": {
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  "milestoneFilesDesc": "Signed in successfully as {username} ({role}). File browsing, multi-storage switching, and preview arrive in M2–M4.",
+  "@milestoneFilesDesc": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      },
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "milestoneTransfersDesc": "Persistent chunked uploads and download queue backed by Drift SQLite arrive in M5.",
+  "milestoneSharesDesc": "Administrator share link creation and management arrive in M6.",
+  "milestoneTrashDesc": "Administrator trash recovery and cleanup arrive in M6.",
+  "sessionRestoring": "Checking session...",
+  "sessionExpiredBanner": "Your session has expired. Please sign in again.",
+  "networkError": "Network error. Please check your connection and server address.",
+  "unknownError": "Something went wrong. Please try again.",
+  "filesMySpace": "My Files",
+  "filesRootLabel": "Root",
+  "filesSearchHint": "Search files and folders...",
+  "filesItemCount": "{count} items",
+  "@filesItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesEmptyFolderTitle": "This folder is empty",
+  "filesEmptyFolderSubtitle": "No files or directories here yet.",
+  "filesNoStorageTitle": "No accessible storages",
+  "filesNoStorageSubtitle": "Please check your storage configuration on the server.",
+  "filesLoadFailed": "Unable to load files",
+  "filesSortTitle": "Sort By",
+  "filesSortName": "Name",
+  "filesSortSize": "Size",
+  "filesSortModified": "Modified Time",
+  "filesSortAsc": "Ascending",
+  "filesSortDesc": "Descending",
+  "filesViewListTooltip": "Switch to list view",
+  "filesViewGridTooltip": "Switch to grid view",
+  "filesUpLevel": "Parent folder",
+  "filesStatusPublic": "Public",
+  "filesStatusShares": "{count} shares",
+  "@filesStatusShares": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesLoadingMore": "Loading more...",
+  "filesSearchTitle": "Search",
+  "filesSearchSubmitHint": "Type a keyword to search in {storage}",
+  "@filesSearchSubmitHint": {
+    "placeholders": {
+      "storage": {
+        "type": "String"
+      }
+    }
+  },
+  "filesSearchHistoryTitle": "Recent Searches",
+  "filesSearchHistoryClear": "Clear",
+  "filesSearchNoResults": "No matching files or folders",
+  "filesSearchNoResultsSubtitle": "Try a different keyword or check spelling.",
+  "filesSearchTruncated": "Showing top results. Narrow your query for more specific matches.",
+  "filesSearchIncomplete": "Some directories were skipped due to server scan limits.",
+  "filesSearchInFolder": "In {path}",
+  "@filesSearchInFolder": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDetailHeader": "Details",
+  "filesDetailEmptyHint": "Select a file or folder to view details",
+  "filesDetailTypeFolder": "Folder",
+  "filesDetailTypeFile": "File",
+  "filesDetailSize": "Size",
+  "filesDetailModified": "Modified",
+  "filesDetailPath": "Path",
+  "filesDetailStatus": "Visibility",
+  "filesDetailPrivate": "Private",
+  "filesDetailOpenFolder": "Open Folder",
+  "filesDetailNextMilestoneHint": "Native preview and upload/download queue arrive in M4–M5.",
+  "filesCreateTitle": "Create New",
+  "filesCreateFolder": "New Folder",
+  "filesCreateFolderSubtitle": "Create a subdirectory here",
+  "filesCreateFile": "New Empty File",
+  "filesCreateFileSubtitle": "Create a blank text or code file",
+  "filesCreateFolderHint": "Folder name",
+  "filesCreateFileHint": "e.g. notes.md",
+  "filesCreateAction": "Create",
+  "filesCreatedSuccess": "Created \"{name}\"",
+  "@filesCreatedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesInvalidName": "Name cannot contain / or \\ or be . / ..",
+  "filesActionRename": "Rename",
+  "filesActionCopy": "Copy",
+  "filesActionMove": "Move",
+  "filesActionDelete": "Delete",
+  "filesActionExtract": "Extract Here",
+  "filesActionCompress": "Compress ZIP",
+  "filesActionDirectLink": "24h Direct Link",
+  "filesActionSelect": "Select",
+  "filesRenameTitle": "Rename",
+  "filesRenamedSuccess": "Renamed to \"{name}\"",
+  "@filesRenamedSuccess": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDeleteTitle": "Delete",
+  "filesDeleteSingleConfirm": "Delete \"{name}\"?",
+  "@filesDeleteSingleConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDeleteBatchConfirm": "Delete {count} selected items?",
+  "@filesDeleteBatchConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesDeleteTrashAdminNote": "Deleted items will be moved to the Trash.",
+  "filesDeleteTrashUserNote": "Deleted items can only be recovered by an administrator.",
+  "filesDeletePermanentNote": "This storage does not support Trash. Deletion is permanent.",
+  "filesDeleteRecursiveNote": "Selected folders and all files inside them will also be removed.",
+  "filesDeletedSuccess": "Deleted successfully",
+  "filesSelectionCount": "{count} selected",
+  "@filesSelectionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesSelectAll": "All",
+  "filesDeselectAll": "Clear",
+  "filesClipboardCopied": "{count} copied · open destination",
+  "@filesClipboardCopied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesClipboardMoving": "{count} moving · open destination",
+  "@filesClipboardMoving": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesPasteHere": "Paste",
+  "filesPasteSuccess": "{count} item(s) pasted",
+  "@filesPasteSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesUnpublishConfirmTitle": "Unpublish Directory?",
+  "filesUnpublishConfirmMessage": "Moving a published top-level directory into a subfolder will automatically unpublish it from the public homepage. Continue?",
+  "filesBatchResultSummary": "{succeeded} succeeded, {failed} failed",
+  "@filesBatchResultSummary": {
+    "placeholders": {
+      "succeeded": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "filesDirectLinkTitle": "24-Hour Temporary Link",
+  "filesDirectLinkExpires": "Expires at {time}",
+  "@filesDirectLinkExpires": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "filesDirectLinkCopy": "Copy Link",
+  "filesDirectLinkCopied": "Temporary link copied to clipboard",
+  "filesCompressBatchTitle": "Compress to ZIP",
+  "filesCompressBatchHint": "Archive name (e.g. backup.zip)",
+  "filesArchiveExtracting": "Extracting {name}...",
+  "@filesArchiveExtracting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesArchiveCompressing": "Compressing into {name}...",
+  "@filesArchiveCompressing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "filesArchiveCompleted": "Archive task completed: {target}",
+  "@filesArchiveCompleted": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "filesArchiveFailed": "Archive task failed",
+  "filesArchiveProcessed": "Processed {size}",
+  "@filesArchiveProcessed": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "previewOpenAction": "Open Preview",
+  "previewOpenExternal": "Open With",
+  "previewShareFile": "Share",
+  "previewDownloading": "Downloading...",
+  "previewPreparingOpen": "Preparing file...",
+  "previewPreparingShare": "Preparing to share...",
+  "previewLoadFailed": "Unable to preview this file.",
+  "previewAudioTitle": "Audio Player",
+  "previewAudioPlaylist": "Playlist",
+  "previewAudioLoop": "Repeat One",
+  "previewMarkdownRendered": "Rendered view",
+  "previewMarkdownSource": "Source view",
+  "previewCopyText": "Copy text",
+  "previewCopied": "Copied to clipboard",
+  "previewEditAction": "Edit",
+  "previewEditSaved": "Saved successfully",
+  "previewTextTooLargeTitle": "File exceeds 100 KiB limit",
+  "previewTextTooLargeSubtitle": "Open this file with a system app to view or edit it.",
+  "previewEditTooLargeWarning": "Content exceeds the 100 KiB edit limit. Trim text before saving.",
+  "previewConflictTitle": "File Modified on Server",
+  "previewConflictMessage": "This file was updated elsewhere since you opened it. Reload the latest version or force overwrite with your changes.",
+  "previewConflictReload": "Reload Latest",
+  "previewConflictOverwrite": "Force Overwrite",
+  "previewDiscardTitle": "Discard Unsaved Changes?",
+  "previewDiscardMessage": "Your edits have not been saved yet.",
+  "previewDiscardConfirm": "Discard",
+  "filesCreateUploadFiles": "Upload Files",
+  "filesCreateUploadFilesSubtitle": "Pick one or more files from this device",
+  "filesCreateUploadMedia": "Upload Photos & Videos",
+  "filesCreateUploadMediaSubtitle": "Choose photos or videos from your library",
+  "filesActionDownload": "Download",
+  "transfersTitle": "Transfers",
+  "transfersActiveCount": "{count} active",
+  "@transfersActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transfersClearFinished": "Clear Finished",
+  "transfersFilterAll": "All",
+  "transfersFilterActive": "Active",
+  "transfersFilterUploads": "Uploads",
+  "transfersFilterDownloads": "Downloads",
+  "transfersFilterCompleted": "Completed",
+  "transfersEmptyTitle": "No transfers yet",
+  "transfersEmptySubtitle": "Upload files or download items from your storages to track progress and resume anytime.",
+  "transfersEmptyFilterTitle": "No matching transfers",
+  "transfersModeSingle": "Standard Upload",
+  "transfersModeChunked": "Chunks {done}/{total}",
+  "@transfersModeChunked": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "transfersModeDirect": "S3 Direct",
+  "transfersModeDownload": "Download",
+  "transfersStatusQueued": "Queued",
+  "transfersStatusRunning": "Transferring",
+  "transfersStatusPaused": "Paused",
+  "transfersStatusConflict": "Name Conflict",
+  "transfersStatusCompleted": "Completed",
+  "transfersStatusFailed": "Failed",
+  "transfersStatusCancelled": "Cancelled",
+  "transfersActionPause": "Pause",
+  "transfersActionResume": "Resume",
+  "transfersActionRetry": "Retry",
+  "transfersActionOverwrite": "Overwrite",
+  "transfersActionCancel": "Cancel",
+  "transfersActionRemove": "Remove",
+  "transfersActionOpen": "Open",
+  "transfersActionShare": "Share",
+  "transfersConflictHint": "A file with this name already exists on the server. Overwrite it?",
+  "transfersEnqueuedUploads": "Added {count} upload(s) to queue",
+  "@transfersEnqueuedUploads": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transfersEnqueuedDownloads": "Added {count} download(s) to queue",
+  "@transfersEnqueuedDownloads": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transfersViewQueue": "View",
+  "transfersRemoveDialogTitle": "Remove Transfer Record",
+  "transfersRemoveDialogMessage": "Remove \"{name}\" from the transfer list?",
+  "@transfersRemoveDialogMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "transfersRemoveDeleteLocal": "Also delete downloaded local file",
+  "transfersFileMissing": "Downloaded file no longer exists on this device.",
+  "transfersTargetFolder": "To /{path}",
+  "@transfersTargetFolder": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "transfersTargetRoot": "To /",
+  "transfersSavedLocally": "Saved to device",
+  "sharesTitle": "Shares",
+  "sharesTotalSummary": "{count} share link(s)",
+  "@sharesTotalSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharesFilterAll": "All",
+  "sharesFilterActive": "Active",
+  "sharesFilterExpired": "Expired",
+  "sharesStatusActive": "Active",
+  "sharesStatusExpired": "Expired",
+  "sharesStatusMissing": "Target Missing",
+  "sharesPasswordBadge": "Password Protected",
+  "sharesCopyLink": "Copy Link",
+  "sharesLinkCopied": "Share link copied to clipboard",
+  "sharesCreateTitle": "Create Share",
+  "sharesEditTitle": "Edit Share",
+  "sharesCreateAction": "Create Share",
+  "sharesCreatedTitle": "Share Link Ready",
+  "sharesUpdatedSuccess": "Share updated",
+  "sharesRemarkLabel": "Remark (optional)",
+  "sharesRemarkHint": "e.g. Project Handover",
+  "sharesDescriptionLabel": "Description (optional)",
+  "sharesDescriptionHint": "Supports Markdown notes",
+  "sharesPasswordProtect": "Require Access Password",
+  "sharesPasswordLabel": "Access Password",
+  "sharesPasswordHint": "Enter share access password",
+  "sharesExpiryLabel": "Expiration",
+  "sharesExpiryPermanent": "Never Expires",
+  "sharesExpiry1Day": "1 Day",
+  "sharesExpiry7Days": "7 Days",
+  "sharesExpiry30Days": "30 Days",
+  "sharesExpiryCustom": "Custom Date",
+  "sharesExpiryInvalid": "Please select a future expiration date",
+  "sharesDeleteTitle": "Delete Share",
+  "sharesDeleteConfirm": "Delete share \"{name}\"? Existing links will stop working immediately.",
+  "@sharesDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sharesDeletedSuccess": "Share deleted",
+  "sharesCleanupAction": "Clean Expired ({count})",
+  "@sharesCleanupAction": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharesCleanupTitle": "Clean Up Expired Shares",
+  "sharesCleanupConfirm": "Remove all {count} expired share records?",
+  "@sharesCleanupConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharesCleanupSuccess": "Removed {count} expired share(s)",
+  "@sharesCleanupSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharesEmptyTitle": "No share links yet",
+  "sharesEmptySubtitle": "Open any file or folder details in Files to create a share link.",
+  "sharesProNotice": "Creating share links requires a Zdir Pro license configured on your server.",
+  "trashTitle": "Trash",
+  "trashRetentionHint": "{count} item(s) · Auto-purged after {days} days",
+  "@trashRetentionHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "trashRestoreAction": "Restore",
+  "trashPurgeAction": "Delete Permanently",
+  "trashEmptyAction": "Empty Trash",
+  "trashRestoredSuccess": "Restored to /{path}",
+  "@trashRestoredSuccess": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "trashConflictTitle": "Restore Name Conflict",
+  "trashConflictMessage": "\"{name}\" already exists at the original path. Restore it with a new name instead?",
+  "@trashConflictMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trashConflictRenameAction": "Restore & Rename",
+  "trashPurgeTitle": "Permanent Deletion",
+  "trashPurgeSingleConfirm": "Permanently delete \"{name}\"? This cannot be undone.",
+  "@trashPurgeSingleConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trashPurgeBatchConfirm": "Permanently delete {count} selected item(s)? This cannot be undone.",
+  "@trashPurgeBatchConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashPurgedSuccess": "Permanently deleted",
+  "trashEmptyDialogTitle": "Empty Trash",
+  "trashEmptyDialogMessage": "Permanently delete all {count} item(s) in Trash? This cannot be undone.",
+  "@trashEmptyDialogMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashEmptiedSuccess": "Trash emptied ({count} deleted)",
+  "@trashEmptiedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashDeletedBy": "Deleted by {actor} · {time}",
+  "@trashDeletedBy": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "trashEmptyTitle": "Trash is empty",
+  "trashEmptySubtitle": "Deleted items from local storages will appear here until auto-purged.",
+  "webdavTitle": "Personal WebDAV",
+  "webdavSubtitle": "Connect WebDAV clients directly to your personal folder using a dedicated password.",
+  "webdavEndpointLabel": "WebDAV Server URL",
+  "webdavPasswordLabel": "WebDAV Password",
+  "webdavPasswordUnset": "Not set yet",
+  "webdavEnableLabel": "Enable WebDAV Access",
+  "webdavEnableHelp": "Allow read/write access via /dav",
+  "webdavCustomPasswordLabel": "Custom WebDAV Password (optional)",
+  "webdavCustomPasswordHint": "8–128 characters; leave blank to keep current",
+  "webdavRegenerateButton": "Regenerate",
+  "webdavSavedSuccess": "WebDAV settings saved",
+  "webdavRegeneratedSuccess": "New WebDAV password generated",
+  "webdavCopiedEndpoint": "WebDAV URL copied",
+  "webdavCopiedUsername": "Username copied",
+  "webdavCopiedPassword": "WebDAV password copied",
+  "settingsChangePasswordTitle": "Change Password",
+  "settingsChangePasswordSubtitle": "Other active sessions for this account will be signed out after updating.",
+  "settingsCurrentPassword": "Current Password",
+  "settingsNewPassword": "New Password",
+  "settingsConfirmPassword": "Confirm New Password",
+  "settingsPasswordLengthRule": "Password must be 8–128 characters",
+  "settingsPasswordMismatch": "Passwords do not match",
+  "settingsPasswordChanged": "Password updated successfully",
+  "settingsLocalCache": "Local Cache",
+  "settingsClearingCache": "Clearing...",
+  "settingsClearCacheTitle": "Clear Local Cache",
+  "settingsClearCacheConfirm": "Clear cached image thumbnails and temporary preview files? Downloaded files in Transfers will not be affected.",
+  "settingsCacheCleared": "Local cache cleared",
+  "filesSwitchStorageTitle": "Switch Storage",
+  "filesStorageTypeLocal": "Local Storage",
+  "filesStorageTypeS3": "S3 Object Storage",
+  "filesStorageTypeWebdav": "WebDAV",
+  "filesStorageTypeSftp": "SFTP",
+  "filesStorageType115": "115 Cloud",
+  "filesMoreActionsTooltip": "More actions"
+}

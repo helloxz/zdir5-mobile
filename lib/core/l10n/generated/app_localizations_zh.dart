@@ -1,0 +1,1122 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Chinese (`zh`).
+class AppLocalizationsZh extends AppLocalizations {
+  AppLocalizationsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get appTitle => 'Zdir5';
+
+  @override
+  String get navFiles => '文件';
+
+  @override
+  String get navTransfers => '传输';
+
+  @override
+  String get navShares => '分享';
+
+  @override
+  String get navTrash => '回收站';
+
+  @override
+  String get navSettings => '设置';
+
+  @override
+  String get navAccount => '账号';
+
+  @override
+  String get roleAdmin => '管理员';
+
+  @override
+  String get roleUser => '普通用户';
+
+  @override
+  String get loginTitle => '登录 Zdir5';
+
+  @override
+  String get loginSubtitle => '连接到你的私有 Zdir5 文件服务';
+
+  @override
+  String get serverSectionTitle => '服务器';
+
+  @override
+  String get serverSelectPrompt => '添加或选择一个 Zdir5 服务器';
+
+  @override
+  String get serverManageAction => '管理';
+
+  @override
+  String get serverAddTitle => '添加服务器';
+
+  @override
+  String get serverEditTitle => '编辑服务器';
+
+  @override
+  String get serverNameLabel => '站点名称';
+
+  @override
+  String get serverNameHint => '例如：家里 NAS';
+
+  @override
+  String get serverUrlLabel => '服务器地址';
+
+  @override
+  String get serverUrlHint =>
+      'https://files.example.com 或 http://192.168.1.10:8060';
+
+  @override
+  String get serverUrlHelper => '支持公网 HTTPS 与局域网 HTTP 地址';
+
+  @override
+  String get serverTestConnection => '测试连接';
+
+  @override
+  String get serverTesting => '正在测试...';
+
+  @override
+  String get serverTestSuccess => '服务器连接正常，已完成初始化';
+
+  @override
+  String get serverTestNotInitialized => '服务器可连通，但尚未在网页端完成管理员初始化';
+
+  @override
+  String get serverEmptyTitle => '还没有配置服务器';
+
+  @override
+  String get serverEmptySubtitle => '先添加你的 Zdir5 服务器地址即可开始使用';
+
+  @override
+  String get serverDeleteTitle => '移除服务器';
+
+  @override
+  String serverDeleteConfirm(String name) {
+    return '确定移除「$name」并清除本机保存的登录会话吗？';
+  }
+
+  @override
+  String get serverSwitchTitle => '切换服务器';
+
+  @override
+  String get usernameLabel => '用户名';
+
+  @override
+  String get usernameHint => '请输入用户名';
+
+  @override
+  String get passwordLabel => '密码';
+
+  @override
+  String get passwordHint => '请输入密码';
+
+  @override
+  String get captchaLabel => '图形验证码';
+
+  @override
+  String get captchaHint => '请输入 4 位验证码';
+
+  @override
+  String get captchaLoading => '加载中...';
+
+  @override
+  String get captchaRefreshTooltip => '点击刷新验证码';
+
+  @override
+  String get captchaLoadFailed => '点击重试';
+
+  @override
+  String get signInButton => '登录';
+
+  @override
+  String get signingIn => '登录中...';
+
+  @override
+  String get twoFactorTitle => '二步验证';
+
+  @override
+  String get twoFactorSubtitle => '请输入验证器应用中的 6 位动态码，或输入一次性恢复码。';
+
+  @override
+  String get twoFactorCodeLabel => '动态码或恢复码';
+
+  @override
+  String get twoFactorCodeHint => '123456';
+
+  @override
+  String get twoFactorVerifyButton => '验证并登录';
+
+  @override
+  String get twoFactorVerifying => '验证中...';
+
+  @override
+  String get twoFactorBackToLogin => '返回重新登录';
+
+  @override
+  String get validationRequired => '请填写此项';
+
+  @override
+  String get validationUrlEmpty => '请输入服务器地址';
+
+  @override
+  String get validationUrlInvalid => '请输入有效的服务器地址';
+
+  @override
+  String get validationUrlScheme => '仅支持 http:// 或 https:// 协议地址';
+
+  @override
+  String get validationSelectServer => '请先添加并选择一个服务器';
+
+  @override
+  String get settingsTitle => '设置';
+
+  @override
+  String get accountTitle => '个人账号与设置';
+
+  @override
+  String get settingsAppearance => '外观与语言';
+
+  @override
+  String get settingsTheme => '主题模式';
+
+  @override
+  String get themeSystem => '跟随系统';
+
+  @override
+  String get themeLight => '亮色模式';
+
+  @override
+  String get themeDark => '暗色模式';
+
+  @override
+  String get settingsLanguage => '显示语言';
+
+  @override
+  String get languageSystem => '跟随系统';
+
+  @override
+  String get languageZh => '简体中文';
+
+  @override
+  String get languageEn => 'English';
+
+  @override
+  String get settingsServers => '服务器连接';
+
+  @override
+  String get settingsCurrentServer => '当前服务器';
+
+  @override
+  String get settingsSwitchServer => '切换';
+
+  @override
+  String get settingsAccountSection => '账号';
+
+  @override
+  String get settingsWebDavHint => '普通用户个人 WebDAV 配置将在 M6 阶段接入。';
+
+  @override
+  String get signOutButton => '退出登录';
+
+  @override
+  String get signOutConfirmTitle => '退出登录';
+
+  @override
+  String signOutConfirmMessage(String server) {
+    return '确定退出「$server」？本机保存的该站点登录凭据将被清除。';
+  }
+
+  @override
+  String get cancelAction => '取消';
+
+  @override
+  String get confirmAction => '确认';
+
+  @override
+  String get saveAction => '保存';
+
+  @override
+  String get deleteAction => '删除';
+
+  @override
+  String get retryAction => '重试';
+
+  @override
+  String milestonePlaceholderTitle(String feature) {
+    return '$feature — 后续里程碑接入';
+  }
+
+  @override
+  String milestoneFilesDesc(String username, String role) {
+    return '已成功以 $username（$role）身份登录。文件浏览、多存储切换与原生预览将在 M2–M4 接入。';
+  }
+
+  @override
+  String get milestoneTransfersDesc => '基于 Drift 本地数据库的分片上传与下载队列将在 M5 接入。';
+
+  @override
+  String get milestoneSharesDesc => '管理员分享链接创建与管理将在 M6 接入。';
+
+  @override
+  String get milestoneTrashDesc => '管理员回收站恢复与清理将在 M6 接入。';
+
+  @override
+  String get sessionRestoring => '正在验证会话...';
+
+  @override
+  String get sessionExpiredBanner => '登录状态已过期，请重新登录。';
+
+  @override
+  String get networkError => '网络连接失败，请检查网络或服务器地址。';
+
+  @override
+  String get unknownError => '请求失败，请稍后重试。';
+
+  @override
+  String get filesMySpace => '我的空间';
+
+  @override
+  String get filesRootLabel => '根目录';
+
+  @override
+  String get filesSearchHint => '搜索文件、文件夹或扩展名...';
+
+  @override
+  String filesItemCount(int count) {
+    return '共 $count 项';
+  }
+
+  @override
+  String get filesEmptyFolderTitle => '当前目录为空';
+
+  @override
+  String get filesEmptyFolderSubtitle => '这里还没有文件或子目录。';
+
+  @override
+  String get filesNoStorageTitle => '没有可用的存储空间';
+
+  @override
+  String get filesNoStorageSubtitle => '请检查服务器上的存储配置。';
+
+  @override
+  String get filesLoadFailed => '加载目录失败';
+
+  @override
+  String get filesSortTitle => '排序方式';
+
+  @override
+  String get filesSortName => '名称';
+
+  @override
+  String get filesSortSize => '大小';
+
+  @override
+  String get filesSortModified => '修改时间';
+
+  @override
+  String get filesSortAsc => '升序';
+
+  @override
+  String get filesSortDesc => '降序';
+
+  @override
+  String get filesViewListTooltip => '切换为列表视图';
+
+  @override
+  String get filesViewGridTooltip => '切换为网格视图';
+
+  @override
+  String get filesUpLevel => '返回上一级';
+
+  @override
+  String get filesStatusPublic => '公开';
+
+  @override
+  String filesStatusShares(int count) {
+    return '$count 分享';
+  }
+
+  @override
+  String get filesLoadingMore => '正在加载更多...';
+
+  @override
+  String get filesSearchTitle => '搜索';
+
+  @override
+  String filesSearchSubmitHint(String storage) {
+    return '输入关键词在「$storage」中搜索';
+  }
+
+  @override
+  String get filesSearchHistoryTitle => '最近搜索';
+
+  @override
+  String get filesSearchHistoryClear => '清空';
+
+  @override
+  String get filesSearchNoResults => '没有找到匹配的文件或目录';
+
+  @override
+  String get filesSearchNoResultsSubtitle => '换个关键词试试吧。';
+
+  @override
+  String get filesSearchTruncated => '命中结果较多，仅展示前排匹配项，可输入更精确关键词缩小范围。';
+
+  @override
+  String get filesSearchIncomplete => '部分目录因服务端扫描限额未完全遍历，结果可能不完整。';
+
+  @override
+  String filesSearchInFolder(String path) {
+    return '位于 $path';
+  }
+
+  @override
+  String get filesDetailHeader => '文件详情';
+
+  @override
+  String get filesDetailEmptyHint => '点击左侧文件或目录查看详情';
+
+  @override
+  String get filesDetailTypeFolder => '文件夹';
+
+  @override
+  String get filesDetailTypeFile => '文件';
+
+  @override
+  String get filesDetailSize => '大小';
+
+  @override
+  String get filesDetailModified => '修改时间';
+
+  @override
+  String get filesDetailPath => '路径';
+
+  @override
+  String get filesDetailStatus => '状态';
+
+  @override
+  String get filesDetailPrivate => '私有';
+
+  @override
+  String get filesDetailOpenFolder => '进入目录';
+
+  @override
+  String get filesDetailNextMilestoneHint => '原生预览与上传/下载队列将在 M4–M5 阶段接入。';
+
+  @override
+  String get filesCreateTitle => '新建';
+
+  @override
+  String get filesCreateFolder => '新建文件夹';
+
+  @override
+  String get filesCreateFolderSubtitle => '在当前目录下创建子文件夹';
+
+  @override
+  String get filesCreateFile => '新建空白文件';
+
+  @override
+  String get filesCreateFileSubtitle => '创建空白文本或代码文件';
+
+  @override
+  String get filesCreateFolderHint => '文件夹名称';
+
+  @override
+  String get filesCreateFileHint => '例如：notes.md';
+
+  @override
+  String get filesCreateAction => '创建';
+
+  @override
+  String filesCreatedSuccess(String name) {
+    return '已创建「$name」';
+  }
+
+  @override
+  String get filesInvalidName => '名称不能包含 / 或 \\，也不能为 . 或 ..';
+
+  @override
+  String get filesActionRename => '重命名';
+
+  @override
+  String get filesActionCopy => '复制';
+
+  @override
+  String get filesActionMove => '移动';
+
+  @override
+  String get filesActionDelete => '删除';
+
+  @override
+  String get filesActionExtract => '解压到此处';
+
+  @override
+  String get filesActionCompress => '压缩为 ZIP';
+
+  @override
+  String get filesActionDirectLink => '24h 临时直链';
+
+  @override
+  String get filesActionSelect => '多选';
+
+  @override
+  String get filesRenameTitle => '重命名';
+
+  @override
+  String filesRenamedSuccess(String name) {
+    return '已重命名为「$name」';
+  }
+
+  @override
+  String get filesDeleteTitle => '删除确认';
+
+  @override
+  String filesDeleteSingleConfirm(String name) {
+    return '确定删除「$name」吗？';
+  }
+
+  @override
+  String filesDeleteBatchConfirm(int count) {
+    return '确定删除选中的 $count 个项目吗？';
+  }
+
+  @override
+  String get filesDeleteTrashAdminNote => '删除后的项目将移入回收站。';
+
+  @override
+  String get filesDeleteTrashUserNote => '删除后如需恢复，请联系管理员从回收站处理。';
+
+  @override
+  String get filesDeletePermanentNote => '当前存储不支持回收站，删除后将无法恢复。';
+
+  @override
+  String get filesDeleteRecursiveNote => '所选文件夹及其内部全部文件也会一并删除。';
+
+  @override
+  String get filesDeletedSuccess => '删除成功';
+
+  @override
+  String filesSelectionCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String get filesSelectAll => '全选';
+
+  @override
+  String get filesDeselectAll => '取消全选';
+
+  @override
+  String filesClipboardCopied(int count) {
+    return '已复制 $count 项 · 进入目标目录粘贴';
+  }
+
+  @override
+  String filesClipboardMoving(int count) {
+    return '已剪切 $count 项 · 进入目标目录粘贴';
+  }
+
+  @override
+  String get filesPasteHere => '粘贴';
+
+  @override
+  String filesPasteSuccess(int count) {
+    return '已完成 $count 个项目的粘贴';
+  }
+
+  @override
+  String get filesUnpublishConfirmTitle => '确认取消公开？';
+
+  @override
+  String get filesUnpublishConfirmMessage =>
+      '将已公开的一级目录移动到子目录会同步取消其主页公开状态，是否继续？';
+
+  @override
+  String filesBatchResultSummary(int succeeded, int failed) {
+    return '成功 $succeeded 项，失败 $failed 项';
+  }
+
+  @override
+  String get filesDirectLinkTitle => '24 小时临时直链';
+
+  @override
+  String filesDirectLinkExpires(String time) {
+    return '有效期至 $time';
+  }
+
+  @override
+  String get filesDirectLinkCopy => '复制直链';
+
+  @override
+  String get filesDirectLinkCopied => '已复制 24 小时临时直链';
+
+  @override
+  String get filesCompressBatchTitle => '批量压缩为 ZIP';
+
+  @override
+  String get filesCompressBatchHint => '压缩包名称（如 backup.zip）';
+
+  @override
+  String filesArchiveExtracting(String name) {
+    return '正在解压 $name...';
+  }
+
+  @override
+  String filesArchiveCompressing(String name) {
+    return '正在压缩为 $name...';
+  }
+
+  @override
+  String filesArchiveCompleted(String target) {
+    return '归档任务已完成：$target';
+  }
+
+  @override
+  String get filesArchiveFailed => '归档任务失败';
+
+  @override
+  String filesArchiveProcessed(String size) {
+    return '已处理 $size';
+  }
+
+  @override
+  String get previewOpenAction => '原生预览';
+
+  @override
+  String get previewOpenExternal => '系统打开';
+
+  @override
+  String get previewShareFile => '系统分享';
+
+  @override
+  String get previewDownloading => '正在加载文件...';
+
+  @override
+  String get previewPreparingOpen => '正在准备打开...';
+
+  @override
+  String get previewPreparingShare => '正在准备分享...';
+
+  @override
+  String get previewLoadFailed => '无法预览该文件。';
+
+  @override
+  String get previewAudioTitle => '音频播放';
+
+  @override
+  String get previewAudioPlaylist => '播放列表';
+
+  @override
+  String get previewAudioLoop => '单曲循环';
+
+  @override
+  String get previewMarkdownRendered => '渲染视图';
+
+  @override
+  String get previewMarkdownSource => '源码视图';
+
+  @override
+  String get previewCopyText => '复制全文';
+
+  @override
+  String get previewCopied => '已复制到剪贴板';
+
+  @override
+  String get previewEditAction => '编辑';
+
+  @override
+  String get previewEditSaved => '保存成功';
+
+  @override
+  String get previewTextTooLargeTitle => '文件超过 100 KiB 在线预览上限';
+
+  @override
+  String get previewTextTooLargeSubtitle => '该文本文件较大，请使用系统应用打开查看。';
+
+  @override
+  String get previewEditTooLargeWarning => '内容已超过 100 KiB 编辑上限，请精简后再保存。';
+
+  @override
+  String get previewConflictTitle => '文件保存冲突';
+
+  @override
+  String get previewConflictMessage =>
+      '该文件在你打开后已被其他端修改。你可以重新加载服务器最新版本，或使用当前草稿强制覆盖。';
+
+  @override
+  String get previewConflictReload => '重新加载';
+
+  @override
+  String get previewConflictOverwrite => '强制覆盖';
+
+  @override
+  String get previewDiscardTitle => '放弃未保存的修改？';
+
+  @override
+  String get previewDiscardMessage => '你还有尚未保存的编辑内容，确定离开吗？';
+
+  @override
+  String get previewDiscardConfirm => '放弃修改';
+
+  @override
+  String get filesCreateUploadFiles => '上传文件';
+
+  @override
+  String get filesCreateUploadFilesSubtitle => '从设备中选择一个或多个文件上传';
+
+  @override
+  String get filesCreateUploadMedia => '上传照片与视频';
+
+  @override
+  String get filesCreateUploadMediaSubtitle => '从相册中选择图片或视频上传';
+
+  @override
+  String get filesActionDownload => '下载到本地';
+
+  @override
+  String get transfersTitle => '传输中心';
+
+  @override
+  String transfersActiveCount(int count) {
+    return '进行中 $count';
+  }
+
+  @override
+  String get transfersClearFinished => '清除已完成';
+
+  @override
+  String get transfersFilterAll => '全部';
+
+  @override
+  String get transfersFilterActive => '进行中';
+
+  @override
+  String get transfersFilterUploads => '上传';
+
+  @override
+  String get transfersFilterDownloads => '下载';
+
+  @override
+  String get transfersFilterCompleted => '已完成';
+
+  @override
+  String get transfersEmptyTitle => '暂无传输任务';
+
+  @override
+  String get transfersEmptySubtitle => '上传文件或下载到本地后，可在此查看实时进度与断点续传状态。';
+
+  @override
+  String get transfersEmptyFilterTitle => '当前分类下暂无任务';
+
+  @override
+  String get transfersModeSingle => '普通上传';
+
+  @override
+  String transfersModeChunked(int done, int total) {
+    return '分片 $done/$total';
+  }
+
+  @override
+  String get transfersModeDirect => 'S3 直传';
+
+  @override
+  String get transfersModeDownload => '下载';
+
+  @override
+  String get transfersStatusQueued => '等待中';
+
+  @override
+  String get transfersStatusRunning => '传输中';
+
+  @override
+  String get transfersStatusPaused => '已暂停';
+
+  @override
+  String get transfersStatusConflict => '同名冲突';
+
+  @override
+  String get transfersStatusCompleted => '已完成';
+
+  @override
+  String get transfersStatusFailed => '失败';
+
+  @override
+  String get transfersStatusCancelled => '已取消';
+
+  @override
+  String get transfersActionPause => '暂停';
+
+  @override
+  String get transfersActionResume => '继续';
+
+  @override
+  String get transfersActionRetry => '重试';
+
+  @override
+  String get transfersActionOverwrite => '覆盖';
+
+  @override
+  String get transfersActionCancel => '取消';
+
+  @override
+  String get transfersActionRemove => '移除';
+
+  @override
+  String get transfersActionOpen => '打开';
+
+  @override
+  String get transfersActionShare => '分享';
+
+  @override
+  String get transfersConflictHint => '目标目录已存在同名文件，是否覆盖原文件？';
+
+  @override
+  String transfersEnqueuedUploads(int count) {
+    return '已添加 $count 个上传任务';
+  }
+
+  @override
+  String transfersEnqueuedDownloads(int count) {
+    return '已添加 $count 个下载任务';
+  }
+
+  @override
+  String get transfersViewQueue => '查看';
+
+  @override
+  String get transfersRemoveDialogTitle => '移除传输记录';
+
+  @override
+  String transfersRemoveDialogMessage(String name) {
+    return '从传输列表中移除「$name」？';
+  }
+
+  @override
+  String get transfersRemoveDeleteLocal => '同时删除已下载的本地文件';
+
+  @override
+  String get transfersFileMissing => '本地下载文件已不存在。';
+
+  @override
+  String transfersTargetFolder(String path) {
+    return '上传至 /$path';
+  }
+
+  @override
+  String get transfersTargetRoot => '上传至根目录';
+
+  @override
+  String get transfersSavedLocally => '已保存到本地';
+
+  @override
+  String get sharesTitle => '分享管理';
+
+  @override
+  String sharesTotalSummary(int count) {
+    return '共 $count 条分享';
+  }
+
+  @override
+  String get sharesFilterAll => '全部';
+
+  @override
+  String get sharesFilterActive => '生效中';
+
+  @override
+  String get sharesFilterExpired => '已过期';
+
+  @override
+  String get sharesStatusActive => '生效中';
+
+  @override
+  String get sharesStatusExpired => '已过期';
+
+  @override
+  String get sharesStatusMissing => '目标已失效';
+
+  @override
+  String get sharesPasswordBadge => '密码保护';
+
+  @override
+  String get sharesCopyLink => '复制链接';
+
+  @override
+  String get sharesLinkCopied => '分享链接已复制到剪贴板';
+
+  @override
+  String get sharesCreateTitle => '创建分享';
+
+  @override
+  String get sharesEditTitle => '编辑分享';
+
+  @override
+  String get sharesCreateAction => '立即创建';
+
+  @override
+  String get sharesCreatedTitle => '分享链接已创建';
+
+  @override
+  String get sharesUpdatedSuccess => '分享已更新';
+
+  @override
+  String get sharesRemarkLabel => '分享备注（可选）';
+
+  @override
+  String get sharesRemarkHint => '例如：项目交付资料';
+
+  @override
+  String get sharesDescriptionLabel => '分享说明（可选）';
+
+  @override
+  String get sharesDescriptionHint => '支持填写 Markdown 备注';
+
+  @override
+  String get sharesPasswordProtect => '启用访问密码';
+
+  @override
+  String get sharesPasswordLabel => '访问密码';
+
+  @override
+  String get sharesPasswordHint => '请输入访问密码';
+
+  @override
+  String get sharesExpiryLabel => '有效期';
+
+  @override
+  String get sharesExpiryPermanent => '永久有效';
+
+  @override
+  String get sharesExpiry1Day => '1 天';
+
+  @override
+  String get sharesExpiry7Days => '7 天';
+
+  @override
+  String get sharesExpiry30Days => '30 天';
+
+  @override
+  String get sharesExpiryCustom => '自定义日期';
+
+  @override
+  String get sharesExpiryInvalid => '请选择晚于当前时间的有效期';
+
+  @override
+  String get sharesDeleteTitle => '删除分享';
+
+  @override
+  String sharesDeleteConfirm(String name) {
+    return '确定删除分享「$name」？删除后原链接将立即失效。';
+  }
+
+  @override
+  String get sharesDeletedSuccess => '分享已删除';
+
+  @override
+  String sharesCleanupAction(int count) {
+    return '清理过期 ($count)';
+  }
+
+  @override
+  String get sharesCleanupTitle => '清理已过期分享';
+
+  @override
+  String sharesCleanupConfirm(int count) {
+    return '确定清理全部 $count 条已过期的分享记录吗？';
+  }
+
+  @override
+  String sharesCleanupSuccess(int count) {
+    return '已清理 $count 条过期分享';
+  }
+
+  @override
+  String get sharesEmptyTitle => '暂无分享链接';
+
+  @override
+  String get sharesEmptySubtitle => '可在「文件」中打开任意文件或文件夹详情，点击「创建分享」。';
+
+  @override
+  String get sharesProNotice => '创建分享链接需要服务器端配置有效的 Zdir Pro 授权。';
+
+  @override
+  String get trashTitle => '回收站';
+
+  @override
+  String trashRetentionHint(int count, int days) {
+    return '共 $count 项 · 自动保留 $days 天';
+  }
+
+  @override
+  String get trashRestoreAction => '还原';
+
+  @override
+  String get trashPurgeAction => '彻底删除';
+
+  @override
+  String get trashEmptyAction => '清空回收站';
+
+  @override
+  String trashRestoredSuccess(String path) {
+    return '已还原至 /$path';
+  }
+
+  @override
+  String get trashConflictTitle => '还原路径冲突';
+
+  @override
+  String trashConflictMessage(String name) {
+    return '原路径已存在同名项目「$name」，是否自动改名后还原？';
+  }
+
+  @override
+  String get trashConflictRenameAction => '改名并还原';
+
+  @override
+  String get trashPurgeTitle => '彻底删除确认';
+
+  @override
+  String trashPurgeSingleConfirm(String name) {
+    return '确定彻底删除「$name」吗？删除后无法恢复。';
+  }
+
+  @override
+  String trashPurgeBatchConfirm(int count) {
+    return '确定彻底删除选中的 $count 个项目吗？删除后无法恢复。';
+  }
+
+  @override
+  String get trashPurgedSuccess => '已彻底删除';
+
+  @override
+  String get trashEmptyDialogTitle => '清空回收站';
+
+  @override
+  String trashEmptyDialogMessage(int count) {
+    return '确定彻底清空回收站中的全部 $count 个项目吗？此操作无法撤销。';
+  }
+
+  @override
+  String trashEmptiedSuccess(int count) {
+    return '已清空回收站（共删除 $count 项）';
+  }
+
+  @override
+  String trashDeletedBy(String actor, String time) {
+    return '由 $actor 删除 · $time';
+  }
+
+  @override
+  String get trashEmptyTitle => '回收站为空';
+
+  @override
+  String get trashEmptySubtitle => '本地存储中被删除的文件与目录会暂存于此，超期后自动清理。';
+
+  @override
+  String get webdavTitle => '个人 WebDAV';
+
+  @override
+  String get webdavSubtitle => '使用独立密码通过 /dav 挂载并读写你的专属目录。';
+
+  @override
+  String get webdavEndpointLabel => 'WebDAV 服务器地址';
+
+  @override
+  String get webdavPasswordLabel => 'WebDAV 密码';
+
+  @override
+  String get webdavPasswordUnset => '尚未设置';
+
+  @override
+  String get webdavEnableLabel => '开启 WebDAV 访问';
+
+  @override
+  String get webdavEnableHelp => '开启后可通过 /dav 读写自身目录';
+
+  @override
+  String get webdavCustomPasswordLabel => '自定义 WebDAV 密码（可选）';
+
+  @override
+  String get webdavCustomPasswordHint => '8–128 位字符，留空表示保持当前密码';
+
+  @override
+  String get webdavRegenerateButton => '重新生成密码';
+
+  @override
+  String get webdavSavedSuccess => 'WebDAV 配置已保存';
+
+  @override
+  String get webdavRegeneratedSuccess => '已生成新的 WebDAV 密码';
+
+  @override
+  String get webdavCopiedEndpoint => '已复制 WebDAV 地址';
+
+  @override
+  String get webdavCopiedUsername => '已复制用户名';
+
+  @override
+  String get webdavCopiedPassword => '已复制 WebDAV 密码';
+
+  @override
+  String get settingsChangePasswordTitle => '修改登录密码';
+
+  @override
+  String get settingsChangePasswordSubtitle => '修改后当前设备保持登录，其他端会话将立即失效。';
+
+  @override
+  String get settingsCurrentPassword => '当前密码';
+
+  @override
+  String get settingsNewPassword => '新密码';
+
+  @override
+  String get settingsConfirmPassword => '确认新密码';
+
+  @override
+  String get settingsPasswordLengthRule => '密码长度需为 8–128 个字符';
+
+  @override
+  String get settingsPasswordMismatch => '两次输入的新密码不一致';
+
+  @override
+  String get settingsPasswordChanged => '密码修改成功';
+
+  @override
+  String get settingsLocalCache => '本地缓存';
+
+  @override
+  String get settingsClearingCache => '清理中...';
+
+  @override
+  String get settingsClearCacheTitle => '清理本地缓存';
+
+  @override
+  String get settingsClearCacheConfirm => '确定清理本地缩略图与临时预览缓存吗？不会删除传输中心已下载的文件。';
+
+  @override
+  String get settingsCacheCleared => '本地缓存已清理';
+
+  @override
+  String get filesSwitchStorageTitle => '切换存储';
+
+  @override
+  String get filesStorageTypeLocal => '本地存储';
+
+  @override
+  String get filesStorageTypeS3 => '对象存储 S3';
+
+  @override
+  String get filesStorageTypeWebdav => 'WebDAV';
+
+  @override
+  String get filesStorageTypeSftp => 'SFTP';
+
+  @override
+  String get filesStorageType115 => '115 网盘';
+
+  @override
+  String get filesMoreActionsTooltip => '更多操作';
+}
