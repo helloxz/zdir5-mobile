@@ -51,6 +51,16 @@ class PreferencesService {
   static const String _sortFieldKey = 'pref_sort_field';
   static const String _sortOrderKey = 'pref_sort_order';
   static const String _lastStorageIdPrefix = 'pref_last_storage_id_';
+  static const String _videoSpeedKey = 'pref_video_speed';
+  static const String _videoVolumeKey = 'pref_video_volume';
+  static const List<double> _supportedVideoSpeeds = [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    2.0,
+  ];
 
   /// Reads the saved [ThemeMode], defaulting to [ThemeMode.system].
   ThemeMode getThemeMode() {
@@ -128,4 +138,30 @@ class PreferencesService {
     }
     return _prefs.setInt(key, storageId);
   }
+
+  /// Reads the remembered video playback speed, defaulting to `1.0` when
+  /// unset or invalid.
+  double getVideoPlaybackSpeed() {
+    final value = _prefs.getDouble(_videoSpeedKey);
+    if (value == null || !_supportedVideoSpeeds.contains(value)) return 1.0;
+    return value;
+  }
+
+  /// Saves the user's preferred video playback speed.
+  Future<void> setVideoPlaybackSpeed(double speed) =>
+      _prefs.setDouble(_videoSpeedKey, speed);
+
+  /// Reads the remembered in-app video volume (`0`–`100`), defaulting to
+  /// `100` when unset or invalid.
+  double getVideoVolume() {
+    final value = _prefs.getDouble(_videoVolumeKey);
+    if (value == null || value.isNaN) return 100.0;
+    return value.clamp(0.0, 100.0).toDouble();
+  }
+
+  /// Saves the user's preferred in-app video volume (`0`–`100`).
+  Future<void> setVideoVolume(double volume) => _prefs.setDouble(
+        _videoVolumeKey,
+        volume.clamp(0.0, 100.0).toDouble(),
+      );
 }

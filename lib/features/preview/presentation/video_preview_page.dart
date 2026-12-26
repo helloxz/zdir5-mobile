@@ -47,11 +47,14 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
   StreamSubscription<bool>? _playingSub;
   StreamSubscription<Duration>? _durationSub;
   StreamSubscription<int?>? _widthSub;
+  StreamSubscription<double>? _volumeSub;
 
   bool _resolving = true;
   bool _hasMediaLoaded = false;
   bool _audioDeviceUnavailable = false;
   double _speed = 1.0;
+  double _volume = 100.0;
+  double _lastNonZeroVolume = 100.0;
   String? _errorMessage;
 
   @override
@@ -59,6 +62,12 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
     super.initState();
     _player = Player();
     _videoController = VideoController(_player);
+
+    // Restore the user's last chosen playback speed and volume.
+    final prefs = ref.read(preferencesServiceProvider);
+    _speed = prefs.getVideoPlaybackSpeed();
+    _volume = prefs.getVideoVolume();
+    _lastNonZeroVolume = _volume > 0 ? _volume : 100.0;
 
     _errorSub = _player.stream.error.listen((msg) {
       if (!mounted || msg.isEmpty) return;
@@ -85,6 +94,13 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
       if (!mounted || width == null || width <= 0) return;
       _markMediaLoaded();
     });
+    _volumeSub = _player.stream.volume.listen((volume) {
+      if (!mounted) return;
+      final clamped = volume.clamp(0.0, 100.0).toDouble();
+      if (clamped > 0) _lastNonZeroVolume = clamped;
+      if ((clamped - _volume).abs() < 0.5) return;
+      setState(() => _volume = clamped);
+    });
 
     _openStream();
   }
@@ -95,6 +111,7 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
     _playingSub?.cancel();
     _durationSub?.cancel();
     _widthSub?.cancel();
+    _volumeSub?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -137,6 +154,9 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
       await _player.open(
         Media(source.url, httpHeaders: source.headers),
       );
+      // Re-apply user-adjusted playback options after loading a new stream.
+      await _player.setRate(_speed);
+      await _player.setVolume(_volume);
       if (!mounted) return;
       setState(() => _resolving = false);
     } on ApiException catch (err) {
@@ -155,11 +175,205 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
     }
   }
 
-  Future<void> _cycleSpeed() async {
-    final idx = _speeds.indexOf(_speed);
-    final next = _speeds[(idx + 1) % _speeds.length];
-    setState(() => _speed = next);
-    await _player.setRate(next);
+  /// Opens a selector sheet so the user explicitly picks the playback speed.
+  Future<void> _pickSpeed() async {
+    final current = _speed;
+    final chosen = await showModalBottomSheet<double>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (ctx) => _SpeedPickerSheet(
+        speeds: _speeds,
+        current: current,
+      ),
+    );
+    if (chosen == null || chosen == current || !mounted) return;
+    setState(() => _speed = chosen);
+    unawaited(
+      ref.read(preferencesServiceProvider).setVideoPlaybackSpeed(chosen),
+    );
+    await _player.setRate(chosen);
+  }
+
+  /// Applies an app-level playback volume (`0`–`100`) without touching the
+  /// device's system volume.
+  Future<void> _setVolume(double value) async {
+    final clamped = value.clamp(0.0, 100.0).toDouble();
+    if (clamped > 0) _lastNonZeroVolume = clamped;
+    if (mounted && (clamped - _volume).abs() >= 0.01) {
+      setState(() => _volume = clamped);
+    }
+    unawaited(ref.read(preferencesServiceProvider).setVideoVolume(clamped));
+    await _player.setVolume(clamped);
+  }
+
+  /// Opens the volume sheet with a live slider and mute/unmute toggle.
+  Future<void> _showVolumeSheet() async {
+    final enabled = !_audioDeviceUnavailable;
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        var volume = _volume;
+        var lastNonZero = _lastNonZeroVolume;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final tokens = ctx.cloudAir;
+            final l10n = AppLocalizations.of(ctx);
+
+            Future<void> apply(double next) async {
+              if (!enabled) return;
+              if (next > 0) lastNonZero = next;
+              setSheetState(() => volume = next);
+              await _setVolume(next);
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: tokens.inkTertiary.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          volume <= 0
+                              ? LucideIcons.volumeX
+                              : LucideIcons.volume2,
+                          size: 18,
+                          color: tokens.inkSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.previewVolume,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.ink,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${volume.round()}%',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.inkSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SliderTheme(
+                      data: SliderTheme.of(ctx).copyWith(
+                        trackHeight: 4,
+                        activeTrackColor: tokens.brand,
+                        inactiveTrackColor:
+                            tokens.inkTertiary.withValues(alpha: 0.25),
+                        thumbColor: tokens.brand,
+                        overlayColor: tokens.brand.withValues(alpha: 0.12),
+                        thumbShape:
+                            const RoundSliderThumbShape(enabledThumbRadius: 8),
+                        overlayShape:
+                            const RoundSliderOverlayShape(overlayRadius: 18),
+                      ),
+                      child: Slider(
+                        value: volume.clamp(0.0, 100.0).toDouble(),
+                        min: 0,
+                        max: 100,
+                        onChanged: enabled ? (value) => apply(value) : null,
+                      ),
+                    ),
+                    if (!enabled) ...[
+                      Text(
+                        l10n.previewVolumeUnavailable,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: tokens.inkSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 4),
+                    FilledButton.tonalIcon(
+                      onPressed: enabled
+                          ? () => apply(
+                                volume > 0
+                                    ? 0
+                                    : (lastNonZero > 0 ? lastNonZero : 100),
+                              )
+                          : null,
+                      icon: Icon(
+                        volume > 0 ? LucideIcons.volumeX : LucideIcons.volume2,
+                        size: 18,
+                      ),
+                      label: Text(
+                        volume > 0 ? l10n.previewMute : l10n.previewUnmute,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Builds media_kit's Material controls theme so playback speed and volume
+  /// live in the bottom control bar (available in portrait and fullscreen),
+  /// with a thicker seek bar positioned above the action row.
+  MaterialVideoControlsThemeData _buildControlsTheme({
+    required MaterialVideoControlsThemeData base,
+    required Color accent,
+    required bool fullscreen,
+  }) {
+    return base.copyWith(
+      bottomButtonBar: [
+        const MaterialPositionIndicator(),
+        const Spacer(),
+        _VideoSpeedButton(
+          player: _player,
+          onPressed: _pickSpeed,
+        ),
+        _VideoVolumeButton(
+          player: _player,
+          audioUnavailable: _audioDeviceUnavailable,
+          onPressed: _showVolumeSheet,
+        ),
+        const MaterialFullscreenButton(),
+      ],
+      buttonBarHeight: 48,
+      bottomButtonBarMargin: EdgeInsets.only(
+        left: fullscreen ? 16 : 12,
+        right: fullscreen ? 12 : 4,
+        bottom: 8,
+      ),
+      seekBarMargin: EdgeInsets.only(
+        left: fullscreen ? 20 : 16,
+        right: fullscreen ? 20 : 16,
+        bottom: 64,
+      ),
+      seekBarHeight: 5.0,
+      seekBarThumbSize: 14.0,
+      seekBarPositionColor: accent,
+      seekBarThumbColor: accent,
+    );
   }
 
   @override
@@ -192,26 +406,6 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: _cycleSpeed,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-              ),
-              child: Text(
-                '${_speed}x',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
       body: SafeArea(
         child: _resolving
@@ -251,8 +445,20 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
                 : Stack(
                     children: [
                       Center(
-                        child: Video(
-                          controller: _videoController,
+                        child: MaterialVideoControlsTheme(
+                          normal: _buildControlsTheme(
+                            base: kDefaultMaterialVideoControlsThemeData,
+                            accent: tokens.brand,
+                            fullscreen: false,
+                          ),
+                          fullscreen: _buildControlsTheme(
+                            base: kDefaultMaterialVideoControlsThemeDataFullscreen,
+                            accent: tokens.brand,
+                            fullscreen: true,
+                          ),
+                          child: Video(
+                            controller: _videoController,
+                          ),
                         ),
                       ),
                       if (_audioDeviceUnavailable)
@@ -300,6 +506,240 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
                         ),
                     ],
                   ),
+      ),
+    );
+  }
+}
+
+/// Compact playback speed pill rendered inside the video control bar.
+///
+/// Listens to [Player.stream.rate] so its label stays correct in both the
+/// inline player and the fullscreen route (which snapshots the controls theme).
+class _VideoSpeedButton extends StatefulWidget {
+  const _VideoSpeedButton({
+    required this.player,
+    required this.onPressed,
+  });
+
+  final Player player;
+  final VoidCallback onPressed;
+
+  @override
+  State<_VideoSpeedButton> createState() => _VideoSpeedButtonState();
+}
+
+class _VideoSpeedButtonState extends State<_VideoSpeedButton> {
+  StreamSubscription<double>? _rateSub;
+  double _rate = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _rate = widget.player.state.rate;
+    _rateSub = widget.player.stream.rate.listen((rate) {
+      if (!mounted || rate == _rate) return;
+      setState(() => _rate = rate);
+    });
+  }
+
+  @override
+  void dispose() {
+    _rateSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Tooltip(
+      message: l10n.previewPlaybackSpeed,
+      child: TextButton(
+        onPressed: widget.onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(44, 40),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.compact,
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
+          ),
+          child: Text(
+            '${_rate}x',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Volume icon rendered inside the video control bar.
+///
+/// Subscribes to [Player.stream.volume] directly so the icon updates while
+/// fullscreen is active.
+class _VideoVolumeButton extends StatefulWidget {
+  const _VideoVolumeButton({
+    required this.player,
+    required this.audioUnavailable,
+    required this.onPressed,
+  });
+
+  final Player player;
+  final bool audioUnavailable;
+  final VoidCallback onPressed;
+
+  @override
+  State<_VideoVolumeButton> createState() => _VideoVolumeButtonState();
+}
+
+class _VideoVolumeButtonState extends State<_VideoVolumeButton> {
+  StreamSubscription<double>? _volumeSub;
+  double _volume = 100.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _volume = widget.player.state.volume.clamp(0.0, 100.0).toDouble();
+    _volumeSub = widget.player.stream.volume.listen((volume) {
+      if (!mounted) return;
+      final clamped = volume.clamp(0.0, 100.0).toDouble();
+      if ((clamped - _volume).abs() < 0.5) return;
+      setState(() => _volume = clamped);
+    });
+  }
+
+  @override
+  void dispose() {
+    _volumeSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final icon = _volume <= 0
+        ? LucideIcons.volumeX
+        : (_volume < 50 ? LucideIcons.volume1 : LucideIcons.volume2);
+    return IconButton(
+      onPressed: widget.onPressed,
+      tooltip: l10n.previewVolume,
+      padding: EdgeInsets.zero,
+      iconSize: 24,
+      color: widget.audioUnavailable ? Colors.white38 : Colors.white,
+      icon: Icon(icon),
+    );
+  }
+}
+
+/// Bottom-sheet selector that lets the user explicitly choose a playback speed.
+class _SpeedPickerSheet extends StatelessWidget {
+  const _SpeedPickerSheet({
+    required this.speeds,
+    required this.current,
+  });
+
+  final List<double> speeds;
+  final double current;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final l10n = AppLocalizations.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: tokens.inkTertiary.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              l10n.previewPlaybackSpeed,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: tokens.ink,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final speed in speeds)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: speed == current
+                      ? tokens.brandSoft
+                      : tokens.surfaceVariant.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
+                  child: InkWell(
+                    borderRadius:
+                        BorderRadius.circular(CloudAirTokens.radiusItem),
+                    onTap: () => Navigator.of(context).pop(speed),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.gauge,
+                            size: 18,
+                            color: speed == current
+                                ? tokens.brandText
+                                : tokens.inkSecondary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              '${speed}x',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: speed == current
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: speed == current
+                                    ? tokens.brandText
+                                    : tokens.ink,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (speed == current)
+                            Icon(
+                              LucideIcons.check,
+                              size: 18,
+                              color: tokens.brand,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

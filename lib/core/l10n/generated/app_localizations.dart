@@ -1214,6 +1214,36 @@ abstract class AppLocalizations {
   /// **'Repeat One'**
   String get previewAudioLoop;
 
+  /// No description provided for @previewPlaybackSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback speed'**
+  String get previewPlaybackSpeed;
+
+  /// No description provided for @previewVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get previewVolume;
+
+  /// No description provided for @previewMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get previewMute;
+
+  /// No description provided for @previewUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get previewUnmute;
+
+  /// No description provided for @previewVolumeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio output is unavailable on this device, so volume cannot be adjusted.'**
+  String get previewVolumeUnavailable;
+
   /// No description provided for @previewMarkdownRendered.
   ///
   /// In en, this message translates to:

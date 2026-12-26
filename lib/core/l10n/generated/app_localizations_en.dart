@@ -633,6 +633,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewAudioLoop => 'Repeat One';
 
   @override
+  String get previewPlaybackSpeed => 'Playback speed';
+
+  @override
+  String get previewVolume => 'Volume';
+
+  @override
+  String get previewMute => 'Mute';
+
+  @override
+  String get previewUnmute => 'Unmute';
+
+  @override
+  String get previewVolumeUnavailable =>
+      'Audio output is unavailable on this device, so volume cannot be adjusted.';
+
+  @override
   String get previewMarkdownRendered => 'Rendered view';
 
   @override

@@ -614,6 +614,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewAudioLoop => '单曲循环';
 
   @override
+  String get previewPlaybackSpeed => '播放速度';
+
+  @override
+  String get previewVolume => '音量';
+
+  @override
+  String get previewMute => '静音';
+
+  @override
+  String get previewUnmute => '恢复声音';
+
+  @override
+  String get previewVolumeUnavailable => '当前设备音频输出不可用，无法调节音量';
+
+  @override
   String get previewMarkdownRendered => '渲染视图';
 
   @override
