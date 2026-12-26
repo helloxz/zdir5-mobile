@@ -128,6 +128,12 @@ class AudioSessionController extends Notifier<AudioSessionState> {
         tracks: tracks,
         currentIndex: clampedIdx,
       );
+      _preloadAdjacentTracks(
+        server: server,
+        storageId: storageId,
+        index: clampedIdx,
+        tracks: tracks,
+      );
       return;
     }
 
@@ -297,7 +303,7 @@ class AudioSessionController extends Notifier<AudioSessionState> {
           loopOne: state.loopOne,
         );
 
-        // Cache eligible tracks (<= 20 MiB) silently in the background so
+        // Cache eligible tracks (<= 50 MiB) silently in the background so
         // subsequent plays start instantaneously from local disk.
         unawaited(
           previewRepo.cacheAudioInBackground(
@@ -309,6 +315,12 @@ class AudioSessionController extends Notifier<AudioSessionState> {
       }
       if (requestId != _loadRequestId) return;
       state = state.copyWith(loading: false);
+      _preloadAdjacentTracks(
+        server: server,
+        storageId: storageId,
+        index: index,
+        tracks: state.tracks,
+      );
     } on ApiException catch (err) {
       if (requestId != _loadRequestId) return;
       state = state.copyWith(
@@ -320,6 +332,28 @@ class AudioSessionController extends Notifier<AudioSessionState> {
       state = state.copyWith(
         loading: false,
         errorKey: 'ui.preview.load_failed',
+      );
+    }
+  }
+
+  /// Silently pre-downloads the previous and next tracks into the shared
+  /// preview cache (eligible files up to 50 MiB) so manual skips and
+  /// auto-advance can start immediately from local disk.
+  void _preloadAdjacentTracks({
+    required Server server,
+    required int storageId,
+    required int index,
+    required List<FileEntry> tracks,
+  }) {
+    final previewRepo = ref.read(previewRepositoryProvider);
+    for (final neighbor in [index - 1, index + 1]) {
+      if (neighbor < 0 || neighbor >= tracks.length) continue;
+      unawaited(
+        previewRepo.cacheAudioInBackground(
+          server: server,
+          storageId: storageId,
+          entry: tracks[neighbor],
+        ),
       );
     }
   }

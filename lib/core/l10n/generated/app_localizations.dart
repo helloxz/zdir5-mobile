@@ -1244,6 +1244,12 @@ abstract class AppLocalizations {
   /// **'Audio output is unavailable on this device, so volume cannot be adjusted.'**
   String get previewVolumeUnavailable;
 
+  /// No description provided for @previewOpenExternalFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open this image with another app'**
+  String get previewOpenExternalFailed;
+
   /// No description provided for @previewMarkdownRendered.
   ///
   /// In en, this message translates to:

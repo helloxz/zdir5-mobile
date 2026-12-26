@@ -187,7 +187,7 @@ void main() {
   ];
 
   test(
-      'AudioSessionController prefers cached local file, backgrounds <=20MB caching, and supports skip/close',
+      'AudioSessionController prefers cached local file, preloads adjacent tracks up to 50 MiB, and supports skip/close',
       () async {
     final fakeHandler = _FakeAudioHandler();
     final fakeRepo = _FakePreviewRepository(
@@ -220,7 +220,8 @@ void main() {
 
     final notifier = container.read(audioSessionControllerProvider.notifier);
 
-    // Track 1 (not cached, <= 20 MiB): streams remote URL and triggers background cache.
+    // Track 1 (not cached, <= 50 MiB): streams remote URL, triggers background
+    // cache for itself and preloads the adjacent track 2.
     await notifier.openSession(
       server: server,
       storageId: 1,
@@ -231,7 +232,10 @@ void main() {
     expect(fakeHandler.loadedTrackIds, ['1:1:music/track-1.mp3']);
     expect(fakeHandler.loadedLocalPaths.last, isNull);
     expect(fakeRepo.resolvedRemotePaths, ['music/track-1.mp3']);
-    expect(fakeRepo.backgroundCachedPaths, ['music/track-1.mp3']);
+    expect(
+      fakeRepo.backgroundCachedPaths.toSet(),
+      {'music/track-1.mp3', 'music/track-2.mp3'},
+    );
 
     // Re-opening the same track seamlessly attaches without reloading.
     await notifier.openSession(
@@ -250,10 +254,18 @@ void main() {
     expect(fakeHandler.loadedUrls.last, isNull);
     expect(fakeRepo.resolvedRemotePaths, ['music/track-1.mp3']);
 
-    // Track 3 (> 20 MiB): streams online without scheduling local disk caching.
+    // Track 3 (> 50 MiB): streams online without local disk caching, while
+    // the adjacent shorter track 2 is preloaded for backward skipping.
     await notifier.skipNext();
-    expect(fakeRepo.resolvedRemotePaths, ['music/track-1.mp3', 'music/concert.flac']);
-    expect(fakeRepo.backgroundCachedPaths, ['music/track-1.mp3']);
+    expect(
+      fakeRepo.resolvedRemotePaths,
+      ['music/track-1.mp3', 'music/concert.flac'],
+    );
+    expect(
+      fakeRepo.backgroundCachedPaths,
+      isNot(contains('music/concert.flac')),
+    );
+    expect(fakeRepo.backgroundCachedPaths, contains('music/track-2.mp3'));
 
     // Speed & loop toggles forward cleanly to the handler.
     await notifier.cycleSpeed();

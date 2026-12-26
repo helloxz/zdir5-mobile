@@ -649,6 +649,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Audio output is unavailable on this device, so volume cannot be adjusted.';
 
   @override
+  String get previewOpenExternalFailed =>
+      'Unable to open this image with another app';
+
+  @override
   String get previewMarkdownRendered => 'Rendered view';
 
   @override

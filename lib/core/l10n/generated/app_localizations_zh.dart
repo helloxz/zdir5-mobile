@@ -58,7 +58,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverEditTitle => '编辑服务器';
 
   @override
-  String get serverNameLabel => '站点名称';
+  String get serverNameLabel => '显示名称';
 
   @override
   String get serverNameHint => '例如：家里 NAS';
@@ -627,6 +627,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get previewVolumeUnavailable => '当前设备音频输出不可用，无法调节音量';
+
+  @override
+  String get previewOpenExternalFailed => '当前设备无法用其他应用打开此图片';
 
   @override
   String get previewMarkdownRendered => '渲染视图';

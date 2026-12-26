@@ -19,8 +19,8 @@ import '../../../shared/models/preview_models.dart';
 /// and streaming downloads to local temporary cache files.
 class PreviewRepository {
   /// Maximum individual audio file size eligible for automatic background
-  /// disk caching (20 MiB). Larger audio files stream online without caching.
-  static const int maxAudioCacheBytes = 20 * 1024 * 1024;
+  /// disk caching (50 MiB). Larger audio files stream online without caching.
+  static const int maxAudioCacheBytes = 50 * 1024 * 1024;
 
   /// Default global disk quota for `zdir5_preview_cache/` (500 MiB).
   static const int defaultMaxPreviewCacheBytes = 500 * 1024 * 1024;
@@ -190,7 +190,7 @@ class PreviewRepository {
     return null;
   }
 
-  /// Downloads an eligible audio track (`0 < size <= 20 MiB`) into the local
+  /// Downloads an eligible audio track (`0 < size <= 50 MiB`) into the local
   /// preview cache in the background without blocking live playback.
   ///
   /// Concurrent requests for the same track are deduplicated. Failures are

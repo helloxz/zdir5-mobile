@@ -2350,6 +2350,15 @@ class _BreadcrumbStrip extends StatefulWidget {
 }
 
 class _BreadcrumbStripState extends State<_BreadcrumbStrip> {
+  /// Share of the available strip width a single pill may occupy.
+  static const _chipWidthFactor = 0.42;
+
+  /// Lower bound for the pill max width on narrow phones.
+  static const _minChipMaxWidth = 110.0;
+
+  /// Upper bound for the pill max width so pills stay compact on tablets.
+  static const _maxChipMaxWidth = 168.0;
+
   final _scrollController = ScrollController();
 
   @override
@@ -2391,56 +2400,90 @@ class _BreadcrumbStripState extends State<_BreadcrumbStrip> {
     final tokens = context.cloudAir;
     return SizedBox(
       height: 30,
-      child: ListView.separated(
-        controller: _scrollController,
-        scrollDirection: Axis.horizontal,
-        itemCount: widget.segments.length + 1,
-        separatorBuilder: (_, _) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Icon(
-            LucideIcons.chevronRight,
-            size: 14,
-            color: tokens.inkTertiary,
-          ),
-        ),
-        itemBuilder: (context, index) {
-          final isRoot = index == 0;
-          final isCurrent = index == widget.segments.length;
-          final label = isRoot ? widget.rootLabel : widget.segments[index - 1];
-          return Material(
-            color: isCurrent
-                ? tokens.brandSoft
-                : tokens.surfaceVariant.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-              onTap: isCurrent ? null : () => widget.onSelectDepth(index - 1),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 11),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isRoot) ...[
-                      Icon(
-                        LucideIcons.house,
-                        size: 13,
-                        color: isCurrent ? tokens.brandText : tokens.inkSecondary,
-                      ),
-                      const SizedBox(width: 5),
-                    ],
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
-                        color:
-                            isCurrent ? tokens.brandText : tokens.inkSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Bound each pill relative to the strip width so long names never
+          // monopolize the row on phones or inside narrow tablet panes.
+          final maxChipWidth = constraints.maxWidth.isFinite
+              ? (constraints.maxWidth * _chipWidthFactor)
+                  .clamp(_minChipMaxWidth, _maxChipMaxWidth)
+                  .toDouble()
+              : _maxChipMaxWidth;
+          return ListView.separated(
+            controller: _scrollController,
+            scrollDirection: Axis.horizontal,
+            itemCount: widget.segments.length + 1,
+            separatorBuilder: (_, _) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Icon(
+                LucideIcons.chevronRight,
+                size: 14,
+                color: tokens.inkTertiary,
               ),
             ),
+            itemBuilder: (context, index) {
+              final isRoot = index == 0;
+              final isCurrent = index == widget.segments.length;
+              final label =
+                  isRoot ? widget.rootLabel : widget.segments[index - 1];
+              return Tooltip(
+                message: label,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxChipWidth),
+                  child: Material(
+                    color: isCurrent
+                        ? tokens.brandSoft
+                        : tokens.surfaceVariant.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(
+                      CloudAirTokens.radiusPill,
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        CloudAirTokens.radiusPill,
+                      ),
+                      onTap: isCurrent
+                          ? null
+                          : () => widget.onSelectDepth(index - 1),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 11),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isRoot) ...[
+                              Icon(
+                                LucideIcons.house,
+                                size: 13,
+                                color: isCurrent
+                                    ? tokens.brandText
+                                    : tokens.inkSecondary,
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: isCurrent
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  color: isCurrent
+                                      ? tokens.brandText
+                                      : tokens.inkSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
           );
         },
       ),

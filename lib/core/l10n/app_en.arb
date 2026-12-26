@@ -351,6 +351,7 @@
   "previewMute": "Mute",
   "previewUnmute": "Unmute",
   "previewVolumeUnavailable": "Audio output is unavailable on this device, so volume cannot be adjusted.",
+  "previewOpenExternalFailed": "Unable to open this image with another app",
   "previewMarkdownRendered": "Rendered view",
   "previewMarkdownSource": "Source view",
   "previewCopyText": "Copy text",

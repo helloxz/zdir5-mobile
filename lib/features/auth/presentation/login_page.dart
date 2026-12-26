@@ -60,9 +60,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     _formErrorKey = null;
     _retryAfterSeconds = null;
     _captchaController.clear();
-    if (server?.username != null && server!.username!.isNotEmpty) {
-      _usernameController.text = server.username!;
-    }
+    _usernameController.text = server?.username ?? '';
+    _passwordController.clear();
+    _obscurePassword = true;
     if (server != null) {
       Future.microtask(() => _loadCaptcha(server));
     }
@@ -332,8 +332,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           color: tokens.ink,
                                         ),
                                       ),
-                                      if (server != null) ...[
-                                        const SizedBox(height: 2),
+                                      const SizedBox(height: 2),
+                                      if (server != null)
                                         Text(
                                           server.baseUrl,
                                           maxLines: 1,
@@ -342,8 +342,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                             fontSize: 12,
                                             color: tokens.inkSecondary,
                                           ),
+                                        )
+                                      else
+                                        Text(
+                                          l10n.serverEmptySubtitle,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: tokens.inkSecondary,
+                                          ),
                                         ),
-                                      ],
                                     ],
                                   ),
                                 ),
@@ -367,70 +374,67 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-
-                        // Credentials & captcha form card
-                        CloudAirCard(
-                          padding: const EdgeInsets.all(20),
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                TextFormField(
-                                  controller: _usernameController,
-                                  enabled: !_submitting,
-                                  autocorrect: false,
-                                  textInputAction: TextInputAction.next,
-                                  validator: (v) =>
-                                      (v == null || v.trim().isEmpty)
-                                          ? l10n.validationRequired
-                                          : null,
-                                  decoration: InputDecoration(
-                                    labelText: l10n.usernameLabel,
-                                    hintText: l10n.usernameHint,
-                                    prefixIcon: const Icon(
-                                      LucideIcons.userRound,
-                                      size: 18,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                TextFormField(
-                                  controller: _passwordController,
-                                  enabled: !_submitting,
-                                  obscureText: _obscurePassword,
-                                  textInputAction: server != null
-                                      ? TextInputAction.next
-                                      : TextInputAction.done,
-                                  validator: (v) => (v == null || v.isEmpty)
-                                      ? l10n.validationRequired
-                                      : null,
-                                  decoration: InputDecoration(
-                                    labelText: l10n.passwordLabel,
-                                    hintText: l10n.passwordHint,
-                                    prefixIcon: const Icon(
-                                      LucideIcons.lock,
-                                      size: 18,
-                                    ),
-                                    suffixIcon: IconButton(
-                                      onPressed: () => setState(() {
-                                        _obscurePassword = !_obscurePassword;
-                                      }),
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? LucideIcons.eye
-                                            : LucideIcons.eyeOff,
+                        // Credentials & captcha form card (shown only when a server is selected)
+                        if (server != null) ...[
+                          const SizedBox(height: 16),
+                          CloudAirCard(
+                            padding: const EdgeInsets.all(20),
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  TextFormField(
+                                    controller: _usernameController,
+                                    enabled: !_submitting,
+                                    autocorrect: false,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) =>
+                                        (v == null || v.trim().isEmpty)
+                                            ? l10n.validationRequired
+                                            : null,
+                                    decoration: InputDecoration(
+                                      labelText: l10n.usernameLabel,
+                                      hintText: l10n.usernameHint,
+                                      prefixIcon: const Icon(
+                                        LucideIcons.userRound,
                                         size: 18,
                                       ),
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(height: 14),
+                                  TextFormField(
+                                    controller: _passwordController,
+                                    enabled: !_submitting,
+                                    obscureText: _obscurePassword,
+                                    textInputAction: TextInputAction.next,
+                                    validator: (v) => (v == null || v.isEmpty)
+                                        ? l10n.validationRequired
+                                        : null,
+                                    decoration: InputDecoration(
+                                      labelText: l10n.passwordLabel,
+                                      hintText: l10n.passwordHint,
+                                      prefixIcon: const Icon(
+                                        LucideIcons.lock,
+                                        size: 18,
+                                      ),
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(() {
+                                          _obscurePassword = !_obscurePassword;
+                                        }),
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? LucideIcons.eye
+                                              : LucideIcons.eyeOff,
+                                          size: 18,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
 
-                                if (server != null) ...[
                                   const SizedBox(height: 14),
 
-                                  // Graphical Captcha Row (shown once a server is selected)
+                                  // Graphical Captcha Row
                                   Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
@@ -483,76 +487,76 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       ),
                                     ),
                                   ],
-                                ],
 
-                                if (_formErrorKey != null) ...[
-                                  const SizedBox(height: 14),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 10,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: tokens.danger
-                                          .withValues(alpha: 0.11),
-                                      borderRadius: BorderRadius.circular(
-                                          CloudAirTokens.radiusItem),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          LucideIcons.circleAlert,
-                                          size: 16,
-                                          color: tokens.danger,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            BackendErrorMapper.translate(
-                                              _formErrorKey!,
-                                              locale,
-                                              retryAfterSeconds:
-                                                  _retryAfterSeconds,
-                                            ),
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              color: tokens.danger,
-                                            ),
+                                  if (_formErrorKey != null) ...[
+                                    const SizedBox(height: 14),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: tokens.danger
+                                            .withValues(alpha: 0.11),
+                                        borderRadius: BorderRadius.circular(
+                                            CloudAirTokens.radiusItem),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            LucideIcons.circleAlert,
+                                            size: 16,
+                                            color: tokens.danger,
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-
-                                const SizedBox(height: 20),
-                                FilledButton(
-                                  onPressed: _submitting || server == null
-                                      ? null
-                                      : () => _submit(server),
-                                  child: _submitting
-                                      ? Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            const SizedBox(
-                                              width: 16,
-                                              height: 16,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              BackendErrorMapper.translate(
+                                                _formErrorKey!,
+                                                locale,
+                                                retryAfterSeconds:
+                                                    _retryAfterSeconds,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: tokens.danger,
                                               ),
                                             ),
-                                            const SizedBox(width: 10),
-                                            Text(l10n.signingIn),
-                                          ],
-                                        )
-                                      : Text(l10n.signInButton),
-                                ),
-                              ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+
+                                  const SizedBox(height: 20),
+                                  FilledButton(
+                                    onPressed: _submitting
+                                        ? null
+                                        : () => _submit(server),
+                                    child: _submitting
+                                        ? Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              const SizedBox(
+                                                width: 16,
+                                                height: 16,
+                                                child: CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Text(l10n.signingIn),
+                                            ],
+                                          )
+                                        : Text(l10n.signInButton),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

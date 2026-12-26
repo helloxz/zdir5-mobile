@@ -40,12 +40,44 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
   late int _currentIndex;
   bool _chromeVisible = true;
   final Map<int, File> _downloadedFiles = {};
+  final Map<int, Future<File?>> _preloadFutures = {};
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, widget.images.length - 1);
     _pageController = PageController(initialPage: _currentIndex);
+    _preloadAround(_currentIndex);
+  }
+
+  /// Starts silent background downloads for the adjacent slides so swiping to
+  /// them is near-instant. Preloaded files land in the shared preview cache;
+  /// failures are swallowed and retried on demand when the slide is opened.
+  void _preloadAround(int index) {
+    for (final neighbor in [index - 1, index + 1]) {
+      if (neighbor < 0 || neighbor >= widget.images.length) continue;
+      if (_downloadedFiles.containsKey(neighbor) ||
+          _preloadFutures.containsKey(neighbor)) {
+        continue;
+      }
+      final repository = ref.read(previewRepositoryProvider);
+      final future = repository
+          .downloadToTempFile(
+            server: widget.server,
+            storageId: widget.storageId,
+            entry: widget.images[neighbor],
+          )
+          .then<File?>((file) {
+            if (mounted && _downloadedFiles[neighbor]?.path != file.path) {
+              setState(() => _downloadedFiles[neighbor] = file);
+            }
+            return file;
+          }, onError: (_) => null)
+          .whenComplete(() {
+            _preloadFutures.remove(neighbor);
+          });
+      _preloadFutures[neighbor] = future;
+    }
   }
 
   @override
@@ -62,10 +94,37 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
     );
   }
 
+  /// Opens the current cached image in another app via the system `ACTION_VIEW`
+  /// intent. When the platform cannot hand off the file (no handler installed,
+  /// permission/plugin errors), shows a snackbar with a one-tap fallback to the
+  /// system share sheet instead of failing silently.
   Future<void> _openExternalCurrent() async {
     final file = _downloadedFiles[_currentIndex];
     if (file == null) return;
-    await OpenFilex.open(file.path);
+    OpenResult? result;
+    try {
+      result = await OpenFilex.open(
+        file.path,
+        type: _imageMimeType(file.path),
+      );
+    } catch (_) {
+      result = null;
+    }
+    if (!mounted || result?.type == ResultType.done) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.previewOpenExternalFailed),
+        action: SnackBarAction(
+          label: l10n.previewShareFile,
+          onPressed: () {
+            if (mounted) _shareCurrent();
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -81,13 +140,17 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
           PageView.builder(
             controller: _pageController,
             itemCount: widget.images.length,
-            onPageChanged: (idx) => setState(() => _currentIndex = idx),
+            onPageChanged: (idx) {
+              setState(() => _currentIndex = idx);
+              _preloadAround(idx);
+            },
             itemBuilder: (context, index) {
               return _ZoomableImageSlide(
                 server: widget.server,
                 storageId: widget.storageId,
                 entry: widget.images[index],
                 initialFile: _downloadedFiles[index],
+                preloadFuture: _preloadFutures[index],
                 onTapCanvas: () =>
                     setState(() => _chromeVisible = !_chromeVisible),
                 onFileReady: (file) {
@@ -184,6 +247,27 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
   }
 }
 
+/// Maps a cached image file path to an explicit MIME type for external
+/// `ACTION_VIEW` hand-offs, returning `null` to let the platform infer it for
+/// uncommon extensions.
+String? _imageMimeType(String path) {
+  final dot = path.lastIndexOf('.');
+  if (dot < 0 || dot == path.length - 1) return null;
+  final ext = path.substring(dot + 1).toLowerCase();
+  return switch (ext) {
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    'gif' => 'image/gif',
+    'webp' => 'image/webp',
+    'bmp' => 'image/bmp',
+    'heic' || 'heif' => 'image/heic',
+    'avif' => 'image/avif',
+    'tif' || 'tiff' => 'image/tiff',
+    'svg' => 'image/svg+xml',
+    _ => null,
+  };
+}
+
 class _ZoomableImageSlide extends ConsumerStatefulWidget {
   const _ZoomableImageSlide({
     required this.server,
@@ -192,12 +276,14 @@ class _ZoomableImageSlide extends ConsumerStatefulWidget {
     required this.onTapCanvas,
     required this.onFileReady,
     this.initialFile,
+    this.preloadFuture,
   });
 
   final Server server;
   final int storageId;
   final FileEntry entry;
   final File? initialFile;
+  final Future<File?>? preloadFuture;
   final VoidCallback onTapCanvas;
   final ValueChanged<File> onFileReady;
 
@@ -218,6 +304,7 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
   int _lastProgressPct = -1;
   String? _errorKey;
   bool _loading = true;
+  bool _triedPreload = false;
   Offset _doubleTapPosition = Offset.zero;
 
   @override
@@ -250,6 +337,28 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
     });
 
     try {
+      // Reuse an in-flight adjacent preload first so fast swipes never start a
+      // duplicate download of the same cache file.
+      final pendingPreload = widget.preloadFuture;
+      if (!_triedPreload && pendingPreload != null) {
+        _triedPreload = true;
+        File? preloaded;
+        try {
+          preloaded = await pendingPreload;
+        } catch (_) {
+          preloaded = null;
+        }
+        if (!mounted || _cancelToken.isCancelled) return;
+        if (preloaded != null) {
+          setState(() {
+            _file = preloaded;
+            _loading = false;
+          });
+          widget.onFileReady(preloaded);
+          return;
+        }
+      }
+
       final file = await ref.read(previewRepositoryProvider).downloadToTempFile(
             server: widget.server,
             storageId: widget.storageId,
