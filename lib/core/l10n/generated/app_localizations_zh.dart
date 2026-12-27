@@ -1657,4 +1657,68 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get systemStatusUnavailable => '当前环境暂不支持采集';
+
+  @override
+  String get shareInboxTitle => '发送到 Zdir5';
+
+  @override
+  String shareInboxFileSummary(int count, String size) {
+    return '$count 个文件 · $size';
+  }
+
+  @override
+  String get shareInboxTargetStorage => '文件管理';
+
+  @override
+  String get shareInboxTargetVault => '加密保险库';
+
+  @override
+  String get shareInboxStorageLabel => '目标存储';
+
+  @override
+  String get shareInboxFolderLabel => '保存目录';
+
+  @override
+  String get shareInboxRootFolder => '根目录 (/)';
+
+  @override
+  String get shareInboxNoEligibleStorage => '当前没有可用的本地或 S3 可上传存储。';
+
+  @override
+  String get shareInboxVaultUnavailable => '当前服务器未启用或尚未初始化加密保险库。';
+
+  @override
+  String get shareInboxVaultReadOnly => '保险库当前处于只读模式，无法上传新文件。';
+
+  @override
+  String get shareInboxVaultLockedHint => '保险库已锁定，解锁后即可加密上传';
+
+  @override
+  String get shareInboxUploadAction => '开始上传';
+
+  @override
+  String get shareInboxVaultUploadAction => '加密上传';
+
+  @override
+  String shareInboxQueuedSuccess(int count) {
+    return '已加入传输队列（$count 个文件）';
+  }
+
+  @override
+  String shareInboxVaultUploading(int current, int total) {
+    return '正在加密上传 ($current/$total)...';
+  }
+
+  @override
+  String shareInboxVaultUploadDone(int count) {
+    return '已加密上传 $count 个文件到保险库';
+  }
+
+  @override
+  String shareInboxVaultUploadPartial(int succeeded, int failed) {
+    return '已加密上传 $succeeded 个，失败 $failed 个';
+  }
+
+  @override
+  String get shareInboxSignInRequired => '请先登录 Zdir5 账号后再上传分享文件';
 }

@@ -3151,6 +3151,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not available on this host'**
   String get systemStatusUnavailable;
+
+  /// No description provided for @shareInboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to Zdir5'**
+  String get shareInboxTitle;
+
+  /// No description provided for @shareInboxFileSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} file(s) · {size}'**
+  String shareInboxFileSummary(int count, String size);
+
+  /// No description provided for @shareInboxTargetStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get shareInboxTargetStorage;
+
+  /// No description provided for @shareInboxTargetVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Vault'**
+  String get shareInboxTargetVault;
+
+  /// No description provided for @shareInboxStorageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get shareInboxStorageLabel;
+
+  /// No description provided for @shareInboxFolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get shareInboxFolderLabel;
+
+  /// No description provided for @shareInboxRootFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Root (/)'**
+  String get shareInboxRootFolder;
+
+  /// No description provided for @shareInboxNoEligibleStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'No enabled uploadable Local or S3 storage is available.'**
+  String get shareInboxNoEligibleStorage;
+
+  /// No description provided for @shareInboxVaultUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Vault is unavailable or not initialized on this server.'**
+  String get shareInboxVaultUnavailable;
+
+  /// No description provided for @shareInboxVaultReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault is currently in read-only mode and cannot accept uploads.'**
+  String get shareInboxVaultReadOnly;
+
+  /// No description provided for @shareInboxVaultLockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault is locked. Unlock to encrypt and upload.'**
+  String get shareInboxVaultLockedHint;
+
+  /// No description provided for @shareInboxUploadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get shareInboxUploadAction;
+
+  /// No description provided for @shareInboxVaultUploadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt & Upload'**
+  String get shareInboxVaultUploadAction;
+
+  /// No description provided for @shareInboxQueuedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued {count} file(s) for upload'**
+  String shareInboxQueuedSuccess(int count);
+
+  /// No description provided for @shareInboxVaultUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypting & uploading ({current}/{total})...'**
+  String shareInboxVaultUploading(int current, int total);
+
+  /// No description provided for @shareInboxVaultUploadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted & uploaded {count} file(s) to Vault'**
+  String shareInboxVaultUploadDone(int count);
+
+  /// No description provided for @shareInboxVaultUploadPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded {succeeded}, {failed} failed'**
+  String shareInboxVaultUploadPartial(int succeeded, int failed);
+
+  /// No description provided for @shareInboxSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Zdir5 before uploading shared files'**
+  String get shareInboxSignInRequired;
 }
 
 class _AppLocalizationsDelegate

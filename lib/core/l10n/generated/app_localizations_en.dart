@@ -1726,4 +1726,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get systemStatusUnavailable => 'Not available on this host';
+
+  @override
+  String get shareInboxTitle => 'Send to Zdir5';
+
+  @override
+  String shareInboxFileSummary(int count, String size) {
+    return '$count file(s) · $size';
+  }
+
+  @override
+  String get shareInboxTargetStorage => 'Files';
+
+  @override
+  String get shareInboxTargetVault => 'Encrypted Vault';
+
+  @override
+  String get shareInboxStorageLabel => 'Storage';
+
+  @override
+  String get shareInboxFolderLabel => 'Folder';
+
+  @override
+  String get shareInboxRootFolder => 'Root (/)';
+
+  @override
+  String get shareInboxNoEligibleStorage =>
+      'No enabled uploadable Local or S3 storage is available.';
+
+  @override
+  String get shareInboxVaultUnavailable =>
+      'Encrypted Vault is unavailable or not initialized on this server.';
+
+  @override
+  String get shareInboxVaultReadOnly =>
+      'Vault is currently in read-only mode and cannot accept uploads.';
+
+  @override
+  String get shareInboxVaultLockedHint =>
+      'Vault is locked. Unlock to encrypt and upload.';
+
+  @override
+  String get shareInboxUploadAction => 'Upload';
+
+  @override
+  String get shareInboxVaultUploadAction => 'Encrypt & Upload';
+
+  @override
+  String shareInboxQueuedSuccess(int count) {
+    return 'Queued $count file(s) for upload';
+  }
+
+  @override
+  String shareInboxVaultUploading(int current, int total) {
+    return 'Encrypting & uploading ($current/$total)...';
+  }
+
+  @override
+  String shareInboxVaultUploadDone(int count) {
+    return 'Encrypted & uploaded $count file(s) to Vault';
+  }
+
+  @override
+  String shareInboxVaultUploadPartial(int succeeded, int failed) {
+    return 'Uploaded $succeeded, $failed failed';
+  }
+
+  @override
+  String get shareInboxSignInRequired =>
+      'Sign in to Zdir5 before uploading shared files';
 }

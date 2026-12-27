@@ -332,8 +332,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                           color: tokens.ink,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
-                                      if (server != null)
+                                      if (server != null) ...[
+                                        const SizedBox(height: 2),
                                         Text(
                                           server.baseUrl,
                                           maxLines: 1,
@@ -342,15 +342,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                             fontSize: 12,
                                             color: tokens.inkSecondary,
                                           ),
-                                        )
-                                      else
-                                        Text(
-                                          l10n.serverEmptySubtitle,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: tokens.inkSecondary,
-                                          ),
                                         ),
+                                      ],
                                     ],
                                   ),
                                 ),

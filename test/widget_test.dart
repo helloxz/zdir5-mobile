@@ -67,10 +67,6 @@ void main() {
     expect(find.text('Password'), findsNothing);
     expect(find.text('Verification Code'), findsNothing);
     expect(find.text('Sign In'), findsNothing);
-    expect(
-      find.text('Add your Zdir5 server URL to get started'),
-      findsOneWidget,
-    );
 
     // Tap header language switch pill to switch from English to Chinese.
     await tester.tap(find.text('中文'));
@@ -79,7 +75,6 @@ void main() {
     expect(find.text('登录 Zdir5'), findsOneWidget);
     expect(find.text('Zdir5 服务器'), findsOneWidget);
     expect(find.text('添加服务器'), findsOneWidget);
-    expect(find.text('先添加你的 Zdir5 服务器地址即可开始使用'), findsOneWidget);
     expect(find.text('用户名'), findsNothing);
     expect(find.text('密码'), findsNothing);
     expect(find.text('图形验证码'), findsNothing);

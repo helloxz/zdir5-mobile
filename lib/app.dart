@@ -11,6 +11,7 @@ import 'core/l10n/generated/app_localizations.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/cloud_air_theme.dart';
+import 'features/share_inbox/presentation/share_inbox_host.dart';
 import 'shared/widgets/app_lock_gate.dart';
 
 /// Root Flutter widget configuring Cloud Air themes, bilingual localization,
@@ -52,7 +53,9 @@ class Zdir5App extends ConsumerWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
           child: AppLockGate(
-            child: child ?? const SizedBox.shrink(),
+            child: ShareInboxHost(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

@@ -17,6 +17,7 @@ import '../../../shared/models/storage_models.dart';
 import '../../../shared/models/transfer_models.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../files/presentation/files_controller.dart';
+import '../../share_inbox/data/share_inbox_service.dart';
 
 /// Filter categories shown on the Cloud Air Transfers screen.
 enum TransferFilterTab {
@@ -359,6 +360,9 @@ class TransferQueueController extends Notifier<TransferQueueState> {
     }
 
     _clearLiveBytes(task.id);
+    if (task.parsedDirection == TransferDirection.upload) {
+      unawaited(ShareInboxService.cleanupStagedFile(task.localPath));
+    }
     await ref.read(appDatabaseProvider).updateTransferTask(
           task.id,
           TransferTasksCompanion(
@@ -385,6 +389,9 @@ class TransferQueueController extends Notifier<TransferQueueState> {
           await file.delete();
         } catch (_) {}
       }
+    }
+    if (task.parsedDirection == TransferDirection.upload) {
+      unawaited(ShareInboxService.cleanupStagedFile(task.localPath));
     }
     _clearLiveBytes(task.id);
     await ref.read(appDatabaseProvider).deleteTransferTaskById(task.id);
@@ -456,6 +463,7 @@ class TransferQueueController extends Notifier<TransferQueueState> {
 
       // Invalidate cached listing for uploaded folder; refresh immediately if active.
       if (task.parsedDirection == TransferDirection.upload) {
+        unawaited(ShareInboxService.cleanupStagedFile(task.localPath));
         final filesNotifier = ref.read(filesControllerProvider.notifier);
         filesNotifier.invalidateDirectoryCache(
           storageId: task.storageId,

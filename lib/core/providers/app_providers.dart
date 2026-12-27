@@ -13,6 +13,7 @@ import '../../features/preview/data/audio_player_service.dart';
 import '../../features/preview/data/preview_repository.dart';
 import '../../features/servers/data/server_repository.dart';
 import '../../features/shares/data/shares_repository.dart';
+import '../../features/share_inbox/data/share_inbox_service.dart';
 import '../../features/system/data/system_status_repository.dart';
 import '../../features/transfers/data/transfer_repository.dart';
 import '../../features/trash/data/trash_repository.dart';
@@ -196,6 +197,15 @@ final systemStatusRepositoryProvider = Provider<SystemStatusRepository>((ref) {
       ref.read(authControllerProvider.notifier).handleSessionExpired();
     },
   );
+});
+
+/// Platform bridge and staging manager for OS Share-To-Zdir5 batches.
+final shareInboxServiceProvider = Provider<ShareInboxService>((ref) {
+  final service = ShareInboxService();
+  ref.onDispose(() {
+    service.dispose();
+  });
+  return service;
 });
 
 /// Manages and persists the active [ThemeMode].

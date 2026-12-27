@@ -71,6 +71,10 @@ class PreferencesService {
   static const String _audioSpeedKey = 'pref_audio_speed';
   static const String _audioVolumeKey = 'pref_audio_volume';
   static const String _biometricLockModeKey = 'pref_biometric_lock_mode';
+  static const String _lastShareTargetKey = 'pref_last_share_target';
+  static const String _lastShareStoragePrefix = 'pref_last_share_storage_';
+  static const String _lastShareDirPrefix = 'pref_last_share_dir_';
+  static const String _lastShareVaultDirPrefix = 'pref_last_share_vault_dir_';
   static const List<double> _supportedPlaybackSpeeds = [
     0.5,
     0.75,
@@ -216,4 +220,39 @@ class PreferencesService {
   /// Persists the configured local biometric lock scope.
   Future<void> setBiometricLockMode(BiometricLockMode mode) =>
       _prefs.setString(_biometricLockModeKey, mode.name);
+
+  /// Reads the last chosen Share-To-Zdir5 target (`storage` or `vault`).
+  String? getLastShareTarget() => _prefs.getString(_lastShareTargetKey);
+
+  /// Saves the last chosen Share-To-Zdir5 target (`storage` or `vault`).
+  Future<void> setLastShareTarget(String target) =>
+      _prefs.setString(_lastShareTargetKey, target);
+
+  /// Reads the last chosen Local/S3 storage ID for Share-To-Zdir5 on [serverId].
+  int? getLastShareStorageId(int serverId) =>
+      _prefs.getInt('$_lastShareStoragePrefix$serverId');
+
+  /// Saves the last chosen Local/S3 storage ID for Share-To-Zdir5 on [serverId].
+  Future<void> setLastShareStorageId(int serverId, int storageId) =>
+      _prefs.setInt('$_lastShareStoragePrefix$serverId', storageId);
+
+  /// Reads the last chosen target directory for Share-To-Zdir5 on [serverId]/[storageId].
+  String getLastShareDirectory(int serverId, int storageId) =>
+      _prefs.getString('$_lastShareDirPrefix${serverId}_$storageId') ?? '';
+
+  /// Saves the last chosen target directory for Share-To-Zdir5 on [serverId]/[storageId].
+  Future<void> setLastShareDirectory(
+    int serverId,
+    int storageId,
+    String directory,
+  ) =>
+      _prefs.setString('$_lastShareDirPrefix${serverId}_$storageId', directory);
+
+  /// Reads the last chosen Vault folder for Share-To-Zdir5 on [serverId].
+  String getLastShareVaultDirectory(int serverId) =>
+      _prefs.getString('$_lastShareVaultDirPrefix$serverId') ?? '';
+
+  /// Saves the last chosen Vault folder for Share-To-Zdir5 on [serverId].
+  Future<void> setLastShareVaultDirectory(int serverId, String directory) =>
+      _prefs.setString('$_lastShareVaultDirPrefix$serverId', directory);
 }

@@ -938,5 +938,67 @@
   "systemStatusStateStopped": "Stopped",
   "systemStatusStateNotInstalled": "Not installed",
   "systemStatusStateUnavailable": "Unavailable",
-  "systemStatusUnavailable": "Not available on this host"
+  "systemStatusUnavailable": "Not available on this host",
+  "shareInboxTitle": "Send to Zdir5",
+  "shareInboxFileSummary": "{count} file(s) · {size}",
+  "@shareInboxFileSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "shareInboxTargetStorage": "Files",
+  "shareInboxTargetVault": "Encrypted Vault",
+  "shareInboxStorageLabel": "Storage",
+  "shareInboxFolderLabel": "Folder",
+  "shareInboxRootFolder": "Root (/)",
+  "shareInboxNoEligibleStorage": "No enabled uploadable Local or S3 storage is available.",
+  "shareInboxVaultUnavailable": "Encrypted Vault is unavailable or not initialized on this server.",
+  "shareInboxVaultReadOnly": "Vault is currently in read-only mode and cannot accept uploads.",
+  "shareInboxVaultLockedHint": "Vault is locked. Unlock to encrypt and upload.",
+  "shareInboxUploadAction": "Upload",
+  "shareInboxVaultUploadAction": "Encrypt & Upload",
+  "shareInboxQueuedSuccess": "Queued {count} file(s) for upload",
+  "@shareInboxQueuedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareInboxVaultUploading": "Encrypting & uploading ({current}/{total})...",
+  "@shareInboxVaultUploading": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "shareInboxVaultUploadDone": "Encrypted & uploaded {count} file(s) to Vault",
+  "@shareInboxVaultUploadDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareInboxVaultUploadPartial": "Uploaded {succeeded}, {failed} failed",
+  "@shareInboxVaultUploadPartial": {
+    "placeholders": {
+      "succeeded": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "shareInboxSignInRequired": "Sign in to Zdir5 before uploading shared files"
 }
