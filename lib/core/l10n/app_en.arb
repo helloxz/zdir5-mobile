@@ -657,5 +657,115 @@
   "filesStorageTypeWebdav": "WebDAV",
   "filesStorageTypeSftp": "SFTP",
   "filesStorageType115": "115 Cloud",
-  "filesMoreActionsTooltip": "More actions"
+  "filesMoreActionsTooltip": "More actions",
+  "navOfflineDownloads": "Offline",
+  "navVault": "Vault",
+  "navManage": "Manage",
+  "navGroupPrimary": "Workspace",
+  "navGroupManage": "Manage",
+  "proFeatureUnavailableMessage": "This feature is not currently enabled on this Zdir5 server and requires a matching server license.",
+  "proFeatureRefreshStatus": "Refresh Status",
+  "vaultProNoticeTitle": "Encrypted Vault Unavailable",
+  "vaultComingSoonTitle": "Encrypted Vault Coming Next",
+  "vaultComingSoonSubtitle": "Phase 2 Stage 2 will add encrypted browsing, Face ID / biometric lock, and background privacy blur.",
+  "manageHubSubtitle": "Manage share links and trash",
+  "manageSectionResources": "Distribution & Cleanup",
+  "manageSharesSubtitle": "Manage share links, passcodes, and expiration",
+  "manageTrashSubtitle": "Restore deleted items or purge to free disk space",
+  "manageCountItems": "{count} items",
+  "@manageCountItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "transfersLocalSegment": "Local",
+  "offlineProNoticeTitle": "Offline Downloads Unavailable",
+  "offlineActiveCount": "{count} offline download(s) active",
+  "@offlineActiveCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineEngineChecking": "Checking engine status...",
+  "offlineEngineRunning": "Engine running",
+  "offlineEngineRunningVersion": "Running · v{version}",
+  "@offlineEngineRunningVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineEngineStoppedStatus": "Installed · Stopped",
+  "offlineEngineNotInstalled": "aria2-next engine is not installed on server",
+  "offlineEngineStartAction": "Start Engine",
+  "offlineEngineStopAction": "Stop Engine",
+  "offlineEngineStarted": "Offline download engine started",
+  "offlineEngineStopped": "Offline download engine stopped",
+  "offlineNewTaskAction": "New Offline Download",
+  "offlinePasteAction": "Paste",
+  "offlineFilterAll": "All",
+  "offlineFilterActive": "Active",
+  "offlineFilterCompleted": "Completed",
+  "offlineFilterFailed": "Failed",
+  "offlineEmptyTitle": "No Offline Downloads",
+  "offlineEmptySubtitle": "Add HTTP/HTTPS URLs, magnet links, or .torrent files to download directly onto your server.",
+  "offlineFilterEmptyTitle": "No matching offline tasks",
+  "offlineStatusPending": "Pending",
+  "offlineStatusActive": "Downloading",
+  "offlineStatusWaiting": "Waiting",
+  "offlineStatusPaused": "Paused",
+  "offlineStatusCompleted": "Completed",
+  "offlineStatusFailed": "Failed",
+  "offlineStatusUnknown": "Unknown",
+  "offlineSavedTarget": "Save to /{path}",
+  "@offlineSavedTarget": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineConnections": "{count} peers",
+  "@offlineConnections": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineCopyLinkAction": "Copy URL",
+  "offlineSourceCopied": "Download URL copied",
+  "offlineDeleteTitle": "Delete Offline Task",
+  "offlineDeleteConfirm": "Delete offline task \"{name}\"?",
+  "@offlineDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offlineDeleteFilesOption": "Also delete downloaded files on server disk",
+  "offlineTaskDeleted": "Offline task deleted",
+  "offlineTaskCreated": "Offline download task created",
+  "offlineCreateTitle": "New Offline Download",
+  "offlineCreateConfirm": "Start Download",
+  "offlineSourceModeUri": "URL / Magnet",
+  "offlineSourceModeTorrent": "Torrent File",
+  "offlineSourceUrlLabel": "Download URL or Magnet Link",
+  "offlineSourceUrlHint": "https://... or magnet:?xt=urn:btih:...",
+  "offlinePickTorrentAction": "Select .torrent File",
+  "offlineTorrentLimitHint": "Single .torrent file up to 512 KiB",
+  "offlineTorrentTooLarge": "Invalid torrent file or exceeds 512 KiB limit",
+  "offlineTorrentRequired": "Please pick a .torrent file first",
+  "offlineSourceRequired": "Please enter a download URL or magnet link",
+  "offlineTargetStorageLabel": "Target Local Storage",
+  "offlineNoLocalStorage": "No enabled local storage found. Offline downloads require a local storage.",
+  "offlineTargetDirLabel": "Destination Folder (top-level)",
+  "offlineTargetDirHelper": "Must be a top-level folder under storage root (no /)",
+  "offlineTargetDirInvalid": "Enter a valid top-level folder name without slashes"
 }

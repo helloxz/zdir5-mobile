@@ -126,6 +126,26 @@ class ZdirApiClient {
     return _decodeEnvelope(response, parseData);
   }
 
+  /// Sends a `PUT` request with optional JSON [body] and decodes the envelope.
+  Future<T> putJson<T>(
+    String path, {
+    Object? body,
+    Map<String, dynamic>? queryParameters,
+    required T Function(dynamic raw) parseData,
+  }) async {
+    final Response<dynamic> response;
+    try {
+      response = await _dio.put<dynamic>(
+        path,
+        data: body,
+        queryParameters: queryParameters,
+      );
+    } on DioException catch (error) {
+      throw _mapDioError(error);
+    }
+    return _decodeEnvelope(response, parseData);
+  }
+
   /// Sends a `DELETE` request and decodes the envelope.
   Future<T> deleteJson<T>(
     String path, {

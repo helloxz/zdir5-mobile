@@ -1161,4 +1161,223 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get filesMoreActionsTooltip => '更多操作';
+
+  @override
+  String get navOfflineDownloads => '离线下载';
+
+  @override
+  String get navVault => '保险库';
+
+  @override
+  String get navManage => '管理';
+
+  @override
+  String get navGroupPrimary => '常用空间';
+
+  @override
+  String get navGroupManage => '管理与分发';
+
+  @override
+  String get proFeatureUnavailableMessage =>
+      '当前 Zdir5 服务器未启用此功能，需要服务器具备对应授权后方可使用。';
+
+  @override
+  String get proFeatureRefreshStatus => '刷新授权状态';
+
+  @override
+  String get vaultProNoticeTitle => '加密保险库暂不可用';
+
+  @override
+  String get vaultComingSoonTitle => '加密保险库即将上线';
+
+  @override
+  String get vaultComingSoonSubtitle =>
+      '将在第二期第 2 阶段提供端到端加密目录浏览、Face ID / 指纹锁与后台隐私遮罩。';
+
+  @override
+  String get manageHubSubtitle => '集中管理分享链接与回收站';
+
+  @override
+  String get manageSectionResources => '资源分发与清理';
+
+  @override
+  String get manageSharesSubtitle => '管理分享链接、提取码与有效期';
+
+  @override
+  String get manageTrashSubtitle => '还原误删文件或清空释放磁盘空间';
+
+  @override
+  String manageCountItems(int count) {
+    return '$count 项';
+  }
+
+  @override
+  String get transfersLocalSegment => '本地传输';
+
+  @override
+  String get offlineProNoticeTitle => '离线下载暂不可用';
+
+  @override
+  String offlineActiveCount(int count) {
+    return '$count 项离线下载进行中';
+  }
+
+  @override
+  String get offlineEngineChecking => '正在检测引擎状态...';
+
+  @override
+  String get offlineEngineRunning => '引擎运行中';
+
+  @override
+  String offlineEngineRunningVersion(String version) {
+    return '运行中 · v$version';
+  }
+
+  @override
+  String get offlineEngineStoppedStatus => '已安装 · 未运行';
+
+  @override
+  String get offlineEngineNotInstalled => '服务器尚未安装 aria2-next 引擎';
+
+  @override
+  String get offlineEngineStartAction => '启动引擎';
+
+  @override
+  String get offlineEngineStopAction => '停止引擎';
+
+  @override
+  String get offlineEngineStarted => '离线下载引擎已启动';
+
+  @override
+  String get offlineEngineStopped => '离线下载引擎已停止';
+
+  @override
+  String get offlineNewTaskAction => '新建离线任务';
+
+  @override
+  String get offlinePasteAction => '粘贴';
+
+  @override
+  String get offlineFilterAll => '全部';
+
+  @override
+  String get offlineFilterActive => '进行中';
+
+  @override
+  String get offlineFilterCompleted => '已完成';
+
+  @override
+  String get offlineFilterFailed => '失败';
+
+  @override
+  String get offlineEmptyTitle => '暂无离线下载任务';
+
+  @override
+  String get offlineEmptySubtitle =>
+      '支持 HTTP/HTTPS 直链、磁力链接（Magnet）与 .torrent 种子文件后台离线下载到服务器。';
+
+  @override
+  String get offlineFilterEmptyTitle => '当前筛选下没有离线任务';
+
+  @override
+  String get offlineStatusPending => '准备中';
+
+  @override
+  String get offlineStatusActive => '下载中';
+
+  @override
+  String get offlineStatusWaiting => '排队中';
+
+  @override
+  String get offlineStatusPaused => '已暂停';
+
+  @override
+  String get offlineStatusCompleted => '已完成';
+
+  @override
+  String get offlineStatusFailed => '失败';
+
+  @override
+  String get offlineStatusUnknown => '未知状态';
+
+  @override
+  String offlineSavedTarget(String path) {
+    return '保存至 /$path';
+  }
+
+  @override
+  String offlineConnections(int count) {
+    return '$count 连接';
+  }
+
+  @override
+  String get offlineCopyLinkAction => '复制链接';
+
+  @override
+  String get offlineSourceCopied => '下载链接已复制';
+
+  @override
+  String get offlineDeleteTitle => '删除离线任务';
+
+  @override
+  String offlineDeleteConfirm(String name) {
+    return '确定删除离线任务「$name」吗？';
+  }
+
+  @override
+  String get offlineDeleteFilesOption => '同时删除已下载到服务器磁盘的文件';
+
+  @override
+  String get offlineTaskDeleted => '离线任务已删除';
+
+  @override
+  String get offlineTaskCreated => '离线下载任务已创建';
+
+  @override
+  String get offlineCreateTitle => '新建离线下载';
+
+  @override
+  String get offlineCreateConfirm => '开始离线下载';
+
+  @override
+  String get offlineSourceModeUri => '链接 / 磁力';
+
+  @override
+  String get offlineSourceModeTorrent => '种子文件';
+
+  @override
+  String get offlineSourceUrlLabel => '下载链接或磁力链';
+
+  @override
+  String get offlineSourceUrlHint => 'https://... 或 magnet:?xt=urn:btih:...';
+
+  @override
+  String get offlinePickTorrentAction => '选择 .torrent 种子文件';
+
+  @override
+  String get offlineTorrentLimitHint => '支持单个 .torrent 文件，最大 512 KiB';
+
+  @override
+  String get offlineTorrentTooLarge => '种子文件无效或超过 512 KiB 大小限制';
+
+  @override
+  String get offlineTorrentRequired => '请先选择一个 .torrent 种子文件';
+
+  @override
+  String get offlineSourceRequired => '请输入下载链接或磁力链接';
+
+  @override
+  String get offlineTargetStorageLabel => '目标本地存储';
+
+  @override
+  String get offlineNoLocalStorage => '当前没有可用的本地存储，离线下载仅支持保存到本地存储。';
+
+  @override
+  String get offlineTargetDirLabel => '保存目录（一级目录名）';
+
+  @override
+  String get offlineTargetDirHelper => '必须是本地存储根目录下的一级目录，不能包含 /';
+
+  @override
+  String get offlineTargetDirInvalid => '请输入有效的一级目录名（不能包含 / 或 ..）';
 }

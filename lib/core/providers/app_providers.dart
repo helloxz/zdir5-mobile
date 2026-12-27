@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/account/data/account_repository.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/auth/presentation/auth_controller.dart';
+import '../../features/downloads/data/offline_downloads_repository.dart';
 import '../../features/files/data/files_repository.dart';
 import '../../features/files/data/thumbnail_cache_service.dart';
 import '../../features/preview/data/audio_player_service.dart';
@@ -15,6 +16,7 @@ import '../../features/shares/data/shares_repository.dart';
 import '../../features/transfers/data/transfer_repository.dart';
 import '../../features/trash/data/trash_repository.dart';
 import '../database/app_database.dart';
+import '../entitlements/entitlements_repository.dart';
 import '../network/zdir_api_client.dart';
 import '../storage/preferences_service.dart';
 import '../storage/secure_storage_service.dart';
@@ -132,6 +134,27 @@ final trashRepositoryProvider = Provider<TrashRepository>((ref) {
 /// Regular user self-service account & WebDAV repository (`/api/v1/account/*`).
 final accountRepositoryProvider = Provider<AccountRepository>((ref) {
   return AccountRepository(
+    clientFactory: ref.watch(apiClientFactoryProvider),
+    onUnauthorized: () {
+      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    },
+  );
+});
+
+/// Administrator Pro entitlement status repository (`/api/v1/entitlements`).
+final entitlementsRepositoryProvider = Provider<EntitlementsRepository>((ref) {
+  return EntitlementsRepository(
+    clientFactory: ref.watch(apiClientFactoryProvider),
+    onUnauthorized: () {
+      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    },
+  );
+});
+
+/// Administrator offline downloads (`aria2-next`) repository (`/api/v1/downloads/*`).
+final offlineDownloadsRepositoryProvider =
+    Provider<OfflineDownloadsRepository>((ref) {
+  return OfflineDownloadsRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
     onUnauthorized: () {
       ref.read(authControllerProvider.notifier).handleSessionExpired();

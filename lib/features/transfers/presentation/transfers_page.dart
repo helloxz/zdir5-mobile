@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/config/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
@@ -13,20 +14,54 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/transfer_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
+import '../../auth/presentation/auth_controller.dart';
+import '../../downloads/presentation/offline_downloads_controller.dart';
+import '../../downloads/presentation/offline_downloads_view.dart';
 import 'transfer_queue_controller.dart';
 
+/// Top-level segment tabs displayed inside the Transfer Center on compact
+/// viewports for administrator accounts.
+enum _TransferCenterSegment { local, offline }
+
 /// Cloud Air Transfer Center displaying persistent upload and download tasks
-/// backed by Drift SQLite with live progress, transport mode chips, 409
-/// overwrite conflict resolution, and local file open/share/delete actions.
-class TransfersPage extends ConsumerWidget {
+/// backed by Drift SQLite, plus a segmented Offline Downloads (`aria2-next`)
+/// tab for administrators on Phone & Tablet Portrait viewports.
+///
+/// Regular users strictly see only local transfers without any segmented tab
+/// bar or offline download controls.
+class TransfersPage extends ConsumerStatefulWidget {
   const TransfersPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransfersPage> createState() => _TransfersPageState();
+}
+
+class _TransfersPageState extends ConsumerState<TransfersPage> {
+  _TransferCenterSegment _segment = _TransferCenterSegment.local;
+
+  @override
+  Widget build(BuildContext context) {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
+    final isAdmin = ref.watch(
+      authControllerProvider.select((s) => s.isAdmin),
+    );
+    final size = MediaQuery.sizeOf(context);
+    final isTabletLandscape =
+        size.shortestSide >= AppConstants.phoneMaxWidth &&
+            size.width >= AppConstants.tabletPortraitMaxWidth;
+    final showOfflineSegment = isAdmin && !isTabletLandscape;
+    final activeSegment = showOfflineSegment
+        ? _segment
+        : _TransferCenterSegment.local;
+
     final queueState = ref.watch(transferQueueControllerProvider);
     final controller = ref.read(transferQueueControllerProvider.notifier);
+    final offlineActiveCount = showOfflineSegment
+        ? ref.watch(
+            offlineDownloadsControllerProvider.select((s) => s.activeCount),
+          )
+        : 0;
     final filtered = queueState.filteredTasks;
 
     return SafeArea(
@@ -44,7 +79,9 @@ class TransfersPage extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        l10n.transfersTitle,
+                        isTabletLandscape && isAdmin
+                            ? l10n.transfersLocalSegment
+                            : l10n.transfersTitle,
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
@@ -52,7 +89,8 @@ class TransfersPage extends ConsumerWidget {
                           color: tokens.ink,
                         ),
                       ),
-                      if (queueState.activeCount > 0) ...[
+                      if (activeSegment == _TransferCenterSegment.local &&
+                          queueState.activeCount > 0) ...[
                         const SizedBox(height: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -72,75 +110,394 @@ class TransfersPage extends ConsumerWidget {
                             ),
                           ),
                         ),
+                      ] else if (activeSegment ==
+                              _TransferCenterSegment.offline &&
+                          offlineActiveCount > 0) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.brandSoft,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            l10n.offlineActiveCount(offlineActiveCount),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.brandText,
+                            ),
+                          ),
+                        ),
                       ],
                     ],
                   ),
                 ),
-                if (queueState.finishedCount > 0)
+                if (activeSegment == _TransferCenterSegment.local &&
+                    queueState.finishedCount > 0)
                   TextButton.icon(
                     onPressed: controller.clearFinished,
                     icon: const Icon(LucideIcons.eraser, size: 15),
                     label: Text(l10n.transfersClearFinished),
-                  ),
-              ],
-            ),
-          ),
-
-          // Filter pills
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                for (final tab in TransferFilterTab.values) ...[
-                  _FilterPill(
-                    label: _filterLabel(l10n, tab),
-                    selected: queueState.filter == tab,
-                    onTap: () => controller.setFilter(tab),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Task list or empty state
-          Expanded(
-            child: filtered.isEmpty
-                ? _EmptyTransferView(
-                    isFiltered: queueState.tasks.isNotEmpty &&
-                        queueState.filter != TransferFilterTab.all,
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final task = filtered[index];
-                      return _TransferTaskCard(
-                        task: task,
-                        transferredBytes: queueState.transferredBytesFor(task),
-                        progress: queueState.progressFor(task),
-                        onPause: () => controller.pauseTask(task.id),
-                        onResume: () => controller.resumeOrRetryTask(task.id),
-                        onOverwrite: () => controller.resumeOrRetryTask(
-                          task.id,
-                          overwrite: true,
-                        ),
-                        onCancel: () => controller.cancelTask(task),
-                        onRemove: () =>
-                            _confirmRemove(context, controller, task),
-                        onOpenLocal: () => _openLocalFile(context, task),
-                        onShareLocal: () => _shareLocalFile(context, task),
-                      );
-                    },
+                else if (activeSegment == _TransferCenterSegment.offline)
+                  IconButton(
+                    onPressed: () => ref
+                        .read(offlineDownloadsControllerProvider.notifier)
+                        .refresh(),
+                    icon: const Icon(LucideIcons.refreshCw, size: 19),
+                    tooltip: l10n.retryAction,
                   ),
+              ],
+            ),
           ),
+
+          // Admin-only segmented switcher on Phone & Tablet Portrait
+          if (showOfflineSegment)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: tokens.surfaceVariant,
+                  borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SegmentPill(
+                        label: queueState.activeCount > 0
+                            ? '${l10n.transfersLocalSegment} (${queueState.activeCount})'
+                            : l10n.transfersLocalSegment,
+                        selected:
+                            activeSegment == _TransferCenterSegment.local,
+                        onTap: () => setState(
+                          () => _segment = _TransferCenterSegment.local,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: _SegmentPill(
+                        label: offlineActiveCount > 0
+                            ? '${l10n.navOfflineDownloads} ($offlineActiveCount)'
+                            : l10n.navOfflineDownloads,
+                        selected:
+                            activeSegment == _TransferCenterSegment.offline,
+                        onTap: () => setState(
+                          () => _segment = _TransferCenterSegment.offline,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          if (activeSegment == _TransferCenterSegment.offline)
+            const Expanded(child: OfflineDownloadsView())
+          else ...[
+            // Filter pills
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  for (final tab in TransferFilterTab.values) ...[
+                    _FilterPill(
+                      label: _filterLabel(l10n, tab),
+                      selected: queueState.filter == tab,
+                      onTap: () => controller.setFilter(tab),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Task list or empty state
+            Expanded(
+              child: filtered.isEmpty
+                  ? _EmptyTransferView(
+                      isFiltered: queueState.tasks.isNotEmpty &&
+                          queueState.filter != TransferFilterTab.all,
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final task = filtered[index];
+                        return _TransferTaskCard(
+                          task: task,
+                          transferredBytes: queueState.transferredBytesFor(task),
+                          progress: queueState.progressFor(task),
+                          onPrimaryAction: _primaryActionFor(
+                            context: context,
+                            controller: controller,
+                            task: task,
+                          ),
+                          onOpenMenu: () => _showTaskActionSheet(
+                            context: context,
+                            controller: controller,
+                            task: task,
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  VoidCallback? _primaryActionFor({
+    required BuildContext context,
+    required TransferQueueController controller,
+    required TransferTask task,
+  }) {
+    final status = task.parsedStatus;
+    final isUpload = task.parsedDirection == TransferDirection.upload;
+    return switch (status) {
+      TransferTaskStatus.queued ||
+      TransferTaskStatus.running =>
+        () => controller.pauseTask(task.id),
+      TransferTaskStatus.paused ||
+      TransferTaskStatus.failed ||
+      TransferTaskStatus.cancelled =>
+        () => controller.resumeOrRetryTask(task.id),
+      TransferTaskStatus.conflict => () =>
+          controller.resumeOrRetryTask(task.id, overwrite: true),
+      TransferTaskStatus.completed =>
+        isUpload ? null : () => _openLocalFile(context, task),
+    };
+  }
+
+  Future<void> _showTaskActionSheet({
+    required BuildContext context,
+    required TransferQueueController controller,
+    required TransferTask task,
+  }) async {
+    final tokens = context.cloudAir;
+    final l10n = AppLocalizations.of(context);
+    final status = task.parsedStatus;
+    final isUpload = task.parsedDirection == TransferDirection.upload;
+
+    final subtitleText = isUpload
+        ? (task.remotePath.isEmpty
+            ? l10n.transfersTargetRoot
+            : l10n.transfersTargetFolder(task.remotePath))
+        : (status == TransferTaskStatus.completed
+            ? l10n.transfersSavedLocally
+            : '/${task.remotePath}');
+    final metaParts = <String>[
+      _TransferTaskCard._modeChipLabel(l10n, task),
+      _TransferTaskCard._statusLabel(l10n, status),
+      if (task.totalBytes > 0) Formatters.fileSize(task.totalBytes),
+      subtitleText,
+    ];
+
+    final action = await showModalBottomSheet<_LocalTransferMenuAction>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: tokens.inkTertiary.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                task.fileName,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.3,
+                  color: tokens.ink,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                metaParts.join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: tokens.inkSecondary),
+              ),
+              const SizedBox(height: 14),
+              ..._buildMenuRows(ctx, l10n, status, isUpload),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (action == null || !context.mounted) return;
+    switch (action) {
+      case _LocalTransferMenuAction.pause:
+        await controller.pauseTask(task.id);
+      case _LocalTransferMenuAction.resume:
+        await controller.resumeOrRetryTask(task.id);
+      case _LocalTransferMenuAction.overwrite:
+        await controller.resumeOrRetryTask(task.id, overwrite: true);
+      case _LocalTransferMenuAction.cancel:
+        await controller.cancelTask(task);
+      case _LocalTransferMenuAction.openLocal:
+        await _openLocalFile(context, task);
+      case _LocalTransferMenuAction.shareLocal:
+        await _shareLocalFile(context, task);
+      case _LocalTransferMenuAction.remove:
+        await _confirmRemove(context, controller, task);
+    }
+  }
+
+  List<Widget> _buildMenuRows(
+    BuildContext ctx,
+    AppLocalizations l10n,
+    TransferTaskStatus status,
+    bool isUpload,
+  ) {
+    final rows = <Widget>[];
+    void addRow(Widget row) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 8));
+      rows.add(row);
+    }
+
+    switch (status) {
+      case TransferTaskStatus.queued:
+      case TransferTaskStatus.running:
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.pause,
+            label: l10n.transfersActionPause,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.pause),
+          ),
+        );
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.x,
+            label: l10n.transfersActionCancel,
+            danger: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.cancel),
+          ),
+        );
+      case TransferTaskStatus.paused:
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.play,
+            label: l10n.transfersActionResume,
+            primary: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.resume),
+          ),
+        );
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.x,
+            label: l10n.transfersActionCancel,
+            danger: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.cancel),
+          ),
+        );
+      case TransferTaskStatus.failed:
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.refreshCw,
+            label: l10n.transfersActionRetry,
+            primary: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.resume),
+          ),
+        );
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.trash2,
+            label: l10n.transfersActionRemove,
+            danger: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.remove),
+          ),
+        );
+      case TransferTaskStatus.conflict:
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.checkCheck,
+            label: l10n.transfersActionOverwrite,
+            primary: true,
+            onTap: () =>
+                Navigator.of(ctx).pop(_LocalTransferMenuAction.overwrite),
+          ),
+        );
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.trash2,
+            label: l10n.transfersActionRemove,
+            danger: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.remove),
+          ),
+        );
+      case TransferTaskStatus.completed:
+        if (!isUpload) {
+          addRow(
+            _LocalSheetActionRow(
+              icon: LucideIcons.externalLink,
+              label: l10n.transfersActionOpen,
+              primary: true,
+              onTap: () =>
+                  Navigator.of(ctx).pop(_LocalTransferMenuAction.openLocal),
+            ),
+          );
+          addRow(
+            _LocalSheetActionRow(
+              icon: LucideIcons.share2,
+              label: l10n.transfersActionShare,
+              onTap: () =>
+                  Navigator.of(ctx).pop(_LocalTransferMenuAction.shareLocal),
+            ),
+          );
+        }
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.trash2,
+            label: l10n.transfersActionRemove,
+            danger: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.remove),
+          ),
+        );
+      case TransferTaskStatus.cancelled:
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.refreshCw,
+            label: l10n.transfersActionRetry,
+            primary: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.resume),
+          ),
+        );
+        addRow(
+          _LocalSheetActionRow(
+            icon: LucideIcons.trash2,
+            label: l10n.transfersActionRemove,
+            danger: true,
+            onTap: () => Navigator.of(ctx).pop(_LocalTransferMenuAction.remove),
+          ),
+        );
+    }
+    return rows;
   }
 
   static String _filterLabel(AppLocalizations l10n, TransferFilterTab tab) {
@@ -259,6 +616,52 @@ class TransfersPage extends ConsumerWidget {
   }
 }
 
+class _SegmentPill extends StatelessWidget {
+  const _SegmentPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    return Material(
+      color: selected ? tokens.surface : Colors.transparent,
+      borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: selected
+              ? BoxDecoration(
+                  borderRadius:
+                      BorderRadius.circular(CloudAirTokens.radiusPill),
+                  boxShadow: tokens.cardShadow,
+                )
+              : null,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? tokens.brandText : tokens.inkSecondary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FilterPill extends StatelessWidget {
   const _FilterPill({
     required this.label,
@@ -301,30 +704,30 @@ class _FilterPill extends StatelessWidget {
   }
 }
 
+enum _LocalTransferMenuAction {
+  pause,
+  resume,
+  overwrite,
+  cancel,
+  openLocal,
+  shareLocal,
+  remove,
+}
+
 class _TransferTaskCard extends StatelessWidget {
   const _TransferTaskCard({
     required this.task,
     required this.transferredBytes,
     required this.progress,
-    required this.onPause,
-    required this.onResume,
-    required this.onOverwrite,
-    required this.onCancel,
-    required this.onRemove,
-    required this.onOpenLocal,
-    required this.onShareLocal,
+    required this.onPrimaryAction,
+    required this.onOpenMenu,
   });
 
   final TransferTask task;
   final int transferredBytes;
   final double progress;
-  final VoidCallback onPause;
-  final VoidCallback onResume;
-  final VoidCallback onOverwrite;
-  final VoidCallback onCancel;
-  final VoidCallback onRemove;
-  final VoidCallback onOpenLocal;
-  final VoidCallback onShareLocal;
+  final VoidCallback? onPrimaryAction;
+  final VoidCallback onOpenMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +742,7 @@ class _TransferTaskCard extends StatelessWidget {
       TransferTaskStatus.failed => tokens.danger,
       TransferTaskStatus.conflict => tokens.warning,
       TransferTaskStatus.cancelled => tokens.inkTertiary,
-      TransferTaskStatus.paused => tokens.inkSecondary,
+      TransferTaskStatus.paused => tokens.warning,
       TransferTaskStatus.queued || TransferTaskStatus.running => tokens.brand,
     };
 
@@ -361,262 +764,260 @@ class _TransferTaskCard extends StatelessWidget {
         status == TransferTaskStatus.running ||
         status == TransferTaskStatus.paused;
 
+    final totalSizeText =
+        task.totalBytes > 0 ? Formatters.fileSize(task.totalBytes) : null;
+
+    final IconData? primaryIcon = switch (status) {
+      TransferTaskStatus.queued ||
+      TransferTaskStatus.running =>
+        LucideIcons.pause,
+      TransferTaskStatus.paused => LucideIcons.play,
+      TransferTaskStatus.failed ||
+      TransferTaskStatus.cancelled =>
+        LucideIcons.refreshCw,
+      TransferTaskStatus.conflict => LucideIcons.checkCheck,
+      TransferTaskStatus.completed =>
+        isUpload ? null : LucideIcons.externalLink,
+    };
+
+    final String primaryTooltip = switch (status) {
+      TransferTaskStatus.queued ||
+      TransferTaskStatus.running =>
+        l10n.transfersActionPause,
+      TransferTaskStatus.paused => l10n.transfersActionResume,
+      TransferTaskStatus.failed ||
+      TransferTaskStatus.cancelled =>
+        l10n.transfersActionRetry,
+      TransferTaskStatus.conflict => l10n.transfersActionOverwrite,
+      TransferTaskStatus.completed => l10n.transfersActionOpen,
+    };
+
+    final isPauseButton =
+        status == TransferTaskStatus.queued ||
+            status == TransferTaskStatus.running;
+
     return CloudAirCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Direction badge
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  isUpload ? LucideIcons.upload : LucideIcons.download,
-                  size: 18,
-                  color: accentColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
+          onTap: onOpenMenu,
+          onLongPress: onOpenMenu,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Text(
-                      task.fileName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.ink,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        isUpload ? LucideIcons.upload : LucideIcons.download,
+                        size: 18,
+                        color: accentColor,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitleText,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: tokens.inkSecondary,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            task.fileName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            subtitleText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: tokens.inkSecondary,
+                            ),
+                          ),
+                          if (!showProgressBar) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _MiniChip(
+                                  label: modeLabel,
+                                  color: tokens.inkSecondary,
+                                  background: tokens.surfaceVariant,
+                                ),
+                                _MiniChip(
+                                  label: statusLabel,
+                                  color: accentColor,
+                                  background:
+                                      accentColor.withValues(alpha: 0.12),
+                                ),
+                                if (totalSizeText != null)
+                                  Text(
+                                    totalSizeText,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: tokens.inkSecondary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 7),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    const SizedBox(width: 6),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        _MiniChip(
-                          label: modeLabel,
-                          color: tokens.inkSecondary,
-                          background: tokens.surfaceVariant,
-                        ),
-                        _MiniChip(
-                          label: statusLabel,
-                          color: accentColor,
-                          background: accentColor.withValues(alpha: 0.12),
+                        if (primaryIcon != null && onPrimaryAction != null) ...[
+                          _TransferSquareButton(
+                            icon: primaryIcon,
+                            tooltip: primaryTooltip,
+                            backgroundColor: isPauseButton
+                                ? tokens.surfaceVariant
+                                : tokens.brandSoft,
+                            iconColor: isPauseButton
+                                ? tokens.ink
+                                : tokens.brandText,
+                            onTap: onPrimaryAction!,
+                          ),
+                          const SizedBox(width: 2),
+                        ],
+                        IconButton(
+                          onPressed: onOpenMenu,
+                          icon: Icon(
+                            LucideIcons.ellipsis,
+                            size: 18,
+                            color: tokens.inkSecondary,
+                          ),
+                          tooltip: l10n.filesMoreActionsTooltip,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
 
-          if (showProgressBar) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: status == TransferTaskStatus.queued && progress == 0
-                    ? null
-                    : progress,
-                minHeight: 5,
-                color: accentColor,
-                backgroundColor: tokens.surfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  progressText,
-                  style: TextStyle(fontSize: 11, color: tokens.inkSecondary),
-                ),
-                const Spacer(),
-                Text(
-                  '${(progress * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: accentColor,
+                if (showProgressBar) ...[
+                  const SizedBox(height: 11),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: status == TransferTaskStatus.queued &&
+                                progress == 0
+                            ? null
+                            : progress,
+                        minHeight: 4,
+                        color: accentColor,
+                        backgroundColor: tokens.surfaceVariant,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$progressText · $modeLabel${status == TransferTaskStatus.paused ? ' · $statusLabel' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: tokens.inkSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${(progress * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                // Conflict or Error banner
+                if (status == TransferTaskStatus.conflict) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        l10n.transfersConflictHint,
+                        style: TextStyle(fontSize: 12, color: tokens.warning),
+                      ),
+                    ),
+                  ),
+                ] else if (status == TransferTaskStatus.failed &&
+                    task.errorKey != null &&
+                    task.errorKey!.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.danger.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        BackendErrorMapper.translate(task.errorKey!, locale),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: tokens.danger),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
-          ] else if (task.totalBytes > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              Formatters.fileSize(task.totalBytes),
-              style: TextStyle(fontSize: 11, color: tokens.inkSecondary),
-            ),
-          ],
-
-          // Conflict or Error banner
-          if (status == TransferTaskStatus.conflict) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: tokens.warning.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                l10n.transfersConflictHint,
-                style: TextStyle(fontSize: 12, color: tokens.warning),
-              ),
-            ),
-          ] else if (status == TransferTaskStatus.failed &&
-              task.errorKey != null &&
-              task.errorKey!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: tokens.danger.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                BackendErrorMapper.translate(task.errorKey!, locale),
-                style: TextStyle(fontSize: 12, color: tokens.danger),
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 10),
-          // Status-specific actions
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            alignment: WrapAlignment.end,
-            children: _buildActions(context, l10n, tokens, status, isUpload),
           ),
-        ],
+        ),
       ),
     );
-  }
-
-  List<Widget> _buildActions(
-    BuildContext context,
-    AppLocalizations l10n,
-    CloudAirTokens tokens,
-    TransferTaskStatus status,
-    bool isUpload,
-  ) {
-    switch (status) {
-      case TransferTaskStatus.queued:
-      case TransferTaskStatus.running:
-        return [
-          _ActionPill(
-            icon: LucideIcons.pause,
-            label: l10n.transfersActionPause,
-            onTap: onPause,
-          ),
-          _ActionPill(
-            icon: LucideIcons.x,
-            label: l10n.transfersActionCancel,
-            danger: true,
-            onTap: onCancel,
-          ),
-        ];
-      case TransferTaskStatus.paused:
-        return [
-          _ActionPill(
-            icon: LucideIcons.play,
-            label: l10n.transfersActionResume,
-            primary: true,
-            onTap: onResume,
-          ),
-          _ActionPill(
-            icon: LucideIcons.x,
-            label: l10n.transfersActionCancel,
-            danger: true,
-            onTap: onCancel,
-          ),
-        ];
-      case TransferTaskStatus.failed:
-        return [
-          _ActionPill(
-            icon: LucideIcons.refreshCw,
-            label: l10n.transfersActionRetry,
-            primary: true,
-            onTap: onResume,
-          ),
-          _ActionPill(
-            icon: LucideIcons.trash2,
-            label: l10n.transfersActionRemove,
-            danger: true,
-            onTap: onRemove,
-          ),
-        ];
-      case TransferTaskStatus.conflict:
-        return [
-          _ActionPill(
-            icon: LucideIcons.checkCheck,
-            label: l10n.transfersActionOverwrite,
-            primary: true,
-            onTap: onOverwrite,
-          ),
-          _ActionPill(
-            icon: LucideIcons.trash2,
-            label: l10n.transfersActionRemove,
-            danger: true,
-            onTap: onRemove,
-          ),
-        ];
-      case TransferTaskStatus.completed:
-        return [
-          if (!isUpload) ...[
-            _ActionPill(
-              icon: LucideIcons.externalLink,
-              label: l10n.transfersActionOpen,
-              primary: true,
-              onTap: onOpenLocal,
-            ),
-            _ActionPill(
-              icon: LucideIcons.share2,
-              label: l10n.transfersActionShare,
-              onTap: onShareLocal,
-            ),
-          ],
-          _ActionPill(
-            icon: LucideIcons.trash2,
-            label: l10n.transfersActionRemove,
-            onTap: onRemove,
-          ),
-        ];
-      case TransferTaskStatus.cancelled:
-        return [
-          _ActionPill(
-            icon: LucideIcons.refreshCw,
-            label: l10n.transfersActionRetry,
-            onTap: onResume,
-          ),
-          _ActionPill(
-            icon: LucideIcons.trash2,
-            label: l10n.transfersActionRemove,
-            onTap: onRemove,
-          ),
-        ];
-    }
   }
 
   static String _modeChipLabel(AppLocalizations l10n, TransferTask task) {
@@ -646,6 +1047,103 @@ class _TransferTaskCard extends StatelessWidget {
   }
 }
 
+class _TransferSquareButton extends StatelessWidget {
+  const _TransferSquareButton({
+    required this.icon,
+    required this.tooltip,
+    required this.backgroundColor,
+    required this.iconColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color backgroundColor;
+  final Color iconColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(11),
+          onTap: onTap,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Center(
+              child: Icon(icon, size: 15, color: iconColor),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocalSheetActionRow extends StatelessWidget {
+  const _LocalSheetActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool primary;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final bg = primary
+        ? tokens.brandSoft
+        : danger
+            ? tokens.danger.withValues(alpha: 0.08)
+            : tokens.surfaceVariant.withValues(alpha: 0.55);
+    final fg = primary
+        ? tokens.brandText
+        : danger
+            ? tokens.danger
+            : tokens.ink;
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _MiniChip extends StatelessWidget {
   const _MiniChip({
     required this.label,
@@ -671,64 +1169,6 @@ class _MiniChip extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w600,
           color: color,
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionPill extends StatelessWidget {
-  const _ActionPill({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.primary = false,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool primary;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.cloudAir;
-    final bg = primary
-        ? tokens.brand
-        : danger
-            ? tokens.danger.withValues(alpha: 0.10)
-            : tokens.surfaceVariant;
-    final fg = primary
-        ? Colors.white
-        : danger
-            ? tokens.danger
-            : tokens.ink;
-
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: fg),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

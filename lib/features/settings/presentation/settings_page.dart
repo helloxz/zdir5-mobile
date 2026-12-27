@@ -184,6 +184,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final authState = ref.watch(authControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final localePref = ref.watch(localePreferenceProvider);
+    final rawVersion = ref.watch(appVersionProvider).valueOrNull?.trim();
 
     final user = authState.user;
     final server = authState.server;
@@ -428,25 +429,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 label: Text(l10n.signOutButton),
               ),
               const SizedBox(height: 18),
-              Builder(
-                builder: (context) {
-                  final rawVersion =
-                      ref.watch(appVersionProvider).valueOrNull?.trim();
-                  final versionText =
-                      (rawVersion != null && rawVersion.isNotEmpty)
-                          ? (rawVersion.startsWith('v')
-                              ? '${l10n.appTitle} · $rawVersion'
-                              : '${l10n.appTitle} · v$rawVersion')
-                          : l10n.appTitle;
-                  return Text(
-                    versionText,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: tokens.inkTertiary,
-                    ),
-                  );
-                },
+              Text(
+                (rawVersion != null && rawVersion.isNotEmpty)
+                    ? (rawVersion.startsWith('v')
+                        ? '${l10n.appTitle} · $rawVersion'
+                        : '${l10n.appTitle} · v$rawVersion')
+                    : l10n.appTitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: tokens.inkTertiary,
+                ),
               ),
             ],
           ),

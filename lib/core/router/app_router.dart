@@ -1,16 +1,20 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/two_factor_page.dart';
+import '../../features/downloads/presentation/offline_downloads_controller.dart';
+import '../../features/downloads/presentation/offline_downloads_page.dart';
 import '../../features/files/presentation/files_page.dart';
+import '../../features/manage/presentation/manage_hub_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/shares/presentation/shares_page.dart';
 import '../../features/transfers/presentation/transfer_queue_controller.dart';
 import '../../features/transfers/presentation/transfers_page.dart';
 import '../../features/trash/presentation/trash_page.dart';
+import '../../features/vault/presentation/vault_placeholder_page.dart';
 import '../../shared/models/auth_models.dart';
 import '../../shared/widgets/adaptive_shell.dart';
 import '../../shared/widgets/brand_mark.dart';
@@ -64,7 +68,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(refreshNotifier.dispose);
 
-  final router = GoRouter(
+  return GoRouter(
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
@@ -89,31 +93,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       ShellRoute(
         builder: (context, state, child) {
-          final currentLocation = state.matchedLocation;
-          final currentDest = AppDestination.fromPath(currentLocation);
-          // Watch reactive providers via a widget-scoped Consumer rather than
-          // appRouterProvider's ref so badge or auth updates never recreate GoRouter.
-          return Consumer(
-            builder: (context, widgetRef, _) {
-              final authState = widgetRef.watch(authControllerProvider);
-              final transferBadgeCount = widgetRef.watch(
-                transferQueueControllerProvider.select((s) => s.activeCount),
-              );
-              final role = authState.user?.role ?? UserRole.user;
-              return AdaptiveShell(
-                currentDestination: currentDest,
-                role: role,
-                username: authState.user?.username ?? '',
-                serverName: authState.server?.name ?? '',
-                transferBadgeCount: transferBadgeCount,
-                onSelectDestination: (dest) {
-                  if (dest.routePath != currentLocation) {
-                    context.go(dest.routePath);
-                  }
-                },
-                child: child,
-              );
-            },
+          return _RouterShellHost(
+            location: state.matchedLocation,
+            child: child,
           );
         },
         routes: [
@@ -127,6 +109,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppDestination.transfers.routePath,
             pageBuilder: (_, _) => const NoTransitionPage(
               child: TransfersPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.offlineDownloads.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: OfflineDownloadsPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.vault.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: VaultPlaceholderPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.manage.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: ManageHubPage(),
             ),
           ),
           GoRoute(
@@ -151,9 +151,47 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  ref.onDispose(router.dispose);
-  return router;
 });
+
+class _RouterShellHost extends ConsumerWidget {
+  const _RouterShellHost({
+    required this.location,
+    required this.child,
+  });
+
+  final String location;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authControllerProvider);
+    final transferBadgeCount = ref.watch(
+      transferQueueControllerProvider.select((s) => s.activeCount),
+    );
+    final offlineBadgeCount = authState.isAdmin
+        ? ref.watch(
+            offlineDownloadsControllerProvider.select((s) => s.activeCount),
+          )
+        : 0;
+    final role = authState.user?.role ?? UserRole.user;
+    final currentDest = AppDestination.fromPath(location);
+
+    return AdaptiveShell(
+      currentDestination: currentDest,
+      role: role,
+      username: authState.user?.username ?? '',
+      serverName: authState.server?.name ?? '',
+      transferBadgeCount: transferBadgeCount,
+      offlineBadgeCount: offlineBadgeCount,
+      onSelectDestination: (dest) {
+        if (dest.routePath != location) {
+          context.go(dest.routePath);
+        }
+      },
+      child: child,
+    );
+  }
+}
 
 class _SplashCheckingPage extends StatelessWidget {
   const _SplashCheckingPage();

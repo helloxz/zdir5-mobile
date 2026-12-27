@@ -1196,4 +1196,232 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesMoreActionsTooltip => 'More actions';
+
+  @override
+  String get navOfflineDownloads => 'Offline';
+
+  @override
+  String get navVault => 'Vault';
+
+  @override
+  String get navManage => 'Manage';
+
+  @override
+  String get navGroupPrimary => 'Workspace';
+
+  @override
+  String get navGroupManage => 'Manage';
+
+  @override
+  String get proFeatureUnavailableMessage =>
+      'This feature is not currently enabled on this Zdir5 server and requires a matching server license.';
+
+  @override
+  String get proFeatureRefreshStatus => 'Refresh Status';
+
+  @override
+  String get vaultProNoticeTitle => 'Encrypted Vault Unavailable';
+
+  @override
+  String get vaultComingSoonTitle => 'Encrypted Vault Coming Next';
+
+  @override
+  String get vaultComingSoonSubtitle =>
+      'Phase 2 Stage 2 will add encrypted browsing, Face ID / biometric lock, and background privacy blur.';
+
+  @override
+  String get manageHubSubtitle => 'Manage share links and trash';
+
+  @override
+  String get manageSectionResources => 'Distribution & Cleanup';
+
+  @override
+  String get manageSharesSubtitle =>
+      'Manage share links, passcodes, and expiration';
+
+  @override
+  String get manageTrashSubtitle =>
+      'Restore deleted items or purge to free disk space';
+
+  @override
+  String manageCountItems(int count) {
+    return '$count items';
+  }
+
+  @override
+  String get transfersLocalSegment => 'Local';
+
+  @override
+  String get offlineProNoticeTitle => 'Offline Downloads Unavailable';
+
+  @override
+  String offlineActiveCount(int count) {
+    return '$count offline download(s) active';
+  }
+
+  @override
+  String get offlineEngineChecking => 'Checking engine status...';
+
+  @override
+  String get offlineEngineRunning => 'Engine running';
+
+  @override
+  String offlineEngineRunningVersion(String version) {
+    return 'Running · v$version';
+  }
+
+  @override
+  String get offlineEngineStoppedStatus => 'Installed · Stopped';
+
+  @override
+  String get offlineEngineNotInstalled =>
+      'aria2-next engine is not installed on server';
+
+  @override
+  String get offlineEngineStartAction => 'Start Engine';
+
+  @override
+  String get offlineEngineStopAction => 'Stop Engine';
+
+  @override
+  String get offlineEngineStarted => 'Offline download engine started';
+
+  @override
+  String get offlineEngineStopped => 'Offline download engine stopped';
+
+  @override
+  String get offlineNewTaskAction => 'New Offline Download';
+
+  @override
+  String get offlinePasteAction => 'Paste';
+
+  @override
+  String get offlineFilterAll => 'All';
+
+  @override
+  String get offlineFilterActive => 'Active';
+
+  @override
+  String get offlineFilterCompleted => 'Completed';
+
+  @override
+  String get offlineFilterFailed => 'Failed';
+
+  @override
+  String get offlineEmptyTitle => 'No Offline Downloads';
+
+  @override
+  String get offlineEmptySubtitle =>
+      'Add HTTP/HTTPS URLs, magnet links, or .torrent files to download directly onto your server.';
+
+  @override
+  String get offlineFilterEmptyTitle => 'No matching offline tasks';
+
+  @override
+  String get offlineStatusPending => 'Pending';
+
+  @override
+  String get offlineStatusActive => 'Downloading';
+
+  @override
+  String get offlineStatusWaiting => 'Waiting';
+
+  @override
+  String get offlineStatusPaused => 'Paused';
+
+  @override
+  String get offlineStatusCompleted => 'Completed';
+
+  @override
+  String get offlineStatusFailed => 'Failed';
+
+  @override
+  String get offlineStatusUnknown => 'Unknown';
+
+  @override
+  String offlineSavedTarget(String path) {
+    return 'Save to /$path';
+  }
+
+  @override
+  String offlineConnections(int count) {
+    return '$count peers';
+  }
+
+  @override
+  String get offlineCopyLinkAction => 'Copy URL';
+
+  @override
+  String get offlineSourceCopied => 'Download URL copied';
+
+  @override
+  String get offlineDeleteTitle => 'Delete Offline Task';
+
+  @override
+  String offlineDeleteConfirm(String name) {
+    return 'Delete offline task \"$name\"?';
+  }
+
+  @override
+  String get offlineDeleteFilesOption =>
+      'Also delete downloaded files on server disk';
+
+  @override
+  String get offlineTaskDeleted => 'Offline task deleted';
+
+  @override
+  String get offlineTaskCreated => 'Offline download task created';
+
+  @override
+  String get offlineCreateTitle => 'New Offline Download';
+
+  @override
+  String get offlineCreateConfirm => 'Start Download';
+
+  @override
+  String get offlineSourceModeUri => 'URL / Magnet';
+
+  @override
+  String get offlineSourceModeTorrent => 'Torrent File';
+
+  @override
+  String get offlineSourceUrlLabel => 'Download URL or Magnet Link';
+
+  @override
+  String get offlineSourceUrlHint => 'https://... or magnet:?xt=urn:btih:...';
+
+  @override
+  String get offlinePickTorrentAction => 'Select .torrent File';
+
+  @override
+  String get offlineTorrentLimitHint => 'Single .torrent file up to 512 KiB';
+
+  @override
+  String get offlineTorrentTooLarge =>
+      'Invalid torrent file or exceeds 512 KiB limit';
+
+  @override
+  String get offlineTorrentRequired => 'Please pick a .torrent file first';
+
+  @override
+  String get offlineSourceRequired =>
+      'Please enter a download URL or magnet link';
+
+  @override
+  String get offlineTargetStorageLabel => 'Target Local Storage';
+
+  @override
+  String get offlineNoLocalStorage =>
+      'No enabled local storage found. Offline downloads require a local storage.';
+
+  @override
+  String get offlineTargetDirLabel => 'Destination Folder (top-level)';
+
+  @override
+  String get offlineTargetDirHelper =>
+      'Must be a top-level folder under storage root (no /)';
+
+  @override
+  String get offlineTargetDirInvalid =>
+      'Enter a valid top-level folder name without slashes';
 }

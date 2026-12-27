@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/config/app_constants.dart';
 import '../../../core/errors/api_exception.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/router/app_destinations.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/trash_models.dart';
 import '../../../shared/utils/formatters.dart';
@@ -228,6 +231,9 @@ class _TrashPageState extends ConsumerState<TrashPage> {
     final locale = Localizations.localeOf(context);
     final state = ref.watch(trashControllerProvider);
     final controller = ref.read(trashControllerProvider.notifier);
+    final size = MediaQuery.sizeOf(context);
+    final showBack = !(size.shortestSide >= AppConstants.phoneMaxWidth &&
+        size.width >= AppConstants.tabletPortraitMaxWidth);
 
     final showBatchBar = state.selectionMode && state.selectedIds.isNotEmpty;
 
@@ -292,6 +298,19 @@ class _TrashPageState extends ConsumerState<TrashPage> {
                         )
                       : Row(
                           children: [
+                            if (showBack) ...[
+                              IconButton(
+                                onPressed: () => context
+                                    .go(AppDestination.manage.routePath),
+                                icon: const Icon(
+                                  LucideIcons.chevronLeft,
+                                  size: 22,
+                                ),
+                                tooltip: l10n.navManage,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,

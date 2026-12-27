@@ -2233,6 +2233,414 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More actions'**
   String get filesMoreActionsTooltip;
+
+  /// No description provided for @navOfflineDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get navOfflineDownloads;
+
+  /// No description provided for @navVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get navVault;
+
+  /// No description provided for @navManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get navManage;
+
+  /// No description provided for @navGroupPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace'**
+  String get navGroupPrimary;
+
+  /// No description provided for @navGroupManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage'**
+  String get navGroupManage;
+
+  /// No description provided for @proFeatureUnavailableMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This feature is not currently enabled on this Zdir5 server and requires a matching server license.'**
+  String get proFeatureUnavailableMessage;
+
+  /// No description provided for @proFeatureRefreshStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Status'**
+  String get proFeatureRefreshStatus;
+
+  /// No description provided for @vaultProNoticeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Vault Unavailable'**
+  String get vaultProNoticeTitle;
+
+  /// No description provided for @vaultComingSoonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Vault Coming Next'**
+  String get vaultComingSoonTitle;
+
+  /// No description provided for @vaultComingSoonSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Phase 2 Stage 2 will add encrypted browsing, Face ID / biometric lock, and background privacy blur.'**
+  String get vaultComingSoonSubtitle;
+
+  /// No description provided for @manageHubSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage share links and trash'**
+  String get manageHubSubtitle;
+
+  /// No description provided for @manageSectionResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Distribution & Cleanup'**
+  String get manageSectionResources;
+
+  /// No description provided for @manageSharesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage share links, passcodes, and expiration'**
+  String get manageSharesSubtitle;
+
+  /// No description provided for @manageTrashSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore deleted items or purge to free disk space'**
+  String get manageTrashSubtitle;
+
+  /// No description provided for @manageCountItems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String manageCountItems(int count);
+
+  /// No description provided for @transfersLocalSegment.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get transfersLocalSegment;
+
+  /// No description provided for @offlineProNoticeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Downloads Unavailable'**
+  String get offlineProNoticeTitle;
+
+  /// No description provided for @offlineActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} offline download(s) active'**
+  String offlineActiveCount(int count);
+
+  /// No description provided for @offlineEngineChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking engine status...'**
+  String get offlineEngineChecking;
+
+  /// No description provided for @offlineEngineRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine running'**
+  String get offlineEngineRunning;
+
+  /// No description provided for @offlineEngineRunningVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Running · v{version}'**
+  String offlineEngineRunningVersion(String version);
+
+  /// No description provided for @offlineEngineStoppedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed · Stopped'**
+  String get offlineEngineStoppedStatus;
+
+  /// No description provided for @offlineEngineNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'aria2-next engine is not installed on server'**
+  String get offlineEngineNotInstalled;
+
+  /// No description provided for @offlineEngineStartAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Engine'**
+  String get offlineEngineStartAction;
+
+  /// No description provided for @offlineEngineStopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Engine'**
+  String get offlineEngineStopAction;
+
+  /// No description provided for @offlineEngineStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline download engine started'**
+  String get offlineEngineStarted;
+
+  /// No description provided for @offlineEngineStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline download engine stopped'**
+  String get offlineEngineStopped;
+
+  /// No description provided for @offlineNewTaskAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New Offline Download'**
+  String get offlineNewTaskAction;
+
+  /// No description provided for @offlinePasteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get offlinePasteAction;
+
+  /// No description provided for @offlineFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get offlineFilterAll;
+
+  /// No description provided for @offlineFilterActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get offlineFilterActive;
+
+  /// No description provided for @offlineFilterCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get offlineFilterCompleted;
+
+  /// No description provided for @offlineFilterFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get offlineFilterFailed;
+
+  /// No description provided for @offlineEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Offline Downloads'**
+  String get offlineEmptyTitle;
+
+  /// No description provided for @offlineEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add HTTP/HTTPS URLs, magnet links, or .torrent files to download directly onto your server.'**
+  String get offlineEmptySubtitle;
+
+  /// No description provided for @offlineFilterEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching offline tasks'**
+  String get offlineFilterEmptyTitle;
+
+  /// No description provided for @offlineStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get offlineStatusPending;
+
+  /// No description provided for @offlineStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get offlineStatusActive;
+
+  /// No description provided for @offlineStatusWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get offlineStatusWaiting;
+
+  /// No description provided for @offlineStatusPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get offlineStatusPaused;
+
+  /// No description provided for @offlineStatusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get offlineStatusCompleted;
+
+  /// No description provided for @offlineStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get offlineStatusFailed;
+
+  /// No description provided for @offlineStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get offlineStatusUnknown;
+
+  /// No description provided for @offlineSavedTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to /{path}'**
+  String offlineSavedTarget(String path);
+
+  /// No description provided for @offlineConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} peers'**
+  String offlineConnections(int count);
+
+  /// No description provided for @offlineCopyLinkAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy URL'**
+  String get offlineCopyLinkAction;
+
+  /// No description provided for @offlineSourceCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Download URL copied'**
+  String get offlineSourceCopied;
+
+  /// No description provided for @offlineDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Offline Task'**
+  String get offlineDeleteTitle;
+
+  /// No description provided for @offlineDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete offline task \"{name}\"?'**
+  String offlineDeleteConfirm(String name);
+
+  /// No description provided for @offlineDeleteFilesOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Also delete downloaded files on server disk'**
+  String get offlineDeleteFilesOption;
+
+  /// No description provided for @offlineTaskDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline task deleted'**
+  String get offlineTaskDeleted;
+
+  /// No description provided for @offlineTaskCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline download task created'**
+  String get offlineTaskCreated;
+
+  /// No description provided for @offlineCreateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Offline Download'**
+  String get offlineCreateTitle;
+
+  /// No description provided for @offlineCreateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Download'**
+  String get offlineCreateConfirm;
+
+  /// No description provided for @offlineSourceModeUri.
+  ///
+  /// In en, this message translates to:
+  /// **'URL / Magnet'**
+  String get offlineSourceModeUri;
+
+  /// No description provided for @offlineSourceModeTorrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Torrent File'**
+  String get offlineSourceModeTorrent;
+
+  /// No description provided for @offlineSourceUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Download URL or Magnet Link'**
+  String get offlineSourceUrlLabel;
+
+  /// No description provided for @offlineSourceUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://... or magnet:?xt=urn:btih:...'**
+  String get offlineSourceUrlHint;
+
+  /// No description provided for @offlinePickTorrentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Select .torrent File'**
+  String get offlinePickTorrentAction;
+
+  /// No description provided for @offlineTorrentLimitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Single .torrent file up to 512 KiB'**
+  String get offlineTorrentLimitHint;
+
+  /// No description provided for @offlineTorrentTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid torrent file or exceeds 512 KiB limit'**
+  String get offlineTorrentTooLarge;
+
+  /// No description provided for @offlineTorrentRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please pick a .torrent file first'**
+  String get offlineTorrentRequired;
+
+  /// No description provided for @offlineSourceRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a download URL or magnet link'**
+  String get offlineSourceRequired;
+
+  /// No description provided for @offlineTargetStorageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target Local Storage'**
+  String get offlineTargetStorageLabel;
+
+  /// No description provided for @offlineNoLocalStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'No enabled local storage found. Offline downloads require a local storage.'**
+  String get offlineNoLocalStorage;
+
+  /// No description provided for @offlineTargetDirLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination Folder (top-level)'**
+  String get offlineTargetDirLabel;
+
+  /// No description provided for @offlineTargetDirHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Must be a top-level folder under storage root (no /)'**
+  String get offlineTargetDirHelper;
+
+  /// No description provided for @offlineTargetDirInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid top-level folder name without slashes'**
+  String get offlineTargetDirInvalid;
 }
 
 class _AppLocalizationsDelegate

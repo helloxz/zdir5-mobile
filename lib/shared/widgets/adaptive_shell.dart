@@ -14,6 +14,12 @@ import 'brand_mark.dart';
 /// Responsive Cloud Air navigation shell adapting across phone, tablet portrait,
 /// and tablet landscape breakpoints while enforcing role-specific destinations
 /// and hosting the global floating audio mini player when active.
+///
+/// Breakpoints:
+/// - **Phone**: Floating pill bottom bar (5 items for admin, 3 for regular user).
+/// - **Tablet Portrait**: Compact `NavigationRail` matching the phone slots.
+/// - **Tablet Landscape**: Grouped sidebar (`Primary` / `Manage` + footer
+///   `Settings`) exposing all direct destinations without an intermediate hub.
 class AdaptiveShell extends ConsumerWidget {
   const AdaptiveShell({
     super.key,
@@ -24,6 +30,7 @@ class AdaptiveShell extends ConsumerWidget {
     required this.onSelectDestination,
     required this.child,
     this.transferBadgeCount = 0,
+    this.offlineBadgeCount = 0,
   });
 
   final AppDestination currentDestination;
@@ -33,12 +40,15 @@ class AdaptiveShell extends ConsumerWidget {
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
   final int transferBadgeCount;
+  final int offlineBadgeCount;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final destinations = AppDestination.forRole(role);
+    final compactDestinations = AppDestination.forRole(role);
     final size = MediaQuery.sizeOf(context);
     final isTablet = size.shortestSide >= AppConstants.phoneMaxWidth;
+    final isTabletLandscape =
+        isTablet && size.width >= AppConstants.tabletPortraitMaxWidth;
     final hasMiniPlayer = ref.watch(
       audioSessionControllerProvider.select((s) => s.hasActiveSession),
     );
@@ -51,49 +61,62 @@ class AdaptiveShell extends ConsumerWidget {
       filesControllerProvider.select((s) => s.activeOperation),
     );
 
+    final compactTransferBadge =
+        transferBadgeCount + (role.isAdmin ? offlineBadgeCount : 0);
+
     final Widget shell;
-    if (isTablet && size.width >= AppConstants.tabletPortraitMaxWidth) {
+    if (isTabletLandscape) {
       shell = _TabletLandscapeShell(
-        destinations: destinations,
         currentDestination: currentDestination,
         role: role,
         username: username,
         serverName: serverName,
         transferBadgeCount: transferBadgeCount,
+        offlineBadgeCount: offlineBadgeCount,
         hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
       );
     } else if (isTablet) {
       shell = _TabletPortraitShell(
-        destinations: destinations,
+        destinations: compactDestinations,
         currentDestination: currentDestination,
         role: role,
-        transferBadgeCount: transferBadgeCount,
+        transferBadgeCount: compactTransferBadge,
         hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
       );
     } else {
       shell = _PhoneFloatingNavShell(
-        destinations: destinations,
+        destinations: compactDestinations,
         currentDestination: currentDestination,
         role: role,
-        transferBadgeCount: transferBadgeCount,
+        transferBadgeCount: compactTransferBadge,
         hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
       );
     }
 
+    final handleFilesBack = currentDestination == AppDestination.files &&
+        (filesHasInternalBack || filesOperation != null);
+    final handleManageChildBack =
+        !isTabletLandscape && currentDestination.isManageChild;
+
     // GoRouter routes system back through the root Navigator while ShellRoute
-    // pages live in a nested Navigator, so PopScope must wrap the shell here to
-    // intercept Android back gestures before they close the activity.
+    // pages live in a nested Navigator, so PopScope wraps the shell to handle
+    // Files internal back navigation, active operation locks, and Manage
+    // sub-page back-to-hub return.
     return PopScope(
-      canPop: currentDestination != AppDestination.files ||
-          (!filesHasInternalBack && filesOperation == null),
+      canPop: !handleFilesBack && !handleManageChildBack,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || currentDestination != AppDestination.files) return;
+        if (didPop) return;
+        if (handleManageChildBack) {
+          onSelectDestination(AppDestination.manage);
+          return;
+        }
+        if (currentDestination != AppDestination.files) return;
         final notifier = ref.read(filesControllerProvider.notifier);
         final filesState = ref.read(filesControllerProvider);
         if (filesState.activeOperation != null) return;
@@ -211,6 +234,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final highlighted = currentDestination.compactHighlight;
 
     return Scaffold(
       backgroundColor: tokens.canvas,
@@ -260,7 +284,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
                         _FloatingNavItem(
                           icon: dest.iconForRole(role),
                           label: dest.labelForRole(l10n, role),
-                          selected: dest == currentDestination,
+                          selected: dest == highlighted,
                           badgeCount: dest == AppDestination.transfers
                               ? transferBadgeCount
                               : 0,
@@ -307,7 +331,7 @@ class _FloatingNavItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
             decoration: BoxDecoration(
               color: selected ? tokens.brandSoft : Colors.transparent,
               borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
@@ -364,8 +388,9 @@ class _TabletPortraitShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
+    final highlighted = currentDestination.compactHighlight;
     final selectedIndex =
-        destinations.indexOf(currentDestination).clamp(0, destinations.length - 1);
+        destinations.indexOf(highlighted).clamp(0, destinations.length - 1);
 
     return Scaffold(
       backgroundColor: tokens.canvas,
@@ -379,45 +404,45 @@ class _TabletPortraitShell extends StatelessWidget {
             child: SafeArea(
               right: false,
               child: NavigationRail(
-              backgroundColor: Colors.transparent,
-              selectedIndex: selectedIndex,
-              labelType: NavigationRailLabelType.all,
-              indicatorColor: tokens.brandSoft,
-              leading: const Padding(
-                padding: EdgeInsets.only(top: 12, bottom: 16),
-                child: BrandMark(size: 36),
-              ),
-              selectedIconTheme: IconThemeData(color: tokens.brandText),
-              unselectedIconTheme: IconThemeData(color: tokens.inkSecondary),
-              selectedLabelTextStyle: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: tokens.brandText,
-              ),
-              unselectedLabelTextStyle: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: tokens.inkSecondary,
-              ),
-              onDestinationSelected: (idx) =>
-                  onSelectDestination(destinations[idx]),
-              destinations: [
-                for (final dest in destinations)
-                  NavigationRailDestination(
-                    icon: _BadgedNavIcon(
-                      icon: dest.iconForRole(role),
-                      size: 20,
-                      color: dest == currentDestination
-                          ? tokens.brandText
-                          : tokens.inkSecondary,
-                      badgeCount: dest == AppDestination.transfers
-                          ? transferBadgeCount
-                          : 0,
+                backgroundColor: Colors.transparent,
+                selectedIndex: selectedIndex,
+                labelType: NavigationRailLabelType.all,
+                indicatorColor: tokens.brandSoft,
+                leading: const Padding(
+                  padding: EdgeInsets.only(top: 12, bottom: 16),
+                  child: BrandMark(size: 36),
+                ),
+                selectedIconTheme: IconThemeData(color: tokens.brandText),
+                unselectedIconTheme: IconThemeData(color: tokens.inkSecondary),
+                selectedLabelTextStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: tokens.brandText,
+                ),
+                unselectedLabelTextStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: tokens.inkSecondary,
+                ),
+                onDestinationSelected: (idx) =>
+                    onSelectDestination(destinations[idx]),
+                destinations: [
+                  for (final dest in destinations)
+                    NavigationRailDestination(
+                      icon: _BadgedNavIcon(
+                        icon: dest.iconForRole(role),
+                        size: 20,
+                        color: dest == highlighted
+                            ? tokens.brandText
+                            : tokens.inkSecondary,
+                        badgeCount: dest == AppDestination.transfers
+                            ? transferBadgeCount
+                            : 0,
+                      ),
+                      label: Text(dest.labelForRole(l10n, role)),
                     ),
-                    label: Text(dest.labelForRole(l10n, role)),
-                  ),
-              ],
-            ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -434,31 +459,48 @@ class _TabletPortraitShell extends StatelessWidget {
 
 class _TabletLandscapeShell extends StatelessWidget {
   const _TabletLandscapeShell({
-    required this.destinations,
     required this.currentDestination,
     required this.role,
     required this.username,
     required this.serverName,
     required this.transferBadgeCount,
+    required this.offlineBadgeCount,
     required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
   });
 
-  final List<AppDestination> destinations;
   final AppDestination currentDestination;
   final UserRole role;
   final String username;
   final String serverName;
   final int transferBadgeCount;
+  final int offlineBadgeCount;
   final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
+
+  int _badgeFor(AppDestination dest) {
+    return switch (dest) {
+      AppDestination.transfers => transferBadgeCount,
+      AppDestination.offlineDownloads => offlineBadgeCount,
+      _ => 0,
+    };
+  }
+
+  String _labelFor(AppLocalizations l10n, AppDestination dest) {
+    if (dest == AppDestination.transfers && role.isAdmin) {
+      return l10n.transfersLocalSegment;
+    }
+    return dest.labelForRole(l10n, role);
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
+    final primary = AppDestination.tabletPrimaryForRole(role);
+    final manage = AppDestination.tabletManageForRole(role);
     final avatarInitial =
         username.isNotEmpty ? username.characters.first.toUpperCase() : 'Z';
     final leftInset = MediaQuery.paddingOf(context).left;
@@ -504,85 +546,49 @@ class _TabletLandscapeShell extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Expanded(
-                      child: ListView.separated(
-                        itemCount: destinations.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 4),
-                        itemBuilder: (context, index) {
-                          final dest = destinations[index];
-                          final selected = dest == currentDestination;
-                          final color =
-                              selected ? tokens.brandText : tokens.inkSecondary;
-                          return Material(
-                            color: selected
-                                ? tokens.brandSoft
-                                : Colors.transparent,
-                            borderRadius:
-                                BorderRadius.circular(CloudAirTokens.radiusItem),
-                            child: InkWell(
+                      child: ListView(
+                        children: [
+                          _SidebarSectionTitle(label: l10n.navGroupPrimary),
+                          const SizedBox(height: 4),
+                          for (final dest in primary) ...[
+                            _SidebarNavItem(
+                              icon: dest.iconForRole(role),
+                              label: _labelFor(l10n, dest),
+                              selected: dest == currentDestination,
+                              badgeCount: _badgeFor(dest),
                               onTap: () => onSelectDestination(dest),
-                              borderRadius: BorderRadius.circular(
-                                  CloudAirTokens.radiusItem),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 11,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      dest.iconForRole(role),
-                                      size: 19,
-                                      color: color,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        dest.labelForRole(l10n, role),
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: selected
-                                              ? FontWeight.w600
-                                              : FontWeight.w500,
-                                          color: selected
-                                              ? tokens.brandText
-                                              : tokens.ink,
-                                        ),
-                                      ),
-                                    ),
-                                    if (dest == AppDestination.transfers &&
-                                        transferBadgeCount > 0)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: tokens.brand,
-                                          borderRadius:
-                                              BorderRadius.circular(99),
-                                        ),
-                                        child: Text(
-                                          transferBadgeCount > 99
-                                              ? '99+'
-                                              : '$transferBadgeCount',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
                             ),
-                          );
-                        },
+                            const SizedBox(height: 4),
+                          ],
+                          if (manage.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _SidebarSectionTitle(label: l10n.navGroupManage),
+                            const SizedBox(height: 4),
+                            for (final dest in manage) ...[
+                              _SidebarNavItem(
+                                icon: dest.iconForRole(role),
+                                label: _labelFor(l10n, dest),
+                                selected: dest == currentDestination,
+                                badgeCount: 0,
+                                onTap: () => onSelectDestination(dest),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                          ],
+                        ],
                       ),
                     ),
-                    Divider(color: tokens.hairline, height: 24),
+                    Divider(color: tokens.hairline, height: 18),
+                    _SidebarNavItem(
+                      icon: AppDestination.settings.iconForRole(role),
+                      label: AppDestination.settings.labelForRole(l10n, role),
+                      selected: currentDestination == AppDestination.settings,
+                      badgeCount: 0,
+                      onTap: () => onSelectDestination(AppDestination.settings),
+                    ),
+                    const SizedBox(height: 10),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Row(
@@ -641,6 +647,100 @@ class _TabletLandscapeShell extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SidebarSectionTitle extends StatelessWidget {
+  const _SidebarSectionTitle({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          color: tokens.inkTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarNavItem extends StatelessWidget {
+  const _SidebarNavItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.badgeCount,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final int badgeCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final color = selected ? tokens.brandText : tokens.inkSecondary;
+
+    return Material(
+      color: selected ? tokens.brandSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(icon, size: 19, color: color),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? tokens.brandText : tokens.ink,
+                  ),
+                ),
+              ),
+              if (badgeCount > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.brand,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    badgeCount > 99 ? '99+' : '$badgeCount',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

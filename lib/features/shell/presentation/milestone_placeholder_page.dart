@@ -35,9 +35,12 @@ class MilestonePlaceholderPage extends ConsumerWidget {
           user?.username ?? '—',
           roleLabel,
         ),
-      AppDestination.transfers => l10n.milestoneTransfersDesc,
+      AppDestination.transfers || AppDestination.offlineDownloads =>
+        l10n.milestoneTransfersDesc,
       AppDestination.shares => l10n.milestoneSharesDesc,
       AppDestination.trash => l10n.milestoneTrashDesc,
+      AppDestination.vault => l10n.vaultComingSoonSubtitle,
+      AppDestination.manage => l10n.manageHubSubtitle,
       AppDestination.settings => '',
     };
 

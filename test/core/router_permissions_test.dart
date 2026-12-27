@@ -1,19 +1,30 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zdir5_mobile/core/router/app_destinations.dart';
 import 'package:zdir5_mobile/core/router/app_router.dart';
 import 'package:zdir5_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:zdir5_mobile/shared/models/auth_models.dart';
 
+class _MutableAuthController extends AuthController {
+  @override
+  AuthState build() => const AuthState(
+        status: AuthStatus.authenticated,
+        user: AuthUser(username: 'admin', role: UserRole.admin),
+      );
+
+  void emit(AuthState next) => state = next;
+}
+
 void main() {
   group('Role-based navigation & route guards', () {
-    test('admin sees all 5 Phase 1 destinations while user sees only 3', () {
+    test('admin sees 5 compact Phase 2 destinations while user sees only 3', () {
       expect(
         AppDestination.forRole(UserRole.admin),
         [
           AppDestination.files,
           AppDestination.transfers,
-          AppDestination.shares,
-          AppDestination.trash,
+          AppDestination.vault,
+          AppDestination.manage,
           AppDestination.settings,
         ],
       );
@@ -27,19 +38,68 @@ void main() {
       );
     });
 
-    test('redirects regular user away from admin-only routes', () {
+    test('tablet landscape groups expose direct admin destinations only to admin',
+        () {
+      expect(
+        AppDestination.tabletPrimaryForRole(UserRole.admin),
+        [
+          AppDestination.files,
+          AppDestination.transfers,
+          AppDestination.offlineDownloads,
+          AppDestination.vault,
+        ],
+      );
+      expect(
+        AppDestination.tabletManageForRole(UserRole.admin),
+        [
+          AppDestination.shares,
+          AppDestination.trash,
+        ],
+      );
+      expect(
+        AppDestination.tabletPrimaryForRole(UserRole.user),
+        [AppDestination.files, AppDestination.transfers],
+      );
+      expect(AppDestination.tabletManageForRole(UserRole.user), isEmpty);
+    });
+
+    test('compactHighlight maps child routes to their parent compact tab', () {
+      expect(AppDestination.shares.compactHighlight, AppDestination.manage);
+      expect(AppDestination.trash.compactHighlight, AppDestination.manage);
+      expect(
+        AppDestination.offlineDownloads.compactHighlight,
+        AppDestination.transfers,
+      );
+      expect(AppDestination.vault.compactHighlight, AppDestination.vault);
+    });
+
+    test('redirects regular user away from all admin-only routes', () {
       const userAuth = AuthState(
         status: AuthStatus.authenticated,
         user: AuthUser(username: 'alice', role: UserRole.user, storageId: 1),
       );
 
+      for (final path in const [
+        '/downloads',
+        '/vault',
+        '/manage',
+        '/shares',
+        '/trash',
+      ]) {
+        expect(
+          resolveAuthRedirect(authState: userAuth, location: path),
+          '/files',
+          reason: 'Regular users must be blocked from $path',
+        );
+      }
+
       expect(
-        resolveAuthRedirect(authState: userAuth, location: '/shares'),
-        '/files',
+        resolveAuthRedirect(authState: userAuth, location: '/files'),
+        isNull,
       );
       expect(
-        resolveAuthRedirect(authState: userAuth, location: '/trash'),
-        '/files',
+        resolveAuthRedirect(authState: userAuth, location: '/transfers'),
+        isNull,
       );
       expect(
         resolveAuthRedirect(authState: userAuth, location: '/settings'),
@@ -47,20 +107,25 @@ void main() {
       );
     });
 
-    test('allows admin to visit shares and trash routes', () {
+    test('allows admin to visit all Phase 2 admin routes', () {
       const adminAuth = AuthState(
         status: AuthStatus.authenticated,
         user: AuthUser(username: 'admin', role: UserRole.admin),
       );
 
-      expect(
-        resolveAuthRedirect(authState: adminAuth, location: '/shares'),
-        isNull,
-      );
-      expect(
-        resolveAuthRedirect(authState: adminAuth, location: '/trash'),
-        isNull,
-      );
+      for (final path in const [
+        '/downloads',
+        '/vault',
+        '/manage',
+        '/shares',
+        '/trash',
+      ]) {
+        expect(
+          resolveAuthRedirect(authState: adminAuth, location: path),
+          isNull,
+          reason: 'Admins must be permitted to visit $path',
+        );
+      }
     });
 
     test('enforces login and 2FA transitions', () {
@@ -78,6 +143,24 @@ void main() {
         resolveAuthRedirect(authState: twoFa, location: '/login'),
         '/login/2fa',
       );
+    });
+
+    test('appRouterProvider keeps a single GoRouter instance across auth updates',
+        () {
+      final container = ProviderContainer(
+        overrides: [
+          authControllerProvider.overrideWith(_MutableAuthController.new),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final routerBefore = container.read(appRouterProvider);
+      (container.read(authControllerProvider.notifier)
+              as _MutableAuthController)
+          .emit(const AuthState(status: AuthStatus.unauthenticated));
+      final routerAfter = container.read(appRouterProvider);
+
+      expect(identical(routerBefore, routerAfter), isTrue);
     });
   });
 }
