@@ -1437,6 +1437,50 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBiometricUpdated => '生物识别锁设置已更新';
 
   @override
+  String get biometricNativeTitle => '身份验证';
+
+  @override
+  String get biometricNativeHint => '验证身份';
+
+  @override
+  String get biometricNativeCancel => '取消';
+
+  @override
+  String get biometricNativeNotRecognized => '无法识别，请重试';
+
+  @override
+  String get biometricNativeSuccess => '验证成功';
+
+  @override
+  String get biometricNativeBiometricRequired => '需要生物识别';
+
+  @override
+  String get biometricNativeDeviceCredentialsRequired => '需要设备凭据';
+
+  @override
+  String get biometricNativeDeviceCredentialsSetupDescription => '请先设置设备锁屏密码';
+
+  @override
+  String get biometricNativeGoToSettings => '前往设置';
+
+  @override
+  String get biometricNativeGoToSettingsDescription =>
+      '设备尚未设置生物识别，请前往“设置 > 安全”添加。';
+
+  @override
+  String get biometricNativeLockOut => '生物识别已停用，请锁定并重新解锁屏幕后再试。';
+
+  @override
+  String get biometricNativeIosGoToSettingsDescription =>
+      '设备尚未设置生物识别，请先在手机上启用 Face ID 或 Touch ID。';
+
+  @override
+  String get biometricNativeFallbackTitle => '使用设备密码';
+
+  @override
+  String get biometricNativeOkButton => '好';
+
+  @override
   String get vaultBiometricGateTitle => '加密保险库已受保护';
 
   @override

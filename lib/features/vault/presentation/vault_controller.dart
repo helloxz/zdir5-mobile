@@ -8,6 +8,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/errors/api_exception.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/security/biometric_auth_service.dart';
 import '../../../shared/models/file_models.dart';
 import '../../../shared/models/file_operations_models.dart';
 import '../../../shared/models/vault_models.dart';
@@ -394,7 +395,9 @@ class VaultController extends Notifier<VaultState> {
 
   /// Authenticates using device biometrics and automatically unlocks the Vault
   /// with the Keychain/Keystore-stored master password.
-  Future<bool> unlockWithBiometrics({required String localizedReason}) async {
+  Future<bool> unlockWithBiometrics({
+    required BiometricPromptMessages messages,
+  }) async {
     final server = _requireAdminServer();
     if (server == null) return false;
     final savedPassword = await ref
@@ -407,7 +410,7 @@ class VaultController extends Notifier<VaultState> {
 
     final ok = await ref
         .read(biometricAuthServiceProvider)
-        .authenticate(localizedReason: localizedReason);
+        .authenticate(messages: messages);
     if (!ok) return false;
 
     try {

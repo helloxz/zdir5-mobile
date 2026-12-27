@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/app_providers.dart';
 import '../storage/preferences_service.dart';
+import 'biometric_auth_service.dart';
 
 /// Immutable state for the local biometric / device credential lock.
 class AppLockState {
@@ -74,7 +75,7 @@ class AppLockController extends Notifier<AppLockState> {
   /// user's biometric/device credential first to prevent self-lockout.
   Future<bool> setMode(
     BiometricLockMode mode, {
-    required String localizedReason,
+    required BiometricPromptMessages messages,
   }) async {
     if (mode == state.mode) return true;
     final auth = ref.read(biometricAuthServiceProvider);
@@ -86,7 +87,7 @@ class AppLockController extends Notifier<AppLockState> {
       }
       if (supported) {
         state = state.copyWith(authenticating: true);
-        final ok = await auth.authenticate(localizedReason: localizedReason);
+        final ok = await auth.authenticate(messages: messages);
         state = state.copyWith(authenticating: false);
         if (!ok) return false;
       }
@@ -102,12 +103,12 @@ class AppLockController extends Notifier<AppLockState> {
   }
 
   /// Prompts biometric auth to unlock the full-app lock screen.
-  Future<bool> unlockApp({required String localizedReason}) async {
+  Future<bool> unlockApp({required BiometricPromptMessages messages}) async {
     if (!state.appLocked || state.authenticating) return !state.appLocked;
     state = state.copyWith(authenticating: true);
     final ok = await ref
         .read(biometricAuthServiceProvider)
-        .authenticate(localizedReason: localizedReason);
+        .authenticate(messages: messages);
     state = state.copyWith(
       authenticating: false,
       appLocked: !ok,
@@ -118,14 +119,14 @@ class AppLockController extends Notifier<AppLockState> {
 
   /// Prompts biometric auth before allowing access into the Vault when
   /// [BiometricLockMode.vaultOnly] is enabled.
-  Future<bool> passVaultGate({required String localizedReason}) async {
+  Future<bool> passVaultGate({required BiometricPromptMessages messages}) async {
     if (!state.requiresVaultBiometricGate || state.authenticating) {
       return !state.requiresVaultBiometricGate;
     }
     state = state.copyWith(authenticating: true);
     final ok = await ref
         .read(biometricAuthServiceProvider)
-        .authenticate(localizedReason: localizedReason);
+        .authenticate(messages: messages);
     state = state.copyWith(
       authenticating: false,
       vaultGatePassed: ok,

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/generated/app_localizations.dart';
 import '../../core/security/app_lock_controller.dart';
+import '../../core/security/biometric_auth_service.dart';
 import '../../core/theme/cloud_air_tokens.dart';
 import 'brand_mark.dart';
 import 'cloud_air_card.dart';
@@ -50,9 +51,12 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   Future<void> _triggerUnlock() async {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
-    await ref
-        .read(appLockControllerProvider.notifier)
-        .unlockApp(localizedReason: l10n.biometricPromptApp);
+    await ref.read(appLockControllerProvider.notifier).unlockApp(
+          messages: BiometricPromptMessages.fromL10n(
+            l10n,
+            reason: l10n.biometricPromptApp,
+          ),
+        );
   }
 
   @override

@@ -11,6 +11,7 @@ import '../../../core/errors/api_exception.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/security/biometric_auth_service.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../core/theme/file_type_style.dart';
 import '../../../shared/models/file_models.dart';
@@ -534,7 +535,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ref.read(appLockControllerProvider.notifier).passVaultGate(
-                localizedReason: l10n.biometricPromptVault,
+                messages: BiometricPromptMessages.fromL10n(
+                  l10n,
+                  reason: l10n.biometricPromptVault,
+                ),
               );
         });
       }
@@ -592,7 +596,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                             : () => ref
                                 .read(appLockControllerProvider.notifier)
                                 .passVaultGate(
-                                  localizedReason: l10n.biometricPromptVault,
+                                  messages: BiometricPromptMessages.fromL10n(
+                                    l10n,
+                                    reason: l10n.biometricPromptVault,
+                                  ),
                                 ),
                         icon: const Icon(LucideIcons.fingerprint, size: 18),
                         label: Text(l10n.biometricUnlockButton),
@@ -1515,7 +1522,12 @@ class _VaultAuthCardState extends ConsumerState<_VaultAuthCard> {
     try {
       final ok = await ref
           .read(vaultControllerProvider.notifier)
-          .unlockWithBiometrics(localizedReason: l10n.biometricPromptVault);
+          .unlockWithBiometrics(
+            messages: BiometricPromptMessages.fromL10n(
+              l10n,
+              reason: l10n.biometricPromptVault,
+            ),
+          );
       if (!mounted) return;
       if (!ok) {
         setState(() => _submitting = false);

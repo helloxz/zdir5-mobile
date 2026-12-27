@@ -2744,6 +2744,90 @@ abstract class AppLocalizations {
   /// **'Biometric lock settings updated'**
   String get settingsBiometricUpdated;
 
+  /// No description provided for @biometricNativeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication required'**
+  String get biometricNativeTitle;
+
+  /// No description provided for @biometricNativeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify identity'**
+  String get biometricNativeHint;
+
+  /// No description provided for @biometricNativeCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get biometricNativeCancel;
+
+  /// No description provided for @biometricNativeNotRecognized.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recognized. Try again.'**
+  String get biometricNativeNotRecognized;
+
+  /// No description provided for @biometricNativeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get biometricNativeSuccess;
+
+  /// No description provided for @biometricNativeBiometricRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric required'**
+  String get biometricNativeBiometricRequired;
+
+  /// No description provided for @biometricNativeDeviceCredentialsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Device credentials required'**
+  String get biometricNativeDeviceCredentialsRequired;
+
+  /// No description provided for @biometricNativeDeviceCredentialsSetupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a screen lock first'**
+  String get biometricNativeDeviceCredentialsSetupDescription;
+
+  /// No description provided for @biometricNativeGoToSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to settings'**
+  String get biometricNativeGoToSettings;
+
+  /// No description provided for @biometricNativeGoToSettingsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric authentication is not set up on your device. Go to \'Settings > Security\' to add biometric authentication.'**
+  String get biometricNativeGoToSettingsDescription;
+
+  /// No description provided for @biometricNativeLockOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric authentication is disabled. Please lock and unlock your screen to enable it.'**
+  String get biometricNativeLockOut;
+
+  /// No description provided for @biometricNativeIosGoToSettingsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric authentication is not set up on your device. Please either enable Touch ID or Face ID on your phone.'**
+  String get biometricNativeIosGoToSettingsDescription;
+
+  /// No description provided for @biometricNativeFallbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Passcode'**
+  String get biometricNativeFallbackTitle;
+
+  /// No description provided for @biometricNativeOkButton.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get biometricNativeOkButton;
+
   /// No description provided for @vaultBiometricGateTitle.
   ///
   /// In en, this message translates to:

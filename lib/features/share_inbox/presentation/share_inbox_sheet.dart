@@ -12,6 +12,7 @@ import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/security/biometric_auth_service.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/file_models.dart';
 import '../../../shared/models/share_inbox_models.dart';
@@ -309,7 +310,12 @@ class _ShareToZdirSheetState extends ConsumerState<ShareToZdirSheet> {
     try {
       final ok = await ref
           .read(vaultControllerProvider.notifier)
-          .unlockWithBiometrics(localizedReason: l10n.biometricPromptVault);
+          .unlockWithBiometrics(
+            messages: BiometricPromptMessages.fromL10n(
+              l10n,
+              reason: l10n.biometricPromptVault,
+            ),
+          );
       if (!mounted) return;
       setState(() {
         _unlockingVault = false;
@@ -880,7 +886,10 @@ class _ShareToZdirSheetState extends ConsumerState<ShareToZdirSheet> {
                       final passed = await ref
                           .read(appLockControllerProvider.notifier)
                           .passVaultGate(
-                            localizedReason: l10n.biometricPromptVault,
+                            messages: BiometricPromptMessages.fromL10n(
+                              l10n,
+                              reason: l10n.biometricPromptVault,
+                            ),
                           );
                       if (passed && mounted) {
                         await _prepareVaultTab();

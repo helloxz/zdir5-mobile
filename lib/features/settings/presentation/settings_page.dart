@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/security/app_lock_controller.dart';
+import '../../../core/security/biometric_auth_service.dart';
 import '../../../core/storage/preferences_service.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/utils/formatters.dart';
@@ -213,7 +214,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     final ok = await ref.read(appLockControllerProvider.notifier).setMode(
           chosen,
-          localizedReason: l10n.biometricPromptSettings,
+          messages: BiometricPromptMessages.fromL10n(
+            l10n,
+            reason: l10n.biometricPromptSettings,
+          ),
         );
     if (!mounted) return;
     if (!ok) {

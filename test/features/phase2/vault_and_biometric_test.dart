@@ -10,6 +10,7 @@ import 'package:zdir5_mobile/core/config/app_constants.dart';
 import 'package:zdir5_mobile/core/database/app_database.dart';
 import 'package:zdir5_mobile/core/errors/api_exception.dart';
 import 'package:zdir5_mobile/core/l10n/backend_error_mapper.dart';
+import 'package:zdir5_mobile/core/l10n/generated/app_localizations.dart';
 import 'package:zdir5_mobile/core/network/zdir_api_client.dart';
 import 'package:zdir5_mobile/core/providers/app_providers.dart';
 import 'package:zdir5_mobile/core/security/app_lock_controller.dart';
@@ -44,16 +45,23 @@ class _FakeBiometricService implements BiometricAuthService {
   bool supported;
   bool shouldSucceed;
   int authCalls = 0;
+  BiometricPromptMessages? lastMessages;
 
   @override
   Future<bool> isSupported() async => supported;
 
   @override
-  Future<bool> authenticate({required String localizedReason}) async {
+  Future<bool> authenticate({required BiometricPromptMessages messages}) async {
     authCalls++;
+    lastMessages = messages;
     return shouldSucceed;
   }
 }
+
+final _enL10n = lookupAppLocalizations(const Locale('en'));
+
+BiometricPromptMessages _testMessages(String reason) =>
+    BiometricPromptMessages.fromL10n(_enL10n, reason: reason);
 
 class _FixedAuthController extends AuthController {
   _FixedAuthController(this._state);
@@ -252,6 +260,22 @@ void main() {
   });
 
   group('AppLockController biometric lock behavior', () {
+    test('builds native biometric prompt copy from the active app locale', () {
+      final zh = lookupAppLocalizations(const Locale('zh'));
+      final messages = BiometricPromptMessages.fromL10n(
+        zh,
+        reason: zh.biometricPromptApp,
+      );
+
+      expect(messages.reason, '验证身份以解锁 Zdir5');
+      expect(messages.signInTitle, '身份验证');
+      expect(messages.biometricHint, '验证身份');
+      expect(messages.cancelButton, '取消');
+      expect(messages.fallbackTitle, '使用设备密码');
+      expect(messages.lockOut, contains('生物识别已停用'));
+      expect(messages.goToSettingsButton, '前往设置');
+    });
+
     test('enables appWide mode after biometric verify and re-locks past grace',
         () async {
       SharedPreferences.setMockInitialValues({});
@@ -272,7 +296,7 @@ void main() {
 
       final ok = await ctrl.setMode(
         BiometricLockMode.appWide,
-        localizedReason: 'Enable lock',
+        messages: _testMessages('Enable lock'),
       );
       expect(ok, isTrue);
       expect(bio.authCalls, 1);
@@ -292,7 +316,9 @@ void main() {
       ctrl.onAppResumed(now: t0.add(const Duration(seconds: 20)));
       expect(container.read(appLockControllerProvider).appLocked, isTrue);
 
-      final unlocked = await ctrl.unlockApp(localizedReason: 'Unlock');
+      final unlocked = await ctrl.unlockApp(
+        messages: _testMessages('Unlock'),
+      );
       expect(unlocked, isTrue);
       expect(container.read(appLockControllerProvider).appLocked, isFalse);
     });
@@ -318,7 +344,7 @@ void main() {
       );
       await container
           .read(appLockControllerProvider.notifier)
-          .passVaultGate(localizedReason: 'Open Vault');
+          .passVaultGate(messages: _testMessages('Open Vault'));
       expect(
         container.read(appLockControllerProvider).requiresVaultBiometricGate,
         isFalse,
@@ -395,7 +421,9 @@ void main() {
       expect(await temp.exists(), isFalse);
 
       // Re-unlock via biometrics using stored master password.
-      final bioOk = await ctrl.unlockWithBiometrics(localizedReason: 'Vault');
+      final bioOk = await ctrl.unlockWithBiometrics(
+        messages: _testMessages('Vault'),
+      );
       expect(bioOk, isTrue);
       expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
 
@@ -403,7 +431,7 @@ void main() {
       await ctrl.lock();
       repo.rejectNextUnlock = true;
       await expectLater(
-        ctrl.unlockWithBiometrics(localizedReason: 'Vault'),
+        ctrl.unlockWithBiometrics(messages: _testMessages('Vault')),
         throwsA(isA<ApiException>()),
       );
       expect(await secure.readVaultPassword(7), isNull);

@@ -1494,6 +1494,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBiometricUpdated => 'Biometric lock settings updated';
 
   @override
+  String get biometricNativeTitle => 'Authentication required';
+
+  @override
+  String get biometricNativeHint => 'Verify identity';
+
+  @override
+  String get biometricNativeCancel => 'Cancel';
+
+  @override
+  String get biometricNativeNotRecognized => 'Not recognized. Try again.';
+
+  @override
+  String get biometricNativeSuccess => 'Success';
+
+  @override
+  String get biometricNativeBiometricRequired => 'Biometric required';
+
+  @override
+  String get biometricNativeDeviceCredentialsRequired =>
+      'Device credentials required';
+
+  @override
+  String get biometricNativeDeviceCredentialsSetupDescription =>
+      'Set up a screen lock first';
+
+  @override
+  String get biometricNativeGoToSettings => 'Go to settings';
+
+  @override
+  String get biometricNativeGoToSettingsDescription =>
+      'Biometric authentication is not set up on your device. Go to \'Settings > Security\' to add biometric authentication.';
+
+  @override
+  String get biometricNativeLockOut =>
+      'Biometric authentication is disabled. Please lock and unlock your screen to enable it.';
+
+  @override
+  String get biometricNativeIosGoToSettingsDescription =>
+      'Biometric authentication is not set up on your device. Please either enable Touch ID or Face ID on your phone.';
+
+  @override
+  String get biometricNativeFallbackTitle => 'Use Passcode';
+
+  @override
+  String get biometricNativeOkButton => 'OK';
+
+  @override
   String get vaultBiometricGateTitle => 'Vault Access Protected';
 
   @override
