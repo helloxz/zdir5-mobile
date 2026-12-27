@@ -202,37 +202,28 @@ class _SharesPageState extends ConsumerState<SharesPage> {
                   const SizedBox(width: 4),
                 ],
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l10n.sharesTitle,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.4,
-                          color: tokens.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        l10n.sharesTotalSummary(state.allTotal),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: tokens.inkSecondary,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    l10n.sharesTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: tokens.ink,
+                    ),
                   ),
                 ),
-                if (state.expiredTotal > 0)
-                  TextButton.icon(
-                    onPressed: state.operating
-                        ? null
-                        : () => _cleanupExpired(state.expiredTotal),
-                    icon: const Icon(LucideIcons.eraser, size: 15),
-                    label: Text(l10n.sharesCleanupAction(state.expiredTotal)),
+                const SizedBox(width: 8),
+                Text(
+                  l10n.sharesTotalSummary(state.allTotal),
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: tokens.inkSecondary,
                   ),
+                ),
               ],
             ),
           ),
@@ -262,24 +253,50 @@ class _SharesPageState extends ConsumerState<SharesPage> {
               ),
             ),
 
-          // Filter pills
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Filter pills and contextual expired cleanup action
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
-                for (final filter in ShareStatusFilter.values) ...[
-                  _FilterChipPill(
-                    label: switch (filter) {
-                      ShareStatusFilter.all => l10n.sharesFilterAll,
-                      ShareStatusFilter.unexpired => l10n.sharesFilterActive,
-                      ShareStatusFilter.expired => l10n.sharesFilterExpired,
-                    },
-                    selected: state.filter == filter,
-                    onTap: () => controller.setFilter(filter),
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (final filter in ShareStatusFilter.values) ...[
+                          _FilterChipPill(
+                            label: switch (filter) {
+                              ShareStatusFilter.all => l10n.sharesFilterAll,
+                              ShareStatusFilter.unexpired =>
+                                l10n.sharesFilterActive,
+                              ShareStatusFilter.expired =>
+                                l10n.sharesFilterExpired,
+                            },
+                            selected: state.filter == filter,
+                            onTap: () => controller.setFilter(filter),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
+                ),
+                if (state.expiredTotal > 0) ...[
+                  const SizedBox(width: 6),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: state.operating
+                        ? null
+                        : () => _cleanupExpired(state.expiredTotal),
+                    icon: const Icon(LucideIcons.eraser, size: 15),
+                    label: Text(l10n.sharesCleanupAction(state.expiredTotal)),
+                  ),
                 ],
               ],
             ),
@@ -441,7 +458,9 @@ class _ShareCard extends StatelessWidget {
 
     final expiryText = item.expiresAt == null
         ? l10n.sharesExpiryPermanent
-        : l10n.filesDirectLinkExpires(Formatters.fullDateTime(item.expiresAt!));
+        : l10n.filesDirectLinkExpires(
+            Formatters.minuteDateTime(item.expiresAt!),
+          );
 
     return CloudAirCard(
       padding: const EdgeInsets.all(14),

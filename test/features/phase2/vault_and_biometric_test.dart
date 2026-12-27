@@ -20,6 +20,7 @@ import 'package:zdir5_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:zdir5_mobile/features/vault/data/vault_cache_service.dart';
 import 'package:zdir5_mobile/features/vault/data/vault_repository.dart';
 import 'package:zdir5_mobile/features/vault/presentation/vault_controller.dart';
+import 'package:zdir5_mobile/features/vault/presentation/vault_preview_pages.dart';
 import 'package:zdir5_mobile/shared/models/auth_models.dart';
 import 'package:zdir5_mobile/shared/models/file_models.dart';
 import 'package:zdir5_mobile/shared/models/vault_models.dart';
@@ -466,6 +467,45 @@ void main() {
         ),
         contains('2 minutes'),
       );
+    });
+
+    test('VaultPreviewLauncher.resolveImageGallery filters sibling images', () {
+      VaultEntry makeEntry(
+        String name, {
+        bool isDir = false,
+        int size = 1024,
+        bool corrupted = false,
+      }) =>
+          VaultEntry(
+            name: name,
+            path: name,
+            isDir: isDir,
+            size: size,
+            modifiedAt: DateTime.utc(2026, 12, 27),
+            modifiedAtRaw: '2026-12-27T00:00:00Z',
+            encrypted: !isDir,
+            corrupted: corrupted,
+          );
+
+      final folder = makeEntry('photos', isDir: true, size: 0);
+      final img1 = makeEntry('a.webp');
+      final doc = makeEntry('note.md', size: 256);
+      final corruptedImg = makeEntry('broken.jpg', corrupted: true);
+      final img2 = makeEntry('b.png', size: 2048);
+
+      final resolved = VaultPreviewLauncher.resolveImageGallery(
+        target: img2,
+        siblings: [folder, img1, doc, corruptedImg, img2],
+      );
+      expect(resolved.images.map((e) => e.path).toList(), ['a.webp', 'b.png']);
+      expect(resolved.initialIndex, 1);
+
+      final fallback = VaultPreviewLauncher.resolveImageGallery(
+        target: img1,
+        siblings: [folder, doc],
+      );
+      expect(fallback.images.map((e) => e.path).toList(), ['a.webp']);
+      expect(fallback.initialIndex, 0);
     });
   });
 }

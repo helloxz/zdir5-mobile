@@ -43,6 +43,14 @@ abstract final class Formatters {
     return '${local.year}-${_pad2(local.month)}-${_pad2(local.day)}';
   }
 
+  /// Formats [dateTime] as `YYYY-MM-DD HH:mm` for labels whose precision is
+  /// limited to minutes, such as share link expiration times.
+  static String minuteDateTime(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    return '${local.year}-${_pad2(local.month)}-${_pad2(local.day)} '
+        '${_pad2(local.hour)}:${_pad2(local.minute)}';
+  }
+
   /// Formats [dateTime] as `YYYY-MM-DD HH:mm:ss` for file detail panels.
   static String fullDateTime(DateTime dateTime) {
     final local = dateTime.toLocal();

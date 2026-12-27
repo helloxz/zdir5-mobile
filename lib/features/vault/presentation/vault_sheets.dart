@@ -15,8 +15,6 @@ import 'vault_controller.dart';
 enum VaultEntryAction {
   openFolder,
   preview,
-  openExternal,
-  shareFile,
   rename,
   copy,
   move,
@@ -94,29 +92,12 @@ Future<VaultEntryAction?> showVaultEntryActionSheet({
                       Navigator.of(ctx).pop(VaultEntryAction.openFolder),
                 ),
                 const SizedBox(height: 8),
-              ] else if (!entry.corrupted) ...[
-                if (canPreview) ...[
-                  _VaultSheetRow(
-                    icon: LucideIcons.eye,
-                    label: l10n.previewOpenAction,
-                    primary: true,
-                    onTap: () =>
-                        Navigator.of(ctx).pop(VaultEntryAction.preview),
-                  ),
-                  const SizedBox(height: 8),
-                ],
+              ] else if (!entry.corrupted && canPreview) ...[
                 _VaultSheetRow(
-                  icon: LucideIcons.externalLink,
-                  label: l10n.previewOpenExternal,
-                  onTap: () =>
-                      Navigator.of(ctx).pop(VaultEntryAction.openExternal),
-                ),
-                const SizedBox(height: 8),
-                _VaultSheetRow(
-                  icon: LucideIcons.share2,
-                  label: l10n.previewShareFile,
-                  onTap: () =>
-                      Navigator.of(ctx).pop(VaultEntryAction.shareFile),
+                  icon: LucideIcons.eye,
+                  label: l10n.previewOpenAction,
+                  primary: true,
+                  onTap: () => Navigator.of(ctx).pop(VaultEntryAction.preview),
                 ),
                 const SizedBox(height: 8),
               ],

@@ -113,5 +113,12 @@ void main() {
         '2025-03-04',
       );
     });
+
+    test('formats minute-precision timestamps without seconds', () {
+      final value = DateTime(2027, 1, 1, 9, 48, 37);
+
+      expect(Formatters.minuteDateTime(value), '2027-01-01 09:48');
+      expect(Formatters.fullDateTime(value), '2027-01-01 09:48:37');
+    });
   });
 }

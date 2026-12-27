@@ -9,9 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:pdfrx/pdfrx.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/errors/api_exception.dart';
@@ -20,19 +18,48 @@ import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/vault_models.dart';
+import '../../../shared/utils/formatters.dart';
 import '../../preview/domain/preview_classifier.dart';
 import 'vault_controller.dart';
 
-/// Dispatches 100% native Vault previews and system Open-With / Share actions
-/// using isolated [VaultCacheService] temp storage (or memory-only text fetch).
+/// Dispatches 100% native in-app Vault previews using isolated
+/// [VaultCacheService] temp storage (or memory-only text fetch).
+///
+/// Decrypted Vault files are intentionally kept strictly inside the app sandbox
+/// and are never exported via system Open-With or Share sheets.
 abstract final class VaultPreviewLauncher {
+  /// Filters [siblings] down to valid, non-corrupted image entries for the
+  /// swipeable Vault gallery, guaranteeing [target] is always included.
+  static ({List<VaultEntry> images, int initialIndex}) resolveImageGallery({
+    required VaultEntry target,
+    required List<VaultEntry> siblings,
+  }) {
+    final images = siblings
+        .where(
+          (e) =>
+              !e.isDir &&
+              !e.corrupted &&
+              PreviewClassifier.classify(e.toFileEntry()) == PreviewKind.image,
+        )
+        .toList(growable: false);
+    final idx = images.indexWhere((e) => e.path == target.path);
+    if (idx >= 0) {
+      return (images: images, initialIndex: idx);
+    }
+    return (images: [target], initialIndex: 0);
+  }
+
   /// Opens a native viewer for [entry] when supported, or falls back to
   /// streaming to isolated temp cache for system Open-With.
+  ///
+  /// When [entry] is an image, [siblingEntries] enables horizontal swiping
+  /// across adjacent Vault images with isolated decrypted caching.
   static Future<void> openPreview({
     required BuildContext context,
     required WidgetRef ref,
     required Server server,
     required VaultEntry entry,
+    List<VaultEntry> siblingEntries = const [],
   }) async {
     final kind = PreviewClassifier.classify(entry.toFileEntry());
     switch (kind) {
@@ -48,19 +75,17 @@ abstract final class VaultPreviewLauncher {
           ),
         );
       case PreviewKind.image:
-        final file = await _downloadWithProgress(
-          context: context,
-          ref: ref,
-          server: server,
-          entry: entry,
-          title: AppLocalizations.of(context).vaultPreparingPreview,
+        final gallery = resolveImageGallery(
+          target: entry,
+          siblings: siblingEntries,
         );
-        if (file == null || !context.mounted) return;
+        if (!context.mounted) return;
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
-            builder: (_) => _VaultImagePreviewPage(
-              title: entry.name,
-              file: file,
+            builder: (_) => _VaultImageGalleryPage(
+              server: server,
+              images: gallery.images,
+              initialIndex: gallery.initialIndex,
             ),
           ),
         );
@@ -116,38 +141,12 @@ abstract final class VaultPreviewLauncher {
           ),
         );
       case PreviewKind.unsupported:
-        await downloadAndDispatch(
-          context: context,
-          ref: ref,
-          server: server,
-          entry: entry,
-          share: false,
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AppLocalizations.of(context).previewLoadFailed),
+          ),
         );
-    }
-  }
-
-  /// Streams [entry] into the isolated Vault cache and dispatches to OS Open-With
-  /// or OS Share sheet.
-  static Future<void> downloadAndDispatch({
-    required BuildContext context,
-    required WidgetRef ref,
-    required Server server,
-    required VaultEntry entry,
-    required bool share,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final file = await _downloadWithProgress(
-      context: context,
-      ref: ref,
-      server: server,
-      entry: entry,
-      title: share ? l10n.previewPreparingShare : l10n.previewPreparingOpen,
-    );
-    if (file == null || !context.mounted) return;
-    if (share) {
-      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
-    } else {
-      await OpenFilex.open(file.path);
     }
   }
 
@@ -389,45 +388,471 @@ class _VaultTextPreviewPageState extends ConsumerState<_VaultTextPreviewPage> {
   }
 }
 
-class _VaultImagePreviewPage extends StatelessWidget {
-  const _VaultImagePreviewPage({
-    required this.title,
-    required this.file,
+/// Full-screen native image gallery for Encrypted Vault entries supporting
+/// horizontal swiping, pinch/double-tap zoom, adjacent preloading into the
+/// isolated Vault temp cache, and immediate exit if the Vault locks.
+class _VaultImageGalleryPage extends ConsumerStatefulWidget {
+  const _VaultImageGalleryPage({
+    required this.server,
+    required this.images,
+    required this.initialIndex,
   });
 
-  final String title;
-  final File file;
+  final Server server;
+  final List<VaultEntry> images;
+  final int initialIndex;
+
+  @override
+  ConsumerState<_VaultImageGalleryPage> createState() =>
+      _VaultImageGalleryPageState();
+}
+
+class _VaultImageGalleryPageState
+    extends ConsumerState<_VaultImageGalleryPage> {
+  late final PageController _pageController;
+  late int _currentIndex;
+  bool _chromeVisible = true;
+  bool _isZoomed = false;
+  bool _closingOnLock = false;
+  final Map<int, File> _downloadedFiles = {};
+  final Map<int, Future<File?>> _preloadFutures = {};
+  final Map<int, CancelToken> _preloadTokens = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex.clamp(0, widget.images.length - 1);
+    _pageController = PageController(initialPage: _currentIndex);
+    _preloadAround(_currentIndex);
+  }
+
+  /// Silently decrypts and caches adjacent Vault images (`index - 1` and
+  /// `index + 1`) exclusively inside [VaultCacheService].
+  void _preloadAround(int index) {
+    for (final neighbor in [index - 1, index + 1]) {
+      if (neighbor < 0 || neighbor >= widget.images.length) continue;
+      if (_downloadedFiles.containsKey(neighbor) ||
+          _preloadFutures.containsKey(neighbor)) {
+        continue;
+      }
+      final token = CancelToken();
+      _preloadTokens[neighbor] = token;
+      final repository = ref.read(vaultRepositoryProvider);
+      final future = repository
+          .downloadToVaultCache(
+            server: widget.server,
+            entry: widget.images[neighbor],
+            cancelToken: token,
+          )
+          .then<File?>((file) {
+            if (!mounted) return file;
+            ref.read(vaultControllerProvider.notifier).touchActivity();
+            if (_downloadedFiles[neighbor]?.path != file.path) {
+              setState(() => _downloadedFiles[neighbor] = file);
+            }
+            return file;
+          }, onError: (Object err) {
+            if (err is ApiException && err.errorKey == 'vault.locked') {
+              _handleVaultLocked();
+            }
+            return null;
+          })
+          .whenComplete(() {
+            _preloadFutures.remove(neighbor);
+            _preloadTokens.remove(neighbor);
+          });
+      _preloadFutures[neighbor] = future;
+    }
+  }
+
+  void _handleVaultLocked() {
+    if (_closingOnLock || !mounted) return;
+    _closingOnLock = true;
+    ref.read(vaultControllerProvider.notifier).refreshStatus();
+    Navigator.of(context).maybePop();
+  }
+
+  @override
+  void dispose() {
+    for (final token in _preloadTokens.values) {
+      if (!token.isCancelled) {
+        token.cancel();
+      }
+    }
+    _preloadTokens.clear();
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Colors.white),
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle: const TextStyle(
-          color: Colors.white,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+    // Exit immediately if the Vault locks (e.g. 30-minute idle timeout).
+    ref.listen<VaultState>(vaultControllerProvider, (prev, next) {
+      if (prev?.isUnlocked == true && !next.isUnlocked && !_closingOnLock) {
+        _closingOnLock = true;
+        if (mounted) {
+          Navigator.of(context).maybePop();
+        }
+      }
+    });
+
+    final current = widget.images[_currentIndex];
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF090B10),
+        body: Stack(
+          children: [
+            PageView.builder(
+              controller: _pageController,
+              physics: _isZoomed ? const NeverScrollableScrollPhysics() : null,
+              itemCount: widget.images.length,
+              onPageChanged: (idx) {
+                setState(() {
+                  _currentIndex = idx;
+                  _isZoomed = false;
+                });
+                _preloadAround(idx);
+              },
+              itemBuilder: (context, index) {
+                return _VaultZoomableImageSlide(
+                  server: widget.server,
+                  entry: widget.images[index],
+                  initialFile: _downloadedFiles[index],
+                  preloadFuture: _preloadFutures[index],
+                  onTapCanvas: () =>
+                      setState(() => _chromeVisible = !_chromeVisible),
+                  onZoomChanged: (zoomed) {
+                    if (index != _currentIndex || zoomed == _isZoomed) return;
+                    setState(() => _isZoomed = zoomed);
+                  },
+                  onVaultLocked: _handleVaultLocked,
+                  onFileReady: (file) {
+                    if (!mounted) return;
+                    if (_downloadedFiles[index]?.path != file.path) {
+                      setState(() => _downloadedFiles[index] = file);
+                    }
+                  },
+                );
+              },
+            ),
+
+            // Top bar overlay
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              top: _chromeVisible ? 0 : -110,
+              left: 0,
+              right: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xCC090B10), Color(0x00090B10)],
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: const Icon(
+                            LucideIcons.arrowLeft,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                current.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                '${_currentIndex + 1} / ${widget.images.length} · ${Formatters.fileSize(current.size)}',
+                                style: const TextStyle(
+                                  color: Color(0xB8FFFFFF),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-      body: Center(
-        child: InteractiveViewer(
-          minScale: 0.5,
-          maxScale: 5.0,
-          child: Image.file(file, fit: BoxFit.contain),
+    );
+  }
+}
+
+class _VaultZoomableImageSlide extends ConsumerStatefulWidget {
+  const _VaultZoomableImageSlide({
+    required this.server,
+    required this.entry,
+    required this.onTapCanvas,
+    required this.onZoomChanged,
+    required this.onVaultLocked,
+    required this.onFileReady,
+    this.initialFile,
+    this.preloadFuture,
+  });
+
+  final Server server;
+  final VaultEntry entry;
+  final File? initialFile;
+  final Future<File?>? preloadFuture;
+  final VoidCallback onTapCanvas;
+  final ValueChanged<bool> onZoomChanged;
+  final VoidCallback onVaultLocked;
+  final ValueChanged<File> onFileReady;
+
+  @override
+  ConsumerState<_VaultZoomableImageSlide> createState() =>
+      _VaultZoomableImageSlideState();
+}
+
+class _VaultZoomableImageSlideState
+    extends ConsumerState<_VaultZoomableImageSlide> {
+  final _transformController = TransformationController();
+  final _cancelToken = CancelToken();
+
+  File? _file;
+  double? _progress;
+  int _lastProgressPct = -1;
+  String? _errorKey;
+  bool _loading = true;
+  bool _triedPreload = false;
+  bool _zoomed = false;
+  Offset _doubleTapPosition = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _transformController.addListener(_handleTransformChanged);
+    final cached = widget.initialFile;
+    if (cached != null) {
+      _file = cached;
+      _loading = false;
+    } else {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _transformController.removeListener(_handleTransformChanged);
+    if (!_cancelToken.isCancelled) {
+      _cancelToken.cancel();
+    }
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  void _handleTransformChanged() {
+    final scale = _transformController.value.getMaxScaleOnAxis();
+    final nextZoomed = scale > 1.02;
+    if (nextZoomed != _zoomed) {
+      _zoomed = nextZoomed;
+      widget.onZoomChanged(nextZoomed);
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _errorKey = null;
+      _progress = null;
+      _lastProgressPct = -1;
+    });
+
+    try {
+      final pendingPreload = widget.preloadFuture;
+      if (!_triedPreload && pendingPreload != null) {
+        _triedPreload = true;
+        File? preloaded;
+        try {
+          preloaded = await pendingPreload;
+        } catch (_) {
+          preloaded = null;
+        }
+        if (!mounted || _cancelToken.isCancelled) return;
+        if (preloaded != null) {
+          setState(() {
+            _file = preloaded;
+            _loading = false;
+          });
+          widget.onFileReady(preloaded);
+          return;
+        }
+      }
+
+      final file = await ref.read(vaultRepositoryProvider).downloadToVaultCache(
+            server: widget.server,
+            entry: widget.entry,
+            cancelToken: _cancelToken,
+            onProgress: (received, total) {
+              if (!mounted || total <= 0) return;
+              final ratio = (received / total).clamp(0.0, 1.0);
+              final pct = (ratio * 100).round();
+              if (pct == _lastProgressPct) return;
+              _lastProgressPct = pct;
+              setState(() => _progress = ratio);
+            },
+          );
+      if (!mounted) return;
+      ref.read(vaultControllerProvider.notifier).touchActivity();
+      setState(() {
+        _file = file;
+        _loading = false;
+      });
+      widget.onFileReady(file);
+    } on ApiException catch (err) {
+      if (!mounted || _cancelToken.isCancelled) return;
+      if (err.errorKey == 'vault.locked') {
+        widget.onVaultLocked();
+        return;
+      }
+      setState(() {
+        _errorKey = err.errorKey;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted || _cancelToken.isCancelled) return;
+      setState(() {
+        _errorKey = 'ui.errors.network';
+        _loading = false;
+      });
+    }
+  }
+
+  void _handleDoubleTap() {
+    if (!_transformController.value.isIdentity()) {
+      _transformController.value = Matrix4.identity();
+      return;
+    }
+    const scale = 2.5;
+    final pos = _doubleTapPosition;
+    _transformController.value = Matrix4.identity()
+      ..translateByDouble(-pos.dx * (scale - 1), -pos.dy * (scale - 1), 0, 1)
+      ..scaleByDouble(scale, scale, 1, 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+
+    if (_loading) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTapCanvas,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: CircularProgressIndicator(
+                  value: _progress,
+                  strokeWidth: 2.8,
+                  color: Colors.white,
+                ),
+              ),
+              if (_progress != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${(_progress! * 100).round()}%',
+                  style: const TextStyle(
+                    color: Color(0xB8FFFFFF),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_errorKey != null || _file == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                LucideIcons.imageOff,
+                size: 40,
+                color: Color(0xB8FFFFFF),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _errorKey != null
+                    ? BackendErrorMapper.translate(_errorKey!, locale)
+                    : l10n.previewLoadFailed,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: _load,
+                child: Text(l10n.retryAction),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return GestureDetector(
+      onTap: widget.onTapCanvas,
+      onDoubleTapDown: (details) => _doubleTapPosition = details.localPosition,
+      onDoubleTap: _handleDoubleTap,
+      child: InteractiveViewer(
+        transformationController: _transformController,
+        minScale: 1.0,
+        maxScale: 5.0,
+        child: Center(
+          child: Image.file(
+            _file!,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  LucideIcons.imageOff,
+                  size: 40,
+                  color: Color(0xB8FFFFFF),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  l10n.previewLoadFailed,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

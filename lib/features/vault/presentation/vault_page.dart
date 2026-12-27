@@ -293,11 +293,13 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     }
     final server = ref.read(authControllerProvider).server;
     if (server == null) return;
+    final siblings = state.searchActive ? state.searchResults : state.entries;
     await VaultPreviewLauncher.openPreview(
       context: context,
       ref: ref,
       server: server,
       entry: entry,
+      siblingEntries: siblings,
     );
   }
 
@@ -319,31 +321,14 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         await controller.loadDirectory(entry.path);
       case VaultEntryAction.preview:
         if (server != null) {
+          final siblings =
+              state.searchActive ? state.searchResults : state.entries;
           await VaultPreviewLauncher.openPreview(
             context: context,
             ref: ref,
             server: server,
             entry: entry,
-          );
-        }
-      case VaultEntryAction.openExternal:
-        if (server != null) {
-          await VaultPreviewLauncher.downloadAndDispatch(
-            context: context,
-            ref: ref,
-            server: server,
-            entry: entry,
-            share: false,
-          );
-        }
-      case VaultEntryAction.shareFile:
-        if (server != null) {
-          await VaultPreviewLauncher.downloadAndDispatch(
-            context: context,
-            ref: ref,
-            server: server,
-            entry: entry,
-            share: true,
+            siblingEntries: siblings,
           );
         }
       case VaultEntryAction.rename:

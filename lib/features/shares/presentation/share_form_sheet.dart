@@ -66,6 +66,7 @@ class _ShareFormSheetState extends ConsumerState<ShareFormSheet> {
   late bool _passwordEnabled;
   late _ExpiryPreset _expiryPreset;
   DateTime? _customExpiry;
+  bool _expiryDirty = false;
   bool _saving = false;
   String? _errorMessage;
 
@@ -96,13 +97,29 @@ class _ShareFormSheetState extends ConsumerState<ShareFormSheet> {
     super.dispose();
   }
 
+  void _selectExpiryPreset(_ExpiryPreset preset) {
+    setState(() {
+      _expiryPreset = preset;
+      _expiryDirty = true;
+    });
+  }
+
   DateTime? _resolveExpiresAt() {
     final now = DateTime.now();
+    // Share expirations have minute precision, so relative presets start from
+    // the current minute instead of carrying hidden seconds into the payload.
+    final minuteNow = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    );
     return switch (_expiryPreset) {
       _ExpiryPreset.permanent => null,
-      _ExpiryPreset.oneDay => now.add(const Duration(days: 1)),
-      _ExpiryPreset.sevenDays => now.add(const Duration(days: 7)),
-      _ExpiryPreset.thirtyDays => now.add(const Duration(days: 30)),
+      _ExpiryPreset.oneDay => minuteNow.add(const Duration(days: 1)),
+      _ExpiryPreset.sevenDays => minuteNow.add(const Duration(days: 7)),
+      _ExpiryPreset.thirtyDays => minuteNow.add(const Duration(days: 30)),
       _ExpiryPreset.custom => _customExpiry,
     };
   }
@@ -121,15 +138,9 @@ class _ShareFormSheetState extends ConsumerState<ShareFormSheet> {
     );
     if (picked != null && mounted) {
       setState(() {
-        _customExpiry = DateTime(
-          picked.year,
-          picked.month,
-          picked.day,
-          23,
-          59,
-          59,
-        );
+        _customExpiry = DateTime(picked.year, picked.month, picked.day, 23, 59);
         _expiryPreset = _ExpiryPreset.custom;
+        _expiryDirty = true;
       });
     }
   }
@@ -164,7 +175,9 @@ class _ShareFormSheetState extends ConsumerState<ShareFormSheet> {
           description: _descController.text.trim(),
           password: passwordValue,
           expiresAt: resolvedExpiry,
-          includeExpiresAt: true,
+          // Leave untouched expirations alone so editing unrelated fields
+          // never silently shortens a legacy timestamp that still has seconds.
+          includeExpiresAt: _expiryDirty,
         );
       } else {
         result = await controller.createShare(
@@ -315,27 +328,22 @@ class _ShareFormSheetState extends ConsumerState<ShareFormSheet> {
                   _ExpiryChip(
                     label: l10n.sharesExpiryPermanent,
                     selected: _expiryPreset == _ExpiryPreset.permanent,
-                    onTap: () =>
-                        setState(() => _expiryPreset = _ExpiryPreset.permanent),
+                    onTap: () => _selectExpiryPreset(_ExpiryPreset.permanent),
                   ),
                   _ExpiryChip(
                     label: l10n.sharesExpiry1Day,
                     selected: _expiryPreset == _ExpiryPreset.oneDay,
-                    onTap: () =>
-                        setState(() => _expiryPreset = _ExpiryPreset.oneDay),
+                    onTap: () => _selectExpiryPreset(_ExpiryPreset.oneDay),
                   ),
                   _ExpiryChip(
                     label: l10n.sharesExpiry7Days,
                     selected: _expiryPreset == _ExpiryPreset.sevenDays,
-                    onTap: () =>
-                        setState(() => _expiryPreset = _ExpiryPreset.sevenDays),
+                    onTap: () => _selectExpiryPreset(_ExpiryPreset.sevenDays),
                   ),
                   _ExpiryChip(
                     label: l10n.sharesExpiry30Days,
                     selected: _expiryPreset == _ExpiryPreset.thirtyDays,
-                    onTap: () => setState(
-                      () => _expiryPreset = _ExpiryPreset.thirtyDays,
-                    ),
+                    onTap: () => _selectExpiryPreset(_ExpiryPreset.thirtyDays),
                   ),
                   _ExpiryChip(
                     label: _expiryPreset == _ExpiryPreset.custom &&
