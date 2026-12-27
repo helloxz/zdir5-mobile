@@ -219,7 +219,7 @@ class _SharesPageState extends ConsumerState<SharesPage> {
                   l10n.sharesTotalSummary(state.allTotal),
                   maxLines: 1,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: tokens.inkSecondary,
                   ),
@@ -419,6 +419,7 @@ class _SharesPageState extends ConsumerState<SharesPage> {
         }
         final item = state.items[index];
         return _ShareCard(
+          key: ValueKey('share_item_${item.id}'),
           item: item,
           onCopy: () => _copyShareLink(item),
           onShare: () => _shareSystem(item),
@@ -430,8 +431,9 @@ class _SharesPageState extends ConsumerState<SharesPage> {
   }
 }
 
-class _ShareCard extends StatelessWidget {
+class _ShareCard extends StatefulWidget {
   const _ShareCard({
+    super.key,
     required this.item,
     required this.onCopy,
     required this.onShare,
@@ -446,9 +448,49 @@ class _ShareCard extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
+  State<_ShareCard> createState() => _ShareCardState();
+}
+
+class _ShareCardState extends State<_ShareCard> {
+  final _menuKey = GlobalKey<PopupMenuButtonState<VoidCallback>>();
+
+  void _openActionsMenu() {
+    _menuKey.currentState?.showButtonMenu();
+  }
+
+  PopupMenuItem<VoidCallback> _menuItem({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return PopupMenuItem<VoidCallback>(
+      value: onTap,
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
+    final item = widget.item;
 
     final (statusColor, statusLabel) = switch (item.status) {
       ShareStatus.active => (tokens.success, l10n.sharesStatusActive),
@@ -463,110 +505,150 @@ class _ShareCard extends StatelessWidget {
           );
 
     return CloudAirCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: tokens.brandSoft,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  item.isDir ? LucideIcons.folder : LucideIcons.fileText,
-                  size: 18,
-                  color: tokens.brand,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
+      padding: EdgeInsets.zero,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: ValueKey('share_card_${item.id}'),
+          borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
+          onLongPress: _openActionsMenu,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: tokens.ink,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: tokens.brandSoft,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(
+                        item.isDir ? LucideIcons.folder : LucideIcons.fileText,
+                        size: 18,
+                        color: tokens.brand,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${item.storageName} · /${item.targetPath}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: tokens.inkSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _MiniBadge(
-                          label: statusLabel,
-                          color: statusColor,
-                          background: statusColor.withValues(alpha: 0.12),
-                        ),
-                        if (item.hasPassword)
-                          _MiniBadge(
-                            label: l10n.sharesPasswordBadge,
-                            color: tokens.brandText,
-                            background: tokens.brandSoft,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.ink,
+                            ),
                           ),
-                        _MiniBadge(
-                          label: expiryText,
-                          color: tokens.inkSecondary,
-                          background: tokens.surfaceVariant,
-                        ),
-                      ],
+                          const SizedBox(height: 3),
+                          Text(
+                            '${item.storageName} · /${item.targetPath}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: tokens.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _MiniBadge(
+                            label: statusLabel,
+                            color: statusColor,
+                            background: statusColor.withValues(alpha: 0.12),
+                          ),
+                          if (item.hasPassword)
+                            _MiniBadge(
+                              label: l10n.sharesPasswordBadge,
+                              color: tokens.brandText,
+                              background: tokens.brandSoft,
+                            ),
+                          _MiniBadge(
+                            label: expiryText,
+                            color: tokens.inkSecondary,
+                            background: tokens.surfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    PopupMenuButton<VoidCallback>(
+                      key: _menuKey,
+                      tooltip: l10n.filesMoreActionsTooltip,
+                      position: PopupMenuPosition.under,
+                      padding: EdgeInsets.zero,
+                      color: tokens.surface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      onSelected: (action) => action(),
+                      itemBuilder: (menuContext) => [
+                        _menuItem(
+                          icon: LucideIcons.copy,
+                          label: l10n.sharesCopyLink,
+                          color: tokens.brandText,
+                          onTap: widget.onCopy,
+                        ),
+                        _menuItem(
+                          icon: LucideIcons.share2,
+                          label: l10n.transfersActionShare,
+                          color: tokens.ink,
+                          onTap: widget.onShare,
+                        ),
+                        _menuItem(
+                          icon: LucideIcons.pencil,
+                          label: l10n.previewEditAction,
+                          color: tokens.ink,
+                          onTap: widget.onEdit,
+                        ),
+                        PopupMenuDivider(
+                          height: 8,
+                          indent: 8,
+                          endIndent: 8,
+                          color: tokens.hairline,
+                        ),
+                        _menuItem(
+                          icon: LucideIcons.trash2,
+                          label: l10n.deleteAction,
+                          color: tokens.danger,
+                          onTap: widget.onDelete,
+                        ),
+                      ],
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Icon(
+                          LucideIcons.ellipsis,
+                          size: 20,
+                          color: tokens.inkSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            alignment: WrapAlignment.end,
-            children: [
-              _CardActionButton(
-                icon: LucideIcons.copy,
-                label: l10n.sharesCopyLink,
-                primary: true,
-                onTap: onCopy,
-              ),
-              _CardActionButton(
-                icon: LucideIcons.share2,
-                label: l10n.transfersActionShare,
-                onTap: onShare,
-              ),
-              _CardActionButton(
-                icon: LucideIcons.pencil,
-                label: l10n.previewEditAction,
-                onTap: onEdit,
-              ),
-              _CardActionButton(
-                icon: LucideIcons.trash2,
-                label: l10n.deleteAction,
-                danger: true,
-                onTap: onDelete,
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -639,64 +721,6 @@ class _MiniBadge extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w600,
           color: color,
-        ),
-      ),
-    );
-  }
-}
-
-class _CardActionButton extends StatelessWidget {
-  const _CardActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.primary = false,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool primary;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.cloudAir;
-    final bg = primary
-        ? tokens.brand
-        : danger
-            ? tokens.danger.withValues(alpha: 0.10)
-            : tokens.surfaceVariant;
-    final fg = primary
-        ? Colors.white
-        : danger
-            ? tokens.danger
-            : tokens.ink;
-
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: fg),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

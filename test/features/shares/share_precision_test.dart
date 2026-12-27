@@ -231,6 +231,74 @@ void main() {
     },
   );
 
+  testWidgets('share card uses one action menu for ... and long press', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final sharesRepo = _FakeSharesRepo(
+      items: [
+        _sampleShare(expiresAt: DateTime.now().add(const Duration(days: 3))),
+      ],
+      allTotal: 1,
+      expiredTotal: 0,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: _overrides(sharesRepo),
+        child: _app(const Scaffold(body: SharesPage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('复制链接'), findsNothing);
+    expect(find.text('编辑'), findsNothing);
+    expect(find.text('删除'), findsNothing);
+    expect(find.byTooltip('更多操作'), findsOneWidget);
+
+    final cardRect = tester.getRect(find.byKey(const ValueKey('share_card_1')));
+    final statusBadgeRect = tester.getRect(
+      find.descendant(
+        of: find.byKey(const ValueKey('share_card_1')),
+        matching: find.text('生效中'),
+      ),
+    );
+    final titleRect = tester.getRect(find.text('季度报告'));
+    expect(statusBadgeRect.left, lessThan(titleRect.left));
+    expect(statusBadgeRect.left - cardRect.left, lessThan(30));
+
+    await tester.tap(find.byTooltip('更多操作'));
+    await tester.pumpAndSettle();
+    expect(find.text('复制链接'), findsOneWidget);
+    expect(find.text('分享'), findsOneWidget);
+    expect(find.text('编辑'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+
+    await tester.tapAt(const Offset(4, 600));
+    await tester.pumpAndSettle();
+    expect(find.text('复制链接'), findsNothing);
+
+    await tester.longPress(find.byKey(const ValueKey('share_card_1')));
+    await tester.pumpAndSettle();
+    expect(find.text('复制链接'), findsOneWidget);
+    expect(find.text('分享'), findsOneWidget);
+    expect(find.text('编辑'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(find.text('删除分享'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('删除分享'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('header and filter row fit narrow English layout with cleanup', (
     tester,
   ) async {
