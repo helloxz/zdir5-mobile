@@ -1560,6 +1560,39 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get vaultUploadQueueTitle => '上传队列';
+
+  @override
+  String get vaultUploadQueueEmpty => '暂无上传任务';
+
+  @override
+  String vaultUploadSummaryUploading(int current, int total) {
+    return '正在加密上传 $current/$total';
+  }
+
+  @override
+  String vaultUploadSummaryDone(int succeeded, int total) {
+    return '已加密上传 $succeeded/$total';
+  }
+
+  @override
+  String vaultUploadPendingCount(int count) {
+    return '$count 项待处理';
+  }
+
+  @override
+  String get vaultUploadViewQueue => '查看队列';
+
+  @override
+  String get vaultUploadStatusUploading => '上传中';
+
+  @override
+  String get vaultUploadActionSkip => '跳过';
+
+  @override
+  String get vaultUploadActionCancelAll => '全部取消';
+
+  @override
   String get vaultPreparingPreview => '正在解密并准备预览...';
 
   @override

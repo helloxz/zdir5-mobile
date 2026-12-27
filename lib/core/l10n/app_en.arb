@@ -858,6 +858,42 @@
       }
     }
   },
+  "vaultUploadQueueTitle": "Upload Queue",
+  "vaultUploadQueueEmpty": "No upload tasks",
+  "vaultUploadSummaryUploading": "Encrypting upload {current}/{total}",
+  "@vaultUploadSummaryUploading": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultUploadSummaryDone": "Encrypted uploads {succeeded}/{total}",
+  "@vaultUploadSummaryDone": {
+    "placeholders": {
+      "succeeded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultUploadPendingCount": "{count} pending",
+  "@vaultUploadPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultUploadViewQueue": "View queue",
+  "vaultUploadStatusUploading": "Uploading",
+  "vaultUploadActionSkip": "Skip",
+  "vaultUploadActionCancelAll": "Cancel All",
   "vaultPreparingPreview": "Decrypting for preview...",
   "vaultDeleteTitle": "Permanently Delete",
   "vaultDeleteConfirm": "Permanently delete \"{name}\"? Vault files bypass Trash and cannot be recovered.",

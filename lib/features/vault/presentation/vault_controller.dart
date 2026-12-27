@@ -38,7 +38,7 @@ class VaultState {
     this.selectedPaths = const {},
     this.clipboardOperation,
     this.clipboardPaths = const [],
-    this.activeUpload,
+    this.uploadTasks = const [],
     this.hasSavedBiometricPassword = false,
     this.errorKey,
   });
@@ -68,7 +68,8 @@ class VaultState {
   final VaultClipboardOperation? clipboardOperation;
   final List<String> clipboardPaths;
 
-  final VaultUploadProgress? activeUpload;
+  /// In-memory upload queue rendered by the Vault upload summary and sheet.
+  final List<VaultUploadTask> uploadTasks;
   final bool hasSavedBiometricPassword;
   final String? errorKey;
 
@@ -109,8 +110,7 @@ class VaultState {
     VaultClipboardOperation? clipboardOperation,
     List<String>? clipboardPaths,
     bool clearClipboard = false,
-    VaultUploadProgress? activeUpload,
-    bool clearUpload = false,
+    List<VaultUploadTask>? uploadTasks,
     bool? hasSavedBiometricPassword,
     String? errorKey,
     bool clearError = false,
@@ -140,7 +140,7 @@ class VaultState {
           : (clipboardOperation ?? this.clipboardOperation),
       clipboardPaths:
           clearClipboard ? const [] : (clipboardPaths ?? this.clipboardPaths),
-      activeUpload: clearUpload ? null : (activeUpload ?? this.activeUpload),
+      uploadTasks: uploadTasks ?? this.uploadTasks,
       hasSavedBiometricPassword:
           hasSavedBiometricPassword ?? this.hasSavedBiometricPassword,
       errorKey: clearError ? null : (errorKey ?? this.errorKey),
@@ -156,10 +156,22 @@ class VaultState {
 class VaultController extends Notifier<VaultState> {
   Timer? _countdownTimer;
   int _generation = 0;
+  int _uploadTaskSeq = 0;
+  int _uploadQueueEpoch = 0;
+  int? _uploadDrainEpoch;
+  CancelToken? _uploadCancelToken;
+  String? _uploadingTaskId;
+  bool _disposed = false;
 
   @override
   VaultState build() {
-    ref.onDispose(_stopCountdown);
+    _disposed = false;
+    _resetUploadQueue();
+    ref.onDispose(() {
+      _disposed = true;
+      _stopCountdown();
+      _resetUploadQueue();
+    });
     final auth = ref.watch(authControllerProvider);
     final server = auth.server;
     _stopCountdown();
@@ -233,6 +245,7 @@ class VaultController extends Notifier<VaultState> {
   }) async {
     if (!status.unlocked) {
       _stopCountdown();
+      _resetUploadQueue();
       await ref.read(vaultCacheServiceProvider).clearAll();
       if (expectedGen != _generation) return;
       state = state.copyWith(
@@ -249,6 +262,7 @@ class VaultController extends Notifier<VaultState> {
         selectionMode: false,
         selectedPaths: const {},
         clearClipboard: true,
+        uploadTasks: const [],
         clearError: true,
       );
       return;
@@ -305,6 +319,7 @@ class VaultController extends Notifier<VaultState> {
 
   Future<void> _handleLockedLocally() async {
     _stopCountdown();
+    _resetUploadQueue();
     final server = _requireAdminServer();
     if (server != null) {
       await ref.read(secureStorageServiceProvider).clearVaultCookie(server.id);
@@ -329,6 +344,7 @@ class VaultController extends Notifier<VaultState> {
       selectionMode: false,
       selectedPaths: const {},
       clearClipboard: true,
+      uploadTasks: const [],
       entriesLoading: false,
       loadingMore: false,
       operating: false,
@@ -453,6 +469,10 @@ class VaultController extends Notifier<VaultState> {
     final server = _requireAdminServer();
     ++_generation;
     _stopCountdown();
+    _resetUploadQueue();
+    if (state.uploadTasks.isNotEmpty) {
+      state = state.copyWith(uploadTasks: const []);
+    }
     if (server != null) {
       try {
         await ref.read(vaultRepositoryProvider).lock(server);
@@ -852,53 +872,377 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Streams one or more local [files] into the active Vault directory.
-  Future<void> uploadLocalFile({
-    required File file,
-    required String fileName,
-    bool overwrite = false,
-    CancelToken? cancelToken,
-  }) async {
+  /// Enqueues local files for sequential encrypted streaming upload.
+  ///
+  /// Every task snapshots [VaultState.currentPath] at enqueue time so folder
+  /// navigation never redirects already-queued uploads. Completed and
+  /// cancelled rows from a previous batch are pruned automatically.
+  Future<void> enqueueUploads(List<VaultUploadSource> sources) async {
+    if (sources.isEmpty) return;
     final server = _requireAdminServer();
-    if (server == null) return;
-    final total = await file.length();
+    if (server == null || !state.isUnlocked || !state.canWrite) return;
+
+    final targetDirectory = state.currentPath;
+    final base = DateTime.now().microsecondsSinceEpoch;
+    final newTasks = <VaultUploadTask>[];
+    for (final source in sources) {
+      var totalBytes = 0;
+      try {
+        totalBytes = await File(source.localPath).length();
+      } catch (_) {
+        // Keep zero size; the worker reports the file read failure.
+      }
+      newTasks.add(
+        VaultUploadTask(
+          id: 'vault_upload_${base}_${_uploadTaskSeq++}',
+          fileName: source.fileName,
+          localPath: source.localPath,
+          totalBytes: totalBytes,
+          targetDirectory: targetDirectory,
+          overwrite: false,
+          status: VaultUploadTaskStatus.queued,
+        ),
+      );
+    }
+    if (newTasks.isEmpty || !state.isUnlocked || !state.canWrite) return;
+
+    final kept = state.uploadTasks
+        .where(
+          (task) =>
+              task.status != VaultUploadTaskStatus.completed &&
+              task.status != VaultUploadTaskStatus.cancelled,
+        )
+        .toList(growable: false);
     state = state.copyWith(
-      activeUpload: VaultUploadProgress(
-        fileName: fileName,
+      uploadTasks: List.unmodifiable([...kept, ...newTasks]),
+    );
+    unawaited(_drainUploadQueue());
+  }
+
+  /// Resolves an existing-name conflict task by overwriting or skipping it.
+  void resolveUploadConflict(String taskId, {required bool overwrite}) {
+    final index = state.uploadTasks.indexWhere((task) => task.id == taskId);
+    if (index < 0) return;
+    final task = state.uploadTasks[index];
+    if (task.status != VaultUploadTaskStatus.conflict) return;
+
+    if (!overwrite) {
+      _updateUploadTask(
+        taskId,
+        (current) => current.copyWith(
+          status: VaultUploadTaskStatus.cancelled,
+          clearError: true,
+        ),
+      );
+      return;
+    }
+    _updateUploadTask(
+      taskId,
+      (current) => current.copyWith(
+        overwrite: true,
+        status: VaultUploadTaskStatus.queued,
         sentBytes: 0,
-        totalBytes: total,
+        clearError: true,
       ),
     );
+    unawaited(_drainUploadQueue());
+  }
+
+  /// Re-queues a failed upload task for another attempt.
+  void retryUploadTask(String taskId) {
+    final index = state.uploadTasks.indexWhere((task) => task.id == taskId);
+    if (index < 0) return;
+    final task = state.uploadTasks[index];
+    if (task.status != VaultUploadTaskStatus.failed) return;
+    _updateUploadTask(
+      taskId,
+      (current) => current.copyWith(
+        status: VaultUploadTaskStatus.queued,
+        sentBytes: 0,
+        clearError: true,
+      ),
+    );
+    unawaited(_drainUploadQueue());
+  }
+
+  /// Cancels a queued or currently uploading task.
+  void cancelUploadTask(String taskId) {
+    final index = state.uploadTasks.indexWhere((task) => task.id == taskId);
+    if (index < 0) return;
+    final task = state.uploadTasks[index];
+    if (task.status == VaultUploadTaskStatus.queued) {
+      _updateUploadTask(
+        taskId,
+        (current) => current.copyWith(
+          status: VaultUploadTaskStatus.cancelled,
+          clearError: true,
+        ),
+      );
+      return;
+    }
+    if (task.status != VaultUploadTaskStatus.uploading) return;
+    _updateUploadTask(
+      taskId,
+      (current) => current.copyWith(status: VaultUploadTaskStatus.cancelled),
+    );
+    if (_uploadingTaskId == taskId) {
+      _uploadCancelToken?.cancel('user_cancelled');
+    }
+  }
+
+  /// Removes a task row, cancelling it first when still active.
+  void removeUploadTask(String taskId) {
+    final exists = state.uploadTasks.any((task) => task.id == taskId);
+    if (!exists) return;
+    final task = state.uploadTasks.firstWhere((task) => task.id == taskId);
+    if (task.isActive) {
+      cancelUploadTask(taskId);
+    }
+    final remaining = state.uploadTasks
+        .where((current) => current.id != taskId)
+        .toList(growable: false);
+    state = state.copyWith(
+      uploadTasks: remaining.isEmpty
+          ? const []
+          : List.unmodifiable(remaining),
+    );
+  }
+
+  /// Clears completed and cancelled tasks from the upload queue.
+  void clearFinishedUploads() {
+    final remaining = state.uploadTasks
+        .where(
+          (task) =>
+              task.status != VaultUploadTaskStatus.completed &&
+              task.status != VaultUploadTaskStatus.cancelled,
+        )
+        .toList(growable: false);
+    if (remaining.length == state.uploadTasks.length) return;
+    state = state.copyWith(
+      uploadTasks: remaining.isEmpty
+          ? const []
+          : List.unmodifiable(remaining),
+    );
+  }
+
+  /// Cancels all queued, uploading, and conflict-pending upload tasks.
+  void cancelAllUploads() {
+    final hasCancellable = state.uploadTasks.any(
+      (task) =>
+          task.status == VaultUploadTaskStatus.queued ||
+          task.status == VaultUploadTaskStatus.uploading ||
+          task.status == VaultUploadTaskStatus.conflict,
+    );
+    if (!hasCancellable) return;
+    final updated = state.uploadTasks
+        .map(
+          (task) =>
+              task.status == VaultUploadTaskStatus.queued ||
+                  task.status == VaultUploadTaskStatus.uploading ||
+                  task.status == VaultUploadTaskStatus.conflict
+              ? task.copyWith(
+                  status: VaultUploadTaskStatus.cancelled,
+                  clearError: true,
+                )
+              : task,
+        )
+        .toList(growable: false);
+    state = state.copyWith(uploadTasks: List.unmodifiable(updated));
+    _uploadCancelToken?.cancel('user_cancelled');
+  }
+
+  /// Cancels any in-flight upload request and invalidates the active worker.
+  void _resetUploadQueue() {
+    _uploadQueueEpoch++;
+    _uploadCancelToken?.cancel('vault_queue_reset');
+    _uploadCancelToken = null;
+    _uploadingTaskId = null;
+  }
+
+  Future<void> _drainUploadQueue() async {
+    if (_disposed || _uploadDrainEpoch != null) return;
+    final epoch = _uploadQueueEpoch;
+    _uploadDrainEpoch = epoch;
+    final succeededDirectories = <String>{};
+    try {
+      while (!_disposed && epoch == _uploadQueueEpoch) {
+        final server = _requireAdminServer();
+        if (server == null || !state.isUnlocked) break;
+        final next = _nextQueuedUpload();
+        if (next == null) break;
+        final directory = await _runUploadTask(server, next, epoch);
+        if (directory != null) {
+          succeededDirectories.add(directory);
+        }
+      }
+    } finally {
+      if (_uploadDrainEpoch == epoch) {
+        _uploadDrainEpoch = null;
+      }
+      if (!_disposed) {
+        if (epoch != _uploadQueueEpoch) {
+          if (_nextQueuedUpload() != null) {
+            unawaited(_drainUploadQueue());
+          }
+        } else if (succeededDirectories.isNotEmpty) {
+          await _refreshAfterUploadDrain(succeededDirectories, epoch);
+        }
+      }
+    }
+  }
+
+  VaultUploadTask? _nextQueuedUpload() {
+    for (final task in state.uploadTasks) {
+      if (task.status == VaultUploadTaskStatus.queued) return task;
+    }
+    return null;
+  }
+
+  Future<String?> _runUploadTask(
+    Server server,
+    VaultUploadTask task,
+    int epoch,
+  ) async {
+    final token = CancelToken();
+    _uploadCancelToken = token;
+    _uploadingTaskId = task.id;
+    _updateUploadTask(
+      task.id,
+      (current) => current.copyWith(
+        status: VaultUploadTaskStatus.uploading,
+        sentBytes: 0,
+        clearError: true,
+      ),
+    );
+
     try {
       await ref.read(vaultRepositoryProvider).uploadFile(
             server: server,
-            directory: state.currentPath,
-            file: file,
-            fileName: fileName,
-            overwrite: overwrite,
-            cancelToken: cancelToken,
-            onProgress: (sent, totalBytes) {
-              state = state.copyWith(
-                activeUpload: VaultUploadProgress(
-                  fileName: fileName,
-                  sentBytes: sent,
-                  totalBytes: totalBytes,
-                ),
-              );
-            },
+            directory: task.targetDirectory,
+            file: File(task.localPath),
+            fileName: task.fileName,
+            overwrite: task.overwrite,
+            cancelToken: token,
+            onProgress: (sent, total) =>
+                _updateUploadProgress(task.id, sent, total),
           );
+      if (_disposed || token.isCancelled || epoch != _uploadQueueEpoch) {
+        return null;
+      }
       touchActivity();
-      state = state.copyWith(clearUpload: true);
-      await loadDirectory(state.currentPath);
+      _updateUploadTask(
+        task.id,
+        (current) => current.copyWith(
+          status: VaultUploadTaskStatus.completed,
+          sentBytes: current.totalBytes > 0
+              ? current.totalBytes
+              : current.sentBytes,
+          clearError: true,
+        ),
+      );
+      return task.targetDirectory;
     } on ApiException catch (err) {
-      state = state.copyWith(clearUpload: true);
+      if (_disposed) return null;
+      if (token.isCancelled || epoch != _uploadQueueEpoch) {
+        _markUploadCancelled(task.id);
+        return null;
+      }
       if (err.errorKey == 'vault.locked') {
         await _handleLockedLocally();
+        return null;
       }
-      rethrow;
+      final isConflict =
+          err.statusCode == 409 ||
+          err.errorKey == 'files.already_exists' ||
+          err.errorKey == 'files.conflict';
+      _updateUploadTask(
+        task.id,
+        (current) => current.copyWith(
+          status: isConflict
+              ? VaultUploadTaskStatus.conflict
+              : VaultUploadTaskStatus.failed,
+          errorKey: isConflict ? null : err.errorKey,
+          retryAfterSeconds: isConflict ? null : err.retryAfterSeconds,
+          clearError: isConflict,
+        ),
+      );
+      return null;
     } catch (_) {
-      state = state.copyWith(clearUpload: true);
-      rethrow;
+      if (_disposed) return null;
+      if (token.isCancelled || epoch != _uploadQueueEpoch) {
+        _markUploadCancelled(task.id);
+        return null;
+      }
+      _updateUploadTask(
+        task.id,
+        (current) => current.copyWith(
+          status: VaultUploadTaskStatus.failed,
+          errorKey: 'ui.errors.network',
+          clearError: false,
+        ),
+      );
+      return null;
+    } finally {
+      if (_uploadingTaskId == task.id) {
+        _uploadingTaskId = null;
+        _uploadCancelToken = null;
+      }
+    }
+  }
+
+  void _markUploadCancelled(String taskId) {
+    _updateUploadTask(
+      taskId,
+      (current) => current.copyWith(status: VaultUploadTaskStatus.cancelled),
+    );
+  }
+
+  void _updateUploadProgress(String taskId, int sent, int total) {
+    if (_disposed) return;
+    final index = state.uploadTasks.indexWhere((task) => task.id == taskId);
+    if (index < 0) return;
+    final task = state.uploadTasks[index];
+    if (task.status != VaultUploadTaskStatus.uploading) return;
+    final totalBytes = total > 0 ? total : task.totalBytes;
+    final oldPercent = task.totalBytes > 0
+        ? (task.sentBytes * 100) ~/ task.totalBytes
+        : -1;
+    final newPercent = totalBytes > 0 ? (sent * 100) ~/ totalBytes : -1;
+    if (sent != totalBytes && oldPercent == newPercent) return;
+    _updateUploadTask(
+      taskId,
+      (current) => current.copyWith(
+        sentBytes: sent,
+        totalBytes: totalBytes,
+      ),
+    );
+  }
+
+  void _updateUploadTask(
+    String taskId,
+    VaultUploadTask Function(VaultUploadTask task) update,
+  ) {
+    if (_disposed) return;
+    final index = state.uploadTasks.indexWhere((task) => task.id == taskId);
+    if (index < 0) return;
+    final updated = List<VaultUploadTask>.of(state.uploadTasks);
+    updated[index] = update(updated[index]);
+    state = state.copyWith(uploadTasks: List.unmodifiable(updated));
+  }
+
+  Future<void> _refreshAfterUploadDrain(
+    Set<String> directories,
+    int epoch,
+  ) async {
+    if (_disposed || epoch != _uploadQueueEpoch || !state.isUnlocked) return;
+    if (state.searchActive) {
+      if (state.searchQuery.trim().isNotEmpty) {
+        await search(state.searchQuery);
+      }
+      return;
+    }
+    if (directories.contains(state.currentPath)) {
+      await loadDirectory(state.currentPath);
     }
   }
 }

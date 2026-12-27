@@ -1632,6 +1632,39 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get vaultUploadQueueTitle => 'Upload Queue';
+
+  @override
+  String get vaultUploadQueueEmpty => 'No upload tasks';
+
+  @override
+  String vaultUploadSummaryUploading(int current, int total) {
+    return 'Encrypting upload $current/$total';
+  }
+
+  @override
+  String vaultUploadSummaryDone(int succeeded, int total) {
+    return 'Encrypted uploads $succeeded/$total';
+  }
+
+  @override
+  String vaultUploadPendingCount(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String get vaultUploadViewQueue => 'View queue';
+
+  @override
+  String get vaultUploadStatusUploading => 'Uploading';
+
+  @override
+  String get vaultUploadActionSkip => 'Skip';
+
+  @override
+  String get vaultUploadActionCancelAll => 'Cancel All';
+
+  @override
   String get vaultPreparingPreview => 'Decrypting for preview...';
 
   @override

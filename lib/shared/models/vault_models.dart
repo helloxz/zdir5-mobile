@@ -217,18 +217,103 @@ class VaultUploadSession {
 /// Clipboard mode for in-vault copy / move paste flow.
 enum VaultClipboardOperation { copy, move }
 
-/// In-progress upload item displayed inline in the Vault header banner.
-class VaultUploadProgress {
-  const VaultUploadProgress({
+/// Local file selected for an in-memory encrypted Vault upload queue.
+class VaultUploadSource {
+  const VaultUploadSource({
     required this.fileName,
-    required this.sentBytes,
-    required this.totalBytes,
+    required this.localPath,
   });
 
   final String fileName;
-  final int sentBytes;
+  final String localPath;
+}
+
+/// Lifecycle status of one encrypted Vault upload queue task.
+enum VaultUploadTaskStatus {
+  queued,
+  uploading,
+  conflict,
+  completed,
+  failed,
+  cancelled,
+}
+
+/// One in-memory encrypted Vault upload task rendered in the upload queue.
+///
+/// Tasks are intentionally not persisted: locking the Vault or restarting the
+/// app cancels active requests and drops local file paths from memory.
+class VaultUploadTask {
+  const VaultUploadTask({
+    required this.id,
+    required this.fileName,
+    required this.localPath,
+    required this.totalBytes,
+    required this.targetDirectory,
+    required this.overwrite,
+    required this.status,
+    this.sentBytes = 0,
+    this.errorKey,
+    this.retryAfterSeconds,
+  });
+
+  final String id;
+  final String fileName;
+  final String localPath;
   final int totalBytes;
 
-  double get fraction =>
-      totalBytes > 0 ? (sentBytes / totalBytes).clamp(0.0, 1.0) : 0.0;
+  /// Directory snapshot captured when the task was enqueued.
+  final String targetDirectory;
+
+  /// Whether a conflict retry should overwrite the existing Vault entry.
+  final bool overwrite;
+
+  final VaultUploadTaskStatus status;
+  final int sentBytes;
+  final String? errorKey;
+  final int? retryAfterSeconds;
+
+  bool get isActive =>
+      status == VaultUploadTaskStatus.queued ||
+      status == VaultUploadTaskStatus.uploading;
+
+  bool get needsAttention =>
+      status == VaultUploadTaskStatus.conflict ||
+      status == VaultUploadTaskStatus.failed;
+
+  bool get isFinished =>
+      status == VaultUploadTaskStatus.completed ||
+      status == VaultUploadTaskStatus.failed ||
+      status == VaultUploadTaskStatus.cancelled;
+
+  double get fraction {
+    if (totalBytes > 0) {
+      return (sentBytes / totalBytes).clamp(0.0, 1.0);
+    }
+    return status == VaultUploadTaskStatus.completed ? 1.0 : 0.0;
+  }
+
+  VaultUploadTask copyWith({
+    int? totalBytes,
+    bool? overwrite,
+    VaultUploadTaskStatus? status,
+    int? sentBytes,
+    String? errorKey,
+    int? retryAfterSeconds,
+    bool clearError = false,
+  }) {
+    return VaultUploadTask(
+      id: id,
+      fileName: fileName,
+      localPath: localPath,
+      totalBytes: totalBytes ?? this.totalBytes,
+      targetDirectory: targetDirectory,
+      overwrite: overwrite ?? this.overwrite,
+      status: status ?? this.status,
+      sentBytes: sentBytes ?? this.sentBytes,
+      errorKey: clearError ? null : (errorKey ?? this.errorKey),
+      retryAfterSeconds: clearError
+          ? null
+          : (retryAfterSeconds ?? this.retryAfterSeconds),
+    );
+  }
 }

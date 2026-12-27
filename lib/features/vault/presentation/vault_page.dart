@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -24,6 +22,7 @@ import '../../files/presentation/widgets/file_operation_dialogs.dart';
 import 'vault_controller.dart';
 import 'vault_preview_pages.dart';
 import 'vault_sheets.dart';
+import 'vault_upload_queue.dart';
 
 /// Administrator-only Cloud Air Encrypted Vault screen supporting:
 /// - Optional biometric entry gate (`BiometricLockMode.vaultOnly`)
@@ -176,78 +175,46 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   Future<void> _pickAndUploadFiles() async {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true);
     if (result == null || result.files.isEmpty || !mounted) return;
+    final sources = <VaultUploadSource>[];
     for (final picked in result.files) {
       final path = picked.path;
       if (path == null) continue;
-      await _uploadSingleWithConflictRetry(
-        file: File(path),
-        fileName: picked.name,
-      );
+      sources.add(VaultUploadSource(fileName: picked.name, localPath: path));
     }
+    await _enqueueUploads(sources);
   }
 
   Future<void> _pickAndUploadMedia() async {
     final picker = ImagePicker();
     final files = await picker.pickMultipleMedia();
     if (files.isEmpty || !mounted) return;
+    final sources = <VaultUploadSource>[];
     for (final item in files) {
       final name = item.name.isNotEmpty ? item.name : p.basename(item.path);
-      await _uploadSingleWithConflictRetry(
-        file: File(item.path),
-        fileName: name,
-      );
+      sources.add(VaultUploadSource(fileName: name, localPath: item.path));
+    }
+    await _enqueueUploads(sources);
+  }
+
+  Future<void> _enqueueUploads(List<VaultUploadSource> sources) async {
+    if (sources.isEmpty || !mounted) return;
+    await ref.read(vaultControllerProvider.notifier).enqueueUploads(sources);
+    if (!mounted) return;
+    if (sources.length > 1 &&
+        ref.read(vaultControllerProvider).uploadTasks.isNotEmpty) {
+      await _openUploadQueueSheet();
     }
   }
 
-  Future<void> _uploadSingleWithConflictRetry({
-    required File file,
-    required String fileName,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    try {
-      await ref.read(vaultControllerProvider.notifier).uploadLocalFile(
-            file: file,
-            fileName: fileName,
-          );
-      _showSnack(l10n.vaultUploadSuccess(fileName));
-    } on ApiException catch (err) {
-      if ((err.statusCode == 409 || err.errorKey == 'files.already_exists') &&
-          mounted) {
-        final overwrite = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.transfersStatusConflict),
-            content: Text('$fileName\n\n${l10n.transfersConflictHint}'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text(l10n.cancelAction),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(l10n.transfersActionOverwrite),
-              ),
-            ],
-          ),
-        );
-        if (overwrite == true && mounted) {
-          try {
-            await ref.read(vaultControllerProvider.notifier).uploadLocalFile(
-                  file: file,
-                  fileName: fileName,
-                  overwrite: true,
-                );
-            _showSnack(l10n.vaultUploadSuccess(fileName));
-          } catch (retryErr) {
-            _showApiError(retryErr);
-          }
-        }
-        return;
-      }
-      _showApiError(err);
-    } catch (err) {
-      _showApiError(err);
-    }
+  Future<void> _openUploadQueueSheet() {
+    return showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (_) => const VaultUploadQueueSheet(),
+    );
   }
 
   Future<void> _createFolder() async {
@@ -928,61 +895,14 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                 ),
               ),
 
-            // Active upload progress bar
-            if (vaultState.activeUpload != null)
+            // Upload queue summary card (replaces per-file progress/toasts)
+            if (vaultState.uploadTasks.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: CloudAirCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.upload,
-                            size: 14,
-                            color: tokens.brand,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              vaultState.activeUpload!.fileName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: tokens.ink,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${(vaultState.activeUpload!.fraction * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: tokens.brandText,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(99),
-                        child: LinearProgressIndicator(
-                          value: vaultState.activeUpload!.fraction,
-                          minHeight: 4,
-                          color: tokens.brand,
-                          backgroundColor: tokens.surfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: VaultUploadSummaryCard(
+                  tasks: vaultState.uploadTasks,
+                  onTap: _openUploadQueueSheet,
+                  onDismiss: controller.clearFinishedUploads,
                 ),
               ),
 

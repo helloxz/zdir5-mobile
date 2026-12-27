@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:cupertino_ui/cupertino_ui.dart'
@@ -28,6 +29,7 @@ import 'package:zdir5_mobile/features/vault/data/vault_repository.dart';
 import 'package:zdir5_mobile/features/vault/presentation/vault_controller.dart';
 import 'package:zdir5_mobile/features/vault/presentation/vault_page.dart';
 import 'package:zdir5_mobile/features/vault/presentation/vault_preview_pages.dart';
+import 'package:zdir5_mobile/features/vault/presentation/vault_upload_queue.dart';
 import 'package:zdir5_mobile/shared/models/auth_models.dart';
 import 'package:zdir5_mobile/shared/models/file_models.dart';
 import 'package:zdir5_mobile/shared/models/vault_models.dart';
@@ -194,6 +196,108 @@ class _FakeVaultRepository extends VaultRepository {
     calls.add('delete:$path');
     entries.removeWhere((e) => e.path == path);
   }
+
+  final List<String> uploadCalls = [];
+  final Map<String, Completer<void>> uploadGates = {};
+  final Map<String, Object> uploadErrors = {};
+
+  @override
+  Future<VaultEntry> uploadFile({
+    required Server server,
+    required String directory,
+    required File file,
+    required String fileName,
+    bool overwrite = false,
+    CancelToken? cancelToken,
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    final label =
+        '$fileName@$directory${overwrite ? ':overwrite' : ''}';
+    uploadCalls.add(label);
+    calls.add('upload:$label');
+    onProgress?.call(0, 100);
+    final gate = uploadGates[fileName];
+    if (gate != null) {
+      if (cancelToken != null) {
+        await Future.any<void>([
+          gate.future,
+          cancelToken.whenCancel.then((_) {}),
+        ]);
+      } else {
+        await gate.future;
+      }
+    }
+    if (cancelToken?.isCancelled ?? false) {
+      throw const ApiException(errorKey: 'ui.errors.network');
+    }
+    final error = uploadErrors.remove(fileName);
+    if (error != null) throw error;
+    onProgress?.call(100, 100);
+    return VaultEntry(
+      name: fileName,
+      path: directory.isEmpty ? fileName : '$directory/$fileName',
+      isDir: false,
+      size: 100,
+      modifiedAt: DateTime(2026, 12, 27),
+      modifiedAtRaw: '2026-12-27T00:00:00Z',
+      encrypted: true,
+    );
+  }
+}
+
+ProviderContainer _vaultContainer({
+  required SharedPreferences prefs,
+  required SecureStorageService secure,
+  required VaultCacheService cache,
+  required _FakeVaultRepository repo,
+  required _FakeBiometricService bio,
+}) {
+  return ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      secureStorageServiceProvider.overrideWithValue(secure),
+      vaultCacheServiceProvider.overrideWithValue(cache),
+      vaultRepositoryProvider.overrideWithValue(repo),
+      biometricAuthServiceProvider.overrideWithValue(bio),
+      authControllerProvider.overrideWith(
+        () => _FixedAuthController(
+          AuthState(
+            status: AuthStatus.authenticated,
+            server: _adminServer(),
+            user: const AuthUser(username: 'admin', role: UserRole.admin),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+Future<void> _waitUntil(bool Function() predicate) async {
+  for (var i = 0; i < 200; i++) {
+    if (predicate()) return;
+    await Future<void>.delayed(Duration.zero);
+  }
+  fail('Condition was not met in time');
+}
+
+Future<File> _writeTempFile(Directory dir, String name, int bytes) async {
+  final file = File('${dir.path}/$name');
+  await file.writeAsBytes(List<int>.filled(bytes, 7));
+  return file;
+}
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() predicate,
+) async {
+  for (var i = 0; i < 120; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+    if (predicate()) {
+      await tester.pump();
+      return;
+    }
+  }
+  fail('Widget condition was not met in time');
 }
 
 Server _adminServer() => Server(
@@ -662,6 +766,475 @@ void main() {
       );
       expect(fallback.images.map((e) => e.path).toList(), ['a.webp']);
       expect(fallback.initialIndex, 0);
+    });
+  });
+
+  group('Vault upload queue', () {
+    test('runs sequentially, snapshots target directory, refreshes once',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final sandbox = await Directory.systemTemp.createTemp('zdir5_uq_seq_');
+      addTearDown(() async {
+        if (await sandbox.exists()) await sandbox.delete(recursive: true);
+      });
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = VaultCacheService(tempDirProvider: () async => sandbox);
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService();
+      final container = _vaultContainer(
+        prefs: prefs,
+        secure: secure,
+        cache: cache,
+        repo: repo,
+        bio: bio,
+      );
+      addTearDown(container.dispose);
+
+      container.read(vaultControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      final vault = container.read(vaultControllerProvider.notifier);
+      await vault.unlock(password: 'my-secret-pass');
+      await vault.loadDirectory('docs');
+      final a = await _writeTempFile(sandbox, 'a.bin', 120);
+      final b = await _writeTempFile(sandbox, 'b.bin', 60);
+      final c = await _writeTempFile(sandbox, 'c.bin', 30);
+
+      repo.uploadGates['a.bin'] = Completer<void>();
+      final listCallsBefore =
+          repo.calls.where((call) => call.startsWith('list:')).length;
+      await vault.enqueueUploads([
+        VaultUploadSource(fileName: 'a.bin', localPath: a.path),
+        VaultUploadSource(fileName: 'b.bin', localPath: b.path),
+        VaultUploadSource(fileName: 'c.bin', localPath: c.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.isNotEmpty &&
+            tasks.first.status == VaultUploadTaskStatus.uploading;
+      });
+      var state = container.read(vaultControllerProvider);
+      expect(state.uploadTasks[0].status, VaultUploadTaskStatus.uploading);
+      expect(state.uploadTasks[1].status, VaultUploadTaskStatus.queued);
+      expect(state.uploadTasks[2].status, VaultUploadTaskStatus.queued);
+      expect(
+        state.uploadTasks.every((task) => task.targetDirectory == 'docs'),
+        isTrue,
+      );
+      expect(repo.uploadCalls, ['a.bin@docs']);
+
+      // Navigation during upload must not redirect queued snapshots.
+      await vault.loadDirectory('other');
+      repo.uploadGates['a.bin']!.complete();
+      await _waitUntil(
+        () => container
+            .read(vaultControllerProvider)
+            .uploadTasks
+            .every((task) => task.status == VaultUploadTaskStatus.completed),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        repo.uploadCalls,
+        ['a.bin@docs', 'b.bin@docs', 'c.bin@docs'],
+      );
+      expect(
+        repo.calls.where((call) => call.startsWith('list:')).length,
+        listCallsBefore + 1,
+      );
+
+      // Uploading in the currently viewed directory refreshes it once.
+      await vault.loadDirectory('docs');
+      final listCallsBeforeBatch =
+          repo.calls.where((call) => call.startsWith('list:')).length;
+      final d = await _writeTempFile(sandbox, 'd.bin', 10);
+      final e = await _writeTempFile(sandbox, 'e.bin', 20);
+      await vault.enqueueUploads([
+        VaultUploadSource(fileName: 'd.bin', localPath: d.path),
+        VaultUploadSource(fileName: 'e.bin', localPath: e.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.length == 2 &&
+            tasks.every((task) => task.status == VaultUploadTaskStatus.completed);
+      });
+      await _waitUntil(
+        () =>
+            repo.calls.where((call) => call.startsWith('list:')).length ==
+            listCallsBeforeBatch + 1,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        repo.calls.where((call) => call.startsWith('list:')).length,
+        listCallsBeforeBatch + 1,
+      );
+    });
+
+    test('conflicts resolve inline while other files keep uploading', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final sandbox = await Directory.systemTemp.createTemp('zdir5_uq_conf_');
+      addTearDown(() async {
+        if (await sandbox.exists()) await sandbox.delete(recursive: true);
+      });
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = VaultCacheService(tempDirProvider: () async => sandbox);
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService();
+      final container = _vaultContainer(
+        prefs: prefs,
+        secure: secure,
+        cache: cache,
+        repo: repo,
+        bio: bio,
+      );
+      addTearDown(container.dispose);
+
+      container.read(vaultControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      final vault = container.read(vaultControllerProvider.notifier);
+      await vault.unlock(password: 'my-secret-pass');
+
+      final conflict = await _writeTempFile(sandbox, 'conflict.bin', 40);
+      final next = await _writeTempFile(sandbox, 'next.bin', 20);
+      repo.uploadErrors['conflict.bin'] = const ApiException(
+        errorKey: 'files.already_exists',
+        statusCode: 409,
+      );
+      await vault.enqueueUploads([
+        VaultUploadSource(
+          fileName: 'conflict.bin',
+          localPath: conflict.path,
+        ),
+        VaultUploadSource(fileName: 'next.bin', localPath: next.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.length == 2 &&
+            tasks[0].status == VaultUploadTaskStatus.conflict &&
+            tasks[1].status == VaultUploadTaskStatus.completed;
+      });
+      expect(repo.uploadCalls, ['conflict.bin@', 'next.bin@']);
+
+      final conflictTask =
+          container.read(vaultControllerProvider).uploadTasks[0];
+      vault.resolveUploadConflict(conflictTask.id, overwrite: true);
+      await _waitUntil(
+        () => container
+            .read(vaultControllerProvider)
+            .uploadTasks
+            .firstWhere((task) => task.id == conflictTask.id)
+            .status == VaultUploadTaskStatus.completed,
+      );
+      expect(repo.uploadCalls.last, 'conflict.bin@:overwrite');
+
+      final skip = await _writeTempFile(sandbox, 'skip.bin', 10);
+      repo.uploadErrors['skip.bin'] = const ApiException(
+        errorKey: 'files.already_exists',
+        statusCode: 409,
+      );
+      await vault.enqueueUploads([
+        VaultUploadSource(fileName: 'skip.bin', localPath: skip.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.length == 1 &&
+            tasks.first.status == VaultUploadTaskStatus.conflict;
+      });
+      final skipTask = container.read(vaultControllerProvider).uploadTasks.first;
+      vault.resolveUploadConflict(skipTask.id, overwrite: false);
+      final afterSkip = container.read(vaultControllerProvider).uploadTasks;
+      expect(afterSkip.first.status, VaultUploadTaskStatus.cancelled);
+      expect(
+        repo.uploadCalls.where((call) => call.startsWith('skip.bin')),
+        hasLength(1),
+      );
+      vault.clearFinishedUploads();
+      expect(container.read(vaultControllerProvider).uploadTasks, isEmpty);
+    });
+
+    test('failed tasks retry and cancelled tasks stop cleanly', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final sandbox = await Directory.systemTemp.createTemp('zdir5_uq_retry_');
+      addTearDown(() async {
+        if (await sandbox.exists()) await sandbox.delete(recursive: true);
+      });
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = VaultCacheService(tempDirProvider: () async => sandbox);
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService();
+      final container = _vaultContainer(
+        prefs: prefs,
+        secure: secure,
+        cache: cache,
+        repo: repo,
+        bio: bio,
+      );
+      addTearDown(container.dispose);
+
+      container.read(vaultControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      final vault = container.read(vaultControllerProvider.notifier);
+      await vault.unlock(password: 'my-secret-pass');
+
+      final fail = await _writeTempFile(sandbox, 'fail.bin', 30);
+      repo.uploadErrors['fail.bin'] = const ApiException(
+        errorKey: 'ui.errors.network',
+      );
+      await vault.enqueueUploads([
+        VaultUploadSource(fileName: 'fail.bin', localPath: fail.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.isNotEmpty &&
+            tasks.first.status == VaultUploadTaskStatus.failed;
+      });
+      final failed = container.read(vaultControllerProvider).uploadTasks.first;
+      expect(failed.errorKey, 'ui.errors.network');
+      vault.retryUploadTask(failed.id);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.isNotEmpty &&
+            tasks.first.status == VaultUploadTaskStatus.completed;
+      });
+      expect(
+        repo.uploadCalls.where((call) => call == 'fail.bin@'),
+        hasLength(2),
+      );
+
+      final slow = await _writeTempFile(sandbox, 'slow.bin', 80);
+      final queued = await _writeTempFile(sandbox, 'queued.bin', 40);
+      repo.uploadGates['slow.bin'] = Completer<void>();
+      await vault.enqueueUploads([
+        VaultUploadSource(fileName: 'slow.bin', localPath: slow.path),
+        VaultUploadSource(fileName: 'queued.bin', localPath: queued.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.length == 2 &&
+            tasks[0].status == VaultUploadTaskStatus.uploading;
+      });
+      var tasks = container.read(vaultControllerProvider).uploadTasks;
+      vault.cancelUploadTask(tasks[1].id);
+      expect(
+        container.read(vaultControllerProvider).uploadTasks[1].status,
+        VaultUploadTaskStatus.cancelled,
+      );
+      vault.cancelUploadTask(tasks[0].id);
+      expect(
+        container.read(vaultControllerProvider).uploadTasks[0].status,
+        VaultUploadTaskStatus.cancelled,
+      );
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        repo.uploadCalls.where((call) => call.startsWith('queued.bin')),
+        isEmpty,
+      );
+      expect(
+        container.read(vaultControllerProvider).uploadTasks[0].status,
+        VaultUploadTaskStatus.cancelled,
+      );
+      expect(
+        container.read(vaultControllerProvider).uploadTasks[1].status,
+        VaultUploadTaskStatus.cancelled,
+      );
+    });
+
+    test('locking the vault cancels and clears the upload queue', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final sandbox = await Directory.systemTemp.createTemp('zdir5_uq_lock_');
+      addTearDown(() async {
+        if (await sandbox.exists()) await sandbox.delete(recursive: true);
+      });
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = VaultCacheService(tempDirProvider: () async => sandbox);
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService();
+      final container = _vaultContainer(
+        prefs: prefs,
+        secure: secure,
+        cache: cache,
+        repo: repo,
+        bio: bio,
+      );
+      addTearDown(container.dispose);
+
+      container.read(vaultControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      final vault = container.read(vaultControllerProvider.notifier);
+      await vault.unlock(password: 'my-secret-pass');
+
+      final lockFile = await _writeTempFile(sandbox, 'lock.bin', 90);
+      final waitFile = await _writeTempFile(sandbox, 'wait.bin', 10);
+      repo.uploadGates['lock.bin'] = Completer<void>();
+      await vault.enqueueUploads([
+        VaultUploadSource(fileName: 'lock.bin', localPath: lockFile.path),
+        VaultUploadSource(fileName: 'wait.bin', localPath: waitFile.path),
+      ]);
+      await _waitUntil(() {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.isNotEmpty &&
+            tasks.first.status == VaultUploadTaskStatus.uploading;
+      });
+
+      await vault.lock();
+      var state = container.read(vaultControllerProvider);
+      expect(state.isUnlocked, isFalse);
+      expect(state.uploadTasks, isEmpty);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      state = container.read(vaultControllerProvider);
+      expect(state.isUnlocked, isFalse);
+      expect(state.uploadTasks, isEmpty);
+      expect(
+        repo.uploadCalls.where((call) => call.startsWith('wait.bin')),
+        isEmpty,
+      );
+    });
+  });
+
+  group('Vault upload queue UI', () {
+    testWidgets('shows summary card and inline conflict actions without toasts',
+        (tester) async {
+      tester.view.physicalSize = const Size(430, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = _NoopVaultCache();
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            secureStorageServiceProvider.overrideWithValue(secure),
+            vaultCacheServiceProvider.overrideWithValue(cache),
+            vaultRepositoryProvider.overrideWithValue(repo),
+            biometricAuthServiceProvider.overrideWithValue(bio),
+            authControllerProvider.overrideWith(
+              () => _FixedAuthController(
+                AuthState(
+                  status: AuthStatus.authenticated,
+                  server: _adminServer(),
+                  user: const AuthUser(
+                    username: 'admin',
+                    role: UserRole.admin,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: CloudAirTheme.light(),
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: VaultPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(VaultPage)),
+        listen: false,
+      );
+      final vault = container.read(vaultControllerProvider.notifier);
+      await vault.unlock(password: 'my-secret-pass');
+      await tester.pump();
+      expect(find.text('Passport.pdf'), findsOneWidget);
+
+      repo.uploadGates['a.bin'] = Completer<void>();
+      repo.uploadErrors['conflict.bin'] = const ApiException(
+        errorKey: 'files.already_exists',
+        statusCode: 409,
+      );
+      final sourcePath = File('pubspec.yaml').absolute.path;
+      await tester.runAsync(() async {
+        await vault.enqueueUploads([
+          VaultUploadSource(fileName: 'a.bin', localPath: sourcePath),
+          VaultUploadSource(fileName: 'conflict.bin', localPath: sourcePath),
+        ]);
+      });
+      await _pumpUntil(
+        tester,
+        () => container.read(vaultControllerProvider).uploadTasks.isNotEmpty &&
+            container.read(vaultControllerProvider).uploadTasks.first.status ==
+                VaultUploadTaskStatus.uploading,
+      );
+
+      expect(find.text(_enL10n.vaultUploadSummaryUploading(1, 2)), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.tap(find.text(_enL10n.vaultUploadSummaryUploading(1, 2)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(_enL10n.vaultUploadQueueTitle), findsOneWidget);
+      expect(find.text('a.bin'), findsWidgets);
+      expect(find.text('conflict.bin'), findsOneWidget);
+      expect(find.text('Queued 1'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        repo.uploadGates['a.bin']!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump();
+      await _pumpUntil(tester, () {
+        final tasks = container.read(vaultControllerProvider).uploadTasks;
+        return tasks.length == 2 &&
+            tasks[1].status == VaultUploadTaskStatus.conflict;
+      });
+      expect(find.text(_enL10n.transfersStatusConflict), findsWidgets);
+      expect(find.text(_enL10n.vaultUploadActionSkip), findsOneWidget);
+      expect(find.text(_enL10n.transfersActionOverwrite), findsOneWidget);
+
+      await tester.tap(find.text(_enL10n.transfersActionOverwrite));
+      await _pumpUntil(
+        tester,
+        () => container
+            .read(vaultControllerProvider)
+            .uploadTasks
+            .every((task) => task.status == VaultUploadTaskStatus.completed),
+      );
+      expect(repo.uploadCalls, contains('conflict.bin@:overwrite'));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(_enL10n.vaultUploadSummaryDone(2, 2)), findsOneWidget);
+      expect(find.text(_enL10n.transfersStatusCompleted), findsNothing);
+      expect(find.text('Tap to view upload details'), findsNothing);
+
+      // Completed summary card is single-line with View queue next to dismiss.
+      final viewQueue = find.text(_enL10n.vaultUploadViewQueue);
+      final dismiss = find.byTooltip(_enL10n.transfersClearFinished);
+      expect(viewQueue, findsOneWidget);
+      expect(dismiss, findsOneWidget);
+      expect(
+        tester.getCenter(viewQueue).dy,
+        closeTo(tester.getCenter(dismiss).dy, 0.5),
+      );
+
+      await tester.tap(find.text(_enL10n.transfersClearFinished));
+      await tester.pump();
+      expect(container.read(vaultControllerProvider).uploadTasks, isEmpty);
+      expect(find.text(_enL10n.vaultUploadQueueEmpty), findsOneWidget);
+      expect(find.text(_enL10n.vaultUploadSummaryDone(2, 2)), findsNothing);
+
+      Navigator.of(tester.element(find.byType(VaultUploadQueueSheet))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await vault.lock();
+      await tester.pump();
     });
   });
 

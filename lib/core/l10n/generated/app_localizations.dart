@@ -2978,6 +2978,60 @@ abstract class AppLocalizations {
   /// **'Encrypted upload complete: {name}'**
   String vaultUploadSuccess(String name);
 
+  /// No description provided for @vaultUploadQueueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload Queue'**
+  String get vaultUploadQueueTitle;
+
+  /// No description provided for @vaultUploadQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No upload tasks'**
+  String get vaultUploadQueueEmpty;
+
+  /// No description provided for @vaultUploadSummaryUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypting upload {current}/{total}'**
+  String vaultUploadSummaryUploading(int current, int total);
+
+  /// No description provided for @vaultUploadSummaryDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted uploads {succeeded}/{total}'**
+  String vaultUploadSummaryDone(int succeeded, int total);
+
+  /// No description provided for @vaultUploadPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending'**
+  String vaultUploadPendingCount(int count);
+
+  /// No description provided for @vaultUploadViewQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'View queue'**
+  String get vaultUploadViewQueue;
+
+  /// No description provided for @vaultUploadStatusUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get vaultUploadStatusUploading;
+
+  /// No description provided for @vaultUploadActionSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get vaultUploadActionSkip;
+
+  /// No description provided for @vaultUploadActionCancelAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel All'**
+  String get vaultUploadActionCancelAll;
+
   /// No description provided for @vaultPreparingPreview.
   ///
   /// In en, this message translates to:
