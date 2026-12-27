@@ -147,15 +147,15 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
       // Pause background music so platform audio sessions do not collide.
       await ref.read(audioSessionControllerProvider.notifier).pauseIfPlaying();
 
-      final source = await ref.read(previewRepositoryProvider).resolveMediaSource(
+      final source = await ref
+          .read(previewRepositoryProvider)
+          .resolveMediaSource(
             server: widget.server,
             storageId: widget.storageId,
             entry: widget.entry,
           );
       if (!mounted) return;
-      await _player.open(
-        Media(source.url, httpHeaders: source.headers),
-      );
+      await _player.open(Media(source.url, httpHeaders: source.headers));
       // Re-apply user-adjusted playback options after loading a new stream.
       await _player.setRate(_speed);
       await _player.setVolume(_volume);
@@ -212,6 +212,7 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
+      isScrollControlled: true,
       builder: (ctx) {
         var volume = _volume;
         var lastNonZero = _lastNonZeroVolume;
@@ -228,102 +229,114 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
             }
 
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: tokens.inkTertiary.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Icon(
-                          volume <= 0
-                              ? LucideIcons.volumeX
-                              : LucideIcons.volume2,
-                          size: 18,
-                          color: tokens.inkSecondary,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          l10n.previewVolume,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.ink,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: tokens.inkTertiary.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(99),
                           ),
                         ),
-                        const Spacer(),
-                        Text(
-                          '${volume.round()}%',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Icon(
+                            volume <= 0
+                                ? LucideIcons.volumeX
+                                : LucideIcons.volume2,
+                            size: 18,
                             color: tokens.inkSecondary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    SliderTheme(
-                      data: SliderTheme.of(ctx).copyWith(
-                        trackHeight: 4,
-                        activeTrackColor: tokens.brand,
-                        inactiveTrackColor:
-                            tokens.inkTertiary.withValues(alpha: 0.25),
-                        thumbColor: tokens.brand,
-                        overlayColor: tokens.brand.withValues(alpha: 0.12),
-                        thumbShape:
-                            const RoundSliderThumbShape(enabledThumbRadius: 8),
-                        overlayShape:
-                            const RoundSliderOverlayShape(overlayRadius: 18),
-                      ),
-                      child: Slider(
-                        value: volume.clamp(0.0, 100.0).toDouble(),
-                        min: 0,
-                        max: 100,
-                        onChanged: enabled ? (value) => apply(value) : null,
-                      ),
-                    ),
-                    if (!enabled) ...[
-                      Text(
-                        l10n.previewVolumeUnavailable,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: tokens.inkSecondary,
-                        ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.previewVolume,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.ink,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${volume.round()}%',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.inkSecondary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
-                    ],
-                    const SizedBox(height: 4),
-                    FilledButton.tonalIcon(
-                      onPressed: enabled
-                          ? () => apply(
+                      SliderTheme(
+                        data: SliderTheme.of(ctx).copyWith(
+                          trackHeight: 4,
+                          activeTrackColor: tokens.brand,
+                          inactiveTrackColor: tokens.inkTertiary.withValues(
+                            alpha: 0.25,
+                          ),
+                          thumbColor: tokens.brand,
+                          overlayColor: tokens.brand.withValues(alpha: 0.12),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 8,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 18,
+                          ),
+                        ),
+                        child: Slider(
+                          value: volume.clamp(0.0, 100.0).toDouble(),
+                          min: 0,
+                          max: 100,
+                          onChanged: enabled ? (value) => apply(value) : null,
+                        ),
+                      ),
+                      if (!enabled) ...[
+                        Text(
+                          l10n.previewVolumeUnavailable,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: tokens.inkSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      const SizedBox(height: 4),
+                      FilledButton.tonalIcon(
+                        onPressed: enabled
+                            ? () => apply(
                                 volume > 0
                                     ? 0
                                     : (lastNonZero > 0 ? lastNonZero : 100),
                               )
-                          : null,
-                      icon: Icon(
-                        volume > 0 ? LucideIcons.volumeX : LucideIcons.volume2,
-                        size: 18,
+                            : null,
+                        icon: Icon(
+                          volume > 0
+                              ? LucideIcons.volumeX
+                              : LucideIcons.volume2,
+                          size: 18,
+                        ),
+                        label: Text(
+                          volume > 0 ? l10n.previewMute : l10n.previewUnmute,
+                        ),
                       ),
-                      label: Text(
-                        volume > 0 ? l10n.previewMute : l10n.previewUnmute,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
@@ -345,10 +358,7 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
       bottomButtonBar: [
         const MaterialPositionIndicator(),
         const Spacer(),
-        _VideoSpeedButton(
-          player: _player,
-          onPressed: _pickSpeed,
-        ),
+        _VideoSpeedButton(player: _player, onPressed: _pickSpeed),
         _VideoVolumeButton(
           player: _player,
           audioUnavailable: _audioDeviceUnavailable,
@@ -371,6 +381,17 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
       seekBarThumbSize: 14.0,
       seekBarPositionColor: accent,
       seekBarThumbColor: accent,
+      topButtonBar: fullscreen
+          ? [
+              Expanded(
+                child: _FullscreenTopBar(
+                  title: widget.entry.name,
+                  subtitle: Formatters.fileSize(widget.entry.size),
+                ),
+              ),
+            ]
+          : base.topButtonBar,
+      topButtonBarMargin: const EdgeInsets.symmetric(horizontal: 8),
     );
   }
 
@@ -412,99 +433,97 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
                 child: CircularProgressIndicator(color: Colors.white),
               )
             : _errorMessage != null && !_hasMediaLoaded
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.circleAlert,
-                            size: 38,
-                            color: tokens.danger,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _errorMessage!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          FilledButton(
-                            onPressed: _openStream,
-                            child: Text(l10n.retryAction),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : Stack(
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Center(
-                        child: MaterialVideoControlsTheme(
-                          normal: _buildControlsTheme(
-                            base: kDefaultMaterialVideoControlsThemeData,
-                            accent: tokens.brand,
-                            fullscreen: false,
-                          ),
-                          fullscreen: _buildControlsTheme(
-                            base: kDefaultMaterialVideoControlsThemeDataFullscreen,
-                            accent: tokens.brand,
-                            fullscreen: true,
-                          ),
-                          child: Video(
-                            controller: _videoController,
-                          ),
+                      Icon(
+                        LucideIcons.circleAlert,
+                        size: 38,
+                        color: tokens.danger,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _errorMessage!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
                         ),
                       ),
-                      if (_audioDeviceUnavailable)
-                        Positioned(
-                          top: 12,
-                          left: 16,
-                          right: 16,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.72),
-                                borderRadius: BorderRadius.circular(
-                                  CloudAirTokens.radiusPill,
-                                ),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.16),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    LucideIcons.volumeOff,
-                                    size: 14,
-                                    color: Colors.white70,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    isZh
-                                        ? '当前设备音频输出不可用，已静音播放'
-                                        : 'Audio output unavailable, playing muted',
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                      const SizedBox(height: 14),
+                      FilledButton(
+                        onPressed: _openStream,
+                        child: Text(l10n.retryAction),
+                      ),
                     ],
                   ),
+                ),
+              )
+            : Stack(
+                children: [
+                  Center(
+                    child: MaterialVideoControlsTheme(
+                      normal: _buildControlsTheme(
+                        base: kDefaultMaterialVideoControlsThemeData,
+                        accent: tokens.brand,
+                        fullscreen: false,
+                      ),
+                      fullscreen: _buildControlsTheme(
+                        base: kDefaultMaterialVideoControlsThemeDataFullscreen,
+                        accent: tokens.brand,
+                        fullscreen: true,
+                      ),
+                      child: Video(controller: _videoController),
+                    ),
+                  ),
+                  if (_audioDeviceUnavailable)
+                    Positioned(
+                      top: 12,
+                      left: 16,
+                      right: 16,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(
+                              CloudAirTokens.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.volumeOff,
+                                size: 14,
+                                color: Colors.white70,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isZh
+                                    ? '当前设备音频输出不可用，已静音播放'
+                                    : 'Audio output unavailable, playing muted',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
       ),
     );
   }
@@ -515,10 +534,7 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
 /// Listens to [Player.stream.rate] so its label stays correct in both the
 /// inline player and the fullscreen route (which snapshots the controls theme).
 class _VideoSpeedButton extends StatefulWidget {
-  const _VideoSpeedButton({
-    required this.player,
-    required this.onPressed,
-  });
+  const _VideoSpeedButton({required this.player, required this.onPressed});
 
   final Player player;
   final VoidCallback onPressed;
@@ -636,6 +652,59 @@ class _VideoVolumeButtonState extends State<_VideoVolumeButton> {
       iconSize: 24,
       color: widget.audioUnavailable ? Colors.white38 : Colors.white,
       icon: Icon(icon),
+    );
+  }
+}
+
+/// Top overlay bar shown in the fullscreen video route with a back button that
+/// exits fullscreen back to the inline player plus the file title metadata.
+class _FullscreenTopBar extends StatelessWidget {
+  const _FullscreenTopBar({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => exitFullscreen(context),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          icon: const Icon(
+            LucideIcons.arrowLeft,
+            size: 22,
+            color: Colors.white,
+          ),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xB8FFFFFF), fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

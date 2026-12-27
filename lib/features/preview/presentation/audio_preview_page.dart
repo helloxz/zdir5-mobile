@@ -45,7 +45,9 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
     super.initState();
     Future.microtask(() {
       if (!mounted) return;
-      ref.read(audioSessionControllerProvider.notifier).openSession(
+      ref
+          .read(audioSessionControllerProvider.notifier)
+          .openSession(
             server: widget.server,
             storageId: widget.storageId,
             tracks: widget.tracks,
@@ -64,6 +66,7 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
+      isScrollControlled: true,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
@@ -77,90 +80,102 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
             }
 
             return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: tokens.inkTertiary.withValues(alpha: 0.4),
-                          borderRadius: BorderRadius.circular(99),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: tokens.inkTertiary.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Icon(
-                          volume <= 0
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Icon(
+                            volume <= 0
+                                ? LucideIcons.volumeX
+                                : LucideIcons.volume2,
+                            size: 18,
+                            color: tokens.inkSecondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.previewVolume,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: tokens.ink,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${volume.round()}%',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.inkSecondary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SliderTheme(
+                        data: SliderTheme.of(ctx).copyWith(
+                          trackHeight: 4,
+                          activeTrackColor: tokens.brand,
+                          inactiveTrackColor: tokens.inkTertiary.withValues(
+                            alpha: 0.25,
+                          ),
+                          thumbColor: tokens.brand,
+                          overlayColor: tokens.brand.withValues(alpha: 0.12),
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 8,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 18,
+                          ),
+                        ),
+                        child: Slider(
+                          value: volume.clamp(0.0, 100.0).toDouble(),
+                          min: 0,
+                          max: 100,
+                          onChanged: (value) => apply(value),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      FilledButton.tonalIcon(
+                        onPressed: () => apply(
+                          volume > 0
+                              ? 0
+                              : (lastNonZero > 0 ? lastNonZero : 100),
+                        ),
+                        icon: Icon(
+                          volume > 0
                               ? LucideIcons.volumeX
                               : LucideIcons.volume2,
                           size: 18,
-                          color: tokens.inkSecondary,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          l10n.previewVolume,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: tokens.ink,
-                          ),
+                        label: Text(
+                          volume > 0 ? l10n.previewMute : l10n.previewUnmute,
                         ),
-                        const Spacer(),
-                        Text(
-                          '${volume.round()}%',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: tokens.inkSecondary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    SliderTheme(
-                      data: SliderTheme.of(ctx).copyWith(
-                        trackHeight: 4,
-                        activeTrackColor: tokens.brand,
-                        inactiveTrackColor:
-                            tokens.inkTertiary.withValues(alpha: 0.25),
-                        thumbColor: tokens.brand,
-                        overlayColor: tokens.brand.withValues(alpha: 0.12),
-                        thumbShape:
-                            const RoundSliderThumbShape(enabledThumbRadius: 8),
-                        overlayShape:
-                            const RoundSliderOverlayShape(overlayRadius: 18),
                       ),
-                      child: Slider(
-                        value: volume.clamp(0.0, 100.0).toDouble(),
-                        min: 0,
-                        max: 100,
-                        onChanged: (value) => apply(value),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    FilledButton.tonalIcon(
-                      onPressed: () => apply(
-                        volume > 0
-                            ? 0
-                            : (lastNonZero > 0 ? lastNonZero : 100),
-                      ),
-                      icon: Icon(
-                        volume > 0 ? LucideIcons.volumeX : LucideIcons.volume2,
-                        size: 18,
-                      ),
-                      label: Text(
-                        volume > 0 ? l10n.previewMute : l10n.previewUnmute,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
@@ -238,12 +253,10 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
     final l10n = AppLocalizations.of(context);
     final session = ref.watch(audioSessionControllerProvider);
 
-    final tracks =
-        session.hasActiveSession ? session.tracks : widget.tracks;
-    final currentIndex = (session.hasActiveSession
-            ? session.currentIndex
-            : widget.initialIndex)
-        .clamp(0, tracks.length - 1);
+    final tracks = session.hasActiveSession ? session.tracks : widget.tracks;
+    final currentIndex =
+        (session.hasActiveSession ? session.currentIndex : widget.initialIndex)
+            .clamp(0, tracks.length - 1);
     final track = tracks[currentIndex];
     final player = session.handler?.player;
     final loading = session.loading || !session.hasActiveSession;
@@ -290,8 +303,8 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
               session.volume <= 0
                   ? LucideIcons.volumeX
                   : (session.volume < 50
-                      ? LucideIcons.volume1
-                      : LucideIcons.volume2),
+                        ? LucideIcons.volume1
+                        : LucideIcons.volume2),
               size: 20,
             ),
           ),
@@ -374,22 +387,24 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
     final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor =
-        isDark ? const Color(0xFFF670C7) : const Color(0xFFC11574);
+    final accentColor = isDark
+        ? const Color(0xFFF670C7)
+        : const Color(0xFFC11574);
     final controller = ref.read(audioSessionControllerProvider.notifier);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final artworkSize =
-            (constraints.maxHeight * 0.34).clamp(148.0, 236.0);
+        final artworkSize = (constraints.maxHeight * 0.34).clamp(148.0, 236.0);
         final artworkRadius = (artworkSize * 0.16).clamp(24.0, 38.0);
 
         return SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight:
-                  (constraints.maxHeight - 32).clamp(0.0, double.infinity),
+              minHeight: (constraints.maxHeight - 32).clamp(
+                0.0,
+                double.infinity,
+              ),
             ),
             child: Center(
               child: ConstrainedBox(
@@ -403,7 +418,8 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                       final playerState = stateSnap.data;
                       final playing =
                           !loading && (playerState?.playing ?? false);
-                      final buffering = loading ||
+                      final buffering =
+                          loading ||
                           player == null ||
                           playerState?.processingState ==
                               ProcessingState.loading ||
@@ -427,8 +443,9 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                                   height: artworkSize,
                                   decoration: BoxDecoration(
                                     color: tokens.surface,
-                                    borderRadius:
-                                        BorderRadius.circular(artworkRadius),
+                                    borderRadius: BorderRadius.circular(
+                                      artworkRadius,
+                                    ),
                                     border: Border.all(
                                       color: accentColor.withValues(
                                         alpha: isDark ? 0.22 : 0.14,
@@ -503,7 +520,9 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                                     vertical: 12,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: tokens.danger.withValues(alpha: 0.10),
+                                    color: tokens.danger.withValues(
+                                      alpha: 0.10,
+                                    ),
                                     borderRadius: BorderRadius.circular(
                                       CloudAirTokens.radiusItem,
                                     ),
@@ -539,7 +558,8 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                               _buildProgressSlider(
                                 context: context,
                                 player: player,
-                                disabled: loading ||
+                                disabled:
+                                    loading ||
                                     errorMessage != null ||
                                     player == null,
                               ),
@@ -552,7 +572,8 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                                 errorMessage: errorMessage,
                                 hasPrev: hasPrev,
                                 hasNext: hasNext,
-                                canControl: errorMessage == null &&
+                                canControl:
+                                    errorMessage == null &&
                                     !loading &&
                                     player != null,
                               ),
@@ -579,10 +600,12 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
   }) {
     final tokens = context.cloudAir;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final inactiveTrackColor =
-        tokens.ink.withValues(alpha: isDark ? 0.16 : 0.12);
-    final bufferedTrackColor =
-        tokens.brand.withValues(alpha: isDark ? 0.34 : 0.26);
+    final inactiveTrackColor = tokens.ink.withValues(
+      alpha: isDark ? 0.16 : 0.12,
+    );
+    final bufferedTrackColor = tokens.brand.withValues(
+      alpha: isDark ? 0.34 : 0.26,
+    );
 
     return StreamBuilder<Duration?>(
       stream: player?.durationStream,
@@ -598,8 +621,9 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
           stream: player?.bufferedPositionStream,
           initialData: player?.bufferedPosition,
           builder: (context, bufSnap) {
-            final buffered =
-                disabled ? Duration.zero : (bufSnap.data ?? Duration.zero);
+            final buffered = disabled
+                ? Duration.zero
+                : (bufSnap.data ?? Duration.zero);
             final bufferedMs = totalMs > 0
                 ? buffered.inMilliseconds.clamp(0, totalMs).toDouble()
                 : 0.0;
@@ -608,8 +632,9 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
               stream: player?.positionStream,
               initialData: player?.position,
               builder: (context, posSnap) {
-                final livePos =
-                    disabled ? Duration.zero : (posSnap.data ?? Duration.zero);
+                final livePos = disabled
+                    ? Duration.zero
+                    : (posSnap.data ?? Duration.zero);
                 final liveMs = totalMs > 0
                     ? livePos.inMilliseconds.clamp(0, totalMs).toDouble()
                     : 0.0;
@@ -835,8 +860,9 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color:
-                          session.speed != 1.0 ? tokens.brandText : tokens.ink,
+                      color: session.speed != 1.0
+                          ? tokens.brandText
+                          : tokens.ink,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -883,10 +909,7 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
           ),
           subtitle: Text(
             Formatters.fileSize(item.size),
-            style: TextStyle(
-              fontSize: 11,
-              color: tokens.inkSecondary,
-            ),
+            style: TextStyle(fontSize: 11, color: tokens.inkSecondary),
           ),
           onTap: () {
             if (closeOnSelect) Navigator.of(ctx).pop();
