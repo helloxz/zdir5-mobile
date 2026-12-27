@@ -437,6 +437,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get filesOperationCreating => '正在创建...';
+
+  @override
+  String get filesOperationRenaming => '正在重命名...';
+
+  @override
+  String get filesOperationDeleting => '正在删除...';
+
+  @override
+  String get filesOperationPasting => '正在粘贴...';
+
+  @override
   String get filesInvalidName => '名称不能包含 / 或 \\，也不能为 . 或 ..';
 
   @override

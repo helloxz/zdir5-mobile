@@ -452,6 +452,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get filesOperationCreating => 'Creating...';
+
+  @override
+  String get filesOperationRenaming => 'Renaming...';
+
+  @override
+  String get filesOperationDeleting => 'Deleting...';
+
+  @override
+  String get filesOperationPasting => 'Pasting...';
+
+  @override
   String get filesInvalidName => 'Name cannot contain / or \\ or be . / ..';
 
   @override

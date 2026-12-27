@@ -202,6 +202,10 @@
       }
     }
   },
+  "filesOperationCreating": "Creating...",
+  "filesOperationRenaming": "Renaming...",
+  "filesOperationDeleting": "Deleting...",
+  "filesOperationPasting": "Pasting...",
   "filesInvalidName": "Name cannot contain / or \\ or be . / ..",
   "filesActionRename": "Rename",
   "filesActionCopy": "Copy",

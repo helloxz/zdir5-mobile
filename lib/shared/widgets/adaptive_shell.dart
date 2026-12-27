@@ -47,6 +47,9 @@ class AdaptiveShell extends ConsumerWidget {
         (s) => s.selectionMode || s.currentPath.isNotEmpty,
       ),
     );
+    final filesOperation = ref.watch(
+      filesControllerProvider.select((s) => s.activeOperation),
+    );
 
     final Widget shell;
     if (isTablet && size.width >= AppConstants.tabletPortraitMaxWidth) {
@@ -88,18 +91,98 @@ class AdaptiveShell extends ConsumerWidget {
     // intercept Android back gestures before they close the activity.
     return PopScope(
       canPop: currentDestination != AppDestination.files ||
-          !filesHasInternalBack,
+          (!filesHasInternalBack && filesOperation == null),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop || currentDestination != AppDestination.files) return;
         final notifier = ref.read(filesControllerProvider.notifier);
         final filesState = ref.read(filesControllerProvider);
+        if (filesState.activeOperation != null) return;
         if (filesState.selectionMode) {
           notifier.exitSelectionMode();
         } else if (filesState.currentPath.isNotEmpty) {
           notifier.goUp();
         }
       },
-      child: shell,
+      child: Stack(
+        children: [
+          shell,
+          if (filesOperation != null)
+            Positioned.fill(
+              child: _FileOperationOverlay(operation: filesOperation),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FileOperationOverlay extends StatelessWidget {
+  const _FileOperationOverlay({required this.operation});
+
+  final FileOperationKind operation;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final label = switch (operation) {
+      FileOperationKind.create => l10n.filesOperationCreating,
+      FileOperationKind.rename => l10n.filesOperationRenaming,
+      FileOperationKind.delete => l10n.filesOperationDeleting,
+      FileOperationKind.paste => l10n.filesOperationPasting,
+    };
+
+    return AbsorbPointer(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ModalBarrier(
+            dismissible: false,
+            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.18),
+          ),
+          Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.surface,
+                  borderRadius:
+                      BorderRadius.circular(CloudAirTokens.radiusCard),
+                  border: Border.all(color: tokens.hairline),
+                  boxShadow: tokens.navShadow,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: tokens.brand,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

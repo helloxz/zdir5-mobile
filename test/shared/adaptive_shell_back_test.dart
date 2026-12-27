@@ -37,6 +37,14 @@ class _FakeFilesController extends FilesController {
   void exitSelectionMode() {
     state = state.copyWith(selectionMode: false, selectedPaths: const {});
   }
+
+  void beginOperation(FileOperationKind kind) {
+    state = state.copyWith(operating: true, activeOperation: kind);
+  }
+
+  void endOperation() {
+    state = state.copyWith(operating: false, clearActiveOperation: true);
+  }
 }
 
 class _FakeAudioSessionController extends AudioSessionController {
@@ -132,6 +140,71 @@ void main() {
       router.go(AppDestination.transfers.routePath);
       await tester.pumpAndSettle();
       expect(await tester.binding.handlePopRoute(), isFalse);
+    },
+  );
+
+  testWidgets(
+    'operation overlay blocks interaction and system back until finished',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          filesControllerProvider.overrideWith(_FakeFilesController.new),
+          audioSessionControllerProvider.overrideWith(
+            _FakeAudioSessionController.new,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      var tapped = false;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: AdaptiveShell(
+              currentDestination: AppDestination.files,
+              role: UserRole.admin,
+              username: 'admin',
+              serverName: 'Test Server',
+              onSelectDestination: (_) {},
+              child: Center(
+                child: FilledButton(
+                  onPressed: () => tapped = true,
+                  child: const Text('Underlying action'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final controller =
+          container.read(filesControllerProvider.notifier)
+              as _FakeFilesController;
+      controller.beginOperation(FileOperationKind.rename);
+      await tester.pump();
+
+      expect(find.text('Renaming...'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      await tester.tap(find.text('Underlying action'), warnIfMissed: false);
+      expect(tapped, isFalse);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      expect(
+        container.read(filesControllerProvider).activeOperation,
+        FileOperationKind.rename,
+      );
+
+      controller.endOperation();
+      await tester.pumpAndSettle();
+      expect(find.text('Renaming...'), findsNothing);
+
+      await tester.tap(find.text('Underlying action'));
+      expect(tapped, isTrue);
     },
   );
 }

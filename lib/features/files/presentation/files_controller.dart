@@ -12,6 +12,9 @@ import '../../../shared/models/file_operations_models.dart';
 import '../../../shared/models/storage_models.dart';
 import '../../auth/presentation/auth_controller.dart';
 
+/// Mutating file operation currently in progress, surfaced as a loading state.
+enum FileOperationKind { create, rename, delete, paste }
+
 /// Immutable UI state for the Cloud Air file browser and file operations.
 @immutable
 class FilesState {
@@ -31,6 +34,7 @@ class FilesState {
     this.loadingEntries = false,
     this.loadingMore = false,
     this.operating = false,
+    this.activeOperation,
     this.errorKey,
     this.selectedEntry,
     this.selectionMode = false,
@@ -58,6 +62,9 @@ class FilesState {
   final bool loadingEntries;
   final bool loadingMore;
   final bool operating;
+
+  /// Kind of active mutation, used to show a specific loading state.
+  final FileOperationKind? activeOperation;
   final String? errorKey;
 
   /// Highlighted entry for the tablet landscape Master-Detail right pane.
@@ -121,6 +128,8 @@ class FilesState {
     bool? loadingEntries,
     bool? loadingMore,
     bool? operating,
+    FileOperationKind? activeOperation,
+    bool clearActiveOperation = false,
     String? errorKey,
     bool clearError = false,
     FileEntry? selectedEntry,
@@ -149,6 +158,9 @@ class FilesState {
       loadingEntries: loadingEntries ?? this.loadingEntries,
       loadingMore: loadingMore ?? this.loadingMore,
       operating: operating ?? this.operating,
+      activeOperation: clearActiveOperation
+          ? null
+          : (activeOperation ?? this.activeOperation),
       errorKey: clearError ? null : (errorKey ?? this.errorKey),
       selectedEntry:
           clearSelectedEntry ? null : (selectedEntry ?? this.selectedEntry),
@@ -669,7 +681,7 @@ class FilesController extends Notifier<FilesState> {
   Future<FileEntry> createDirectory(String name) async {
     final (server, storage) = _requireServerAndStorage();
     final targetPath = _joinPath(state.currentPath, name.trim());
-    state = state.copyWith(operating: true);
+    _beginOperation(FileOperationKind.create);
     try {
       final created = await ref.read(filesRepositoryProvider).createDirectory(
             server: server,
@@ -685,7 +697,7 @@ class FilesController extends Notifier<FilesState> {
       );
       return created;
     } finally {
-      state = state.copyWith(operating: false);
+      _endOperation();
     }
   }
 
@@ -693,7 +705,7 @@ class FilesController extends Notifier<FilesState> {
   Future<FileEntry> createFile(String name) async {
     final (server, storage) = _requireServerAndStorage();
     final targetPath = _joinPath(state.currentPath, name.trim());
-    state = state.copyWith(operating: true);
+    _beginOperation(FileOperationKind.create);
     try {
       final created = await ref.read(filesRepositoryProvider).createFile(
             server: server,
@@ -709,7 +721,7 @@ class FilesController extends Notifier<FilesState> {
       );
       return created;
     } finally {
-      state = state.copyWith(operating: false);
+      _endOperation();
     }
   }
 
@@ -721,7 +733,8 @@ class FilesController extends Notifier<FilesState> {
   }) async {
     final (server, storage) = _requireServerAndStorage();
     final destination = _joinPath(entry.parentPath, newName.trim());
-    state = state.copyWith(operating: true);
+    final listPath = state.currentPath;
+    _beginOperation(FileOperationKind.rename);
     try {
       final renamed = await ref.read(filesRepositoryProvider).moveEntry(
             server: server,
@@ -732,30 +745,23 @@ class FilesController extends Notifier<FilesState> {
           );
       invalidateDirectoryCache(
         storageId: storage.id,
-        path: state.currentPath,
+        path: listPath,
         includeDescendants: entry.isDir,
       );
       _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
-      await _loadEntries(
-        storage: storage,
-        path: state.currentPath,
-        refresh: true,
-        reloadAdminStatus: true,
-        useCache: false,
-      );
-      if (state.selectedEntry?.path == entry.path) {
-        state = state.copyWith(selectedEntry: renamed);
-      }
+      _applyLocalRename(entry, renamed);
+      _revalidateDirectorySilently(storage: storage, path: listPath);
       return renamed;
     } finally {
-      state = state.copyWith(operating: false);
+      _endOperation();
     }
   }
 
   /// Deletes a single [entry] (passing `recursive: true` for directories).
   Future<void> deleteSingleEntry(FileEntry entry) async {
     final (server, storage) = _requireServerAndStorage();
-    state = state.copyWith(operating: true);
+    final listPath = state.currentPath;
+    _beginOperation(FileOperationKind.delete);
     try {
       await ref.read(filesRepositoryProvider).deleteEntry(
             server: server,
@@ -763,24 +769,16 @@ class FilesController extends Notifier<FilesState> {
             path: entry.path,
             recursive: entry.isDir,
           );
-      if (state.selectedEntry?.path == entry.path) {
-        state = state.copyWith(clearSelectedEntry: true);
-      }
       invalidateDirectoryCache(
         storageId: storage.id,
-        path: state.currentPath,
+        path: listPath,
         includeDescendants: entry.isDir,
       );
       _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
-      await _loadEntries(
-        storage: storage,
-        path: state.currentPath,
-        refresh: true,
-        reloadAdminStatus: true,
-        useCache: false,
-      );
+      _applyLocalDelete({entry.path});
+      _revalidateDirectorySilently(storage: storage, path: listPath);
     } finally {
-      state = state.copyWith(operating: false);
+      _endOperation();
     }
   }
 
@@ -832,7 +830,7 @@ class FilesController extends Notifier<FilesState> {
       throw const ApiException(errorKey: 'files.invalid_move');
     }
 
-    state = state.copyWith(operating: true);
+    _beginOperation(FileOperationKind.paste);
     try {
       final result = await ref.read(filesRepositoryProvider).batchTransfer(
             server: server,
@@ -866,7 +864,7 @@ class FilesController extends Notifier<FilesState> {
       );
       return result;
     } finally {
-      state = state.copyWith(operating: false);
+      _endOperation();
     }
   }
 
@@ -878,8 +876,9 @@ class FilesController extends Notifier<FilesState> {
       throw const ApiException(errorKey: 'validation.transfer_sources');
     }
     final hasDirs = items.any((e) => e.isDir);
+    final listPath = state.currentPath;
 
-    state = state.copyWith(operating: true);
+    _beginOperation(FileOperationKind.delete);
     try {
       final result = await ref.read(filesRepositoryProvider).batchDelete(
             server: server,
@@ -887,27 +886,35 @@ class FilesController extends Notifier<FilesState> {
             sources: items.map((e) => e.path).toList(growable: false),
             recursive: hasDirs,
           );
+      final failedItems = result.failedItems;
+      final failedPaths =
+          failedItems.map((item) => _cleanPath(item.source)).toSet();
+      final Set<String> deletedPaths;
+      if (!result.hasFailures) {
+        deletedPaths = {for (final item in items) item.path};
+      } else if (failedItems.isNotEmpty) {
+        deletedPaths = {
+          for (final item in items)
+            if (!failedPaths.contains(_cleanPath(item.path))) item.path,
+        };
+      } else {
+        deletedPaths = const {};
+      }
       state = state.copyWith(
         selectionMode: false,
         selectedPaths: const {},
-        clearSelectedEntry: true,
       );
       invalidateDirectoryCache(
         storageId: storage.id,
-        path: state.currentPath,
+        path: listPath,
         includeDescendants: hasDirs,
       );
       _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
-      await _loadEntries(
-        storage: storage,
-        path: state.currentPath,
-        refresh: true,
-        reloadAdminStatus: true,
-        useCache: false,
-      );
+      _applyLocalDelete(deletedPaths);
+      _revalidateDirectorySilently(storage: storage, path: listPath);
       return result;
     } finally {
-      state = state.copyWith(operating: false);
+      _endOperation();
     }
   }
 
@@ -1017,6 +1024,98 @@ class FilesController extends Notifier<FilesState> {
     });
   }
 
+  void _beginOperation(FileOperationKind kind) {
+    state = state.copyWith(
+      operating: true,
+      activeOperation: kind,
+    );
+  }
+
+  void _endOperation() {
+    state = state.copyWith(
+      operating: false,
+      clearActiveOperation: true,
+    );
+  }
+
+  /// Applies a confirmed rename to the loaded list immediately.
+  void _applyLocalRename(FileEntry source, FileEntry renamed) {
+    final updatedEntries = <FileEntry>[
+      for (final entry in state.entries)
+        if (entry.path == source.path) renamed else entry,
+    ];
+    final updatedStatus =
+        Map<String, EntryStatusBadge>.from(state.statusByPath);
+    _removeStatusFor(
+      updatedStatus,
+      _cleanPath(source.path),
+      source.isDir,
+    );
+    state = state.copyWith(
+      entries: List<FileEntry>.unmodifiable(updatedEntries),
+      statusByPath: Map<String, EntryStatusBadge>.unmodifiable(updatedStatus),
+      selectedEntry: state.selectedEntry?.path == source.path ? renamed : null,
+    );
+  }
+
+  /// Removes confirmed deleted entries from the loaded list immediately.
+  void _applyLocalDelete(Set<String> deletedPaths) {
+    if (deletedPaths.isEmpty) return;
+    final normalizedDeleted = deletedPaths.map(_cleanPath).toSet();
+    final remaining = <FileEntry>[
+      for (final entry in state.entries)
+        if (!normalizedDeleted.contains(_cleanPath(entry.path))) entry,
+    ];
+    final removedCount = state.entries.length - remaining.length;
+    final nextTotal = state.total > removedCount
+        ? state.total - removedCount
+        : 0;
+    final selected = state.selectedEntry;
+    final selectedDeleted = selected != null &&
+        normalizedDeleted.contains(_cleanPath(selected.path));
+    final updatedStatus =
+        Map<String, EntryStatusBadge>.from(state.statusByPath);
+    for (final path in normalizedDeleted) {
+      _removeStatusFor(updatedStatus, path, true);
+    }
+    state = state.copyWith(
+      entries: List<FileEntry>.unmodifiable(remaining),
+      total: nextTotal,
+      statusByPath: Map<String, EntryStatusBadge>.unmodifiable(updatedStatus),
+      clearSelectedEntry: selectedDeleted,
+    );
+  }
+
+  void _removeStatusFor(
+    Map<String, EntryStatusBadge> statusMap,
+    String path,
+    bool includeDescendants,
+  ) {
+    statusMap.remove(path);
+    if (includeDescendants) {
+      final prefix = '$path/';
+      statusMap.removeWhere((key, _) => key.startsWith(prefix));
+    }
+  }
+
+  /// Refreshes the current directory after a confirmed mutation without
+  /// blocking success feedback; failures keep the local list update.
+  void _revalidateDirectorySilently({
+    required StorageInfo storage,
+    required String path,
+  }) {
+    unawaited(
+      _loadEntries(
+        storage: storage,
+        path: path,
+        refresh: true,
+        reloadAdminStatus: true,
+        useCache: false,
+        silent: true,
+      ),
+    );
+  }
+
   (dynamic, StorageInfo) _requireServerAndStorage() {
     final server = ref.read(authControllerProvider).server;
     final storage = state.selectedStorage;
@@ -1032,6 +1131,7 @@ class FilesController extends Notifier<FilesState> {
     required bool refresh,
     bool reloadAdminStatus = false,
     bool useCache = false,
+    bool silent = false,
   }) async {
     final auth = ref.read(authControllerProvider);
     final server = auth.server;
@@ -1109,7 +1209,7 @@ class FilesController extends Notifier<FilesState> {
         loadingMore: false,
         clearError: true,
       );
-    } else {
+    } else if (!silent) {
       state = state.copyWith(
         loadingEntries: true,
         loadingMore: false,
@@ -1178,14 +1278,14 @@ class FilesController extends Notifier<FilesState> {
       );
     } on ApiException catch (err) {
       if (gen != _requestGeneration) return;
-      if (isStaleWhileRevalidate) return;
+      if (isStaleWhileRevalidate || silent) return;
       state = state.copyWith(
         loadingEntries: false,
         errorKey: err.errorKey,
       );
     } catch (_) {
       if (gen != _requestGeneration) return;
-      if (isStaleWhileRevalidate) return;
+      if (isStaleWhileRevalidate || silent) return;
       state = state.copyWith(
         loadingEntries: false,
         errorKey: 'ui.errors.network',

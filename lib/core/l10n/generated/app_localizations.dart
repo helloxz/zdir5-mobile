@@ -914,6 +914,30 @@ abstract class AppLocalizations {
   /// **'Created \"{name}\"'**
   String filesCreatedSuccess(String name);
 
+  /// No description provided for @filesOperationCreating.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating...'**
+  String get filesOperationCreating;
+
+  /// No description provided for @filesOperationRenaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Renaming...'**
+  String get filesOperationRenaming;
+
+  /// No description provided for @filesOperationDeleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting...'**
+  String get filesOperationDeleting;
+
+  /// No description provided for @filesOperationPasting.
+  ///
+  /// In en, this message translates to:
+  /// **'Pasting...'**
+  String get filesOperationPasting;
+
   /// No description provided for @filesInvalidName.
   ///
   /// In en, this message translates to:
