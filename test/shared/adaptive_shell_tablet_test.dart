@@ -61,11 +61,12 @@ void main() {
       expect(find.text('Zdir5'), findsOneWidget);
       expect(find.text('Administrator'), findsNothing);
       expect(find.text('Workspace'), findsOneWidget);
-      expect(find.text('Manage'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
       expect(find.text('Offline'), findsOneWidget);
       expect(find.text('Vault'), findsOneWidget);
       expect(find.text('Shares'), findsOneWidget);
       expect(find.text('Trash'), findsOneWidget);
+      expect(find.text('System Status'), findsOneWidget);
 
       final titleWidth = tester.getSize(find.text('Zdir5')).width;
       final titlePainter = TextPainter(
@@ -118,7 +119,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Manage'), findsNothing);
+      expect(find.text('More'), findsNothing);
+      expect(find.text('System Status'), findsNothing);
       expect(find.text('Offline'), findsNothing);
       expect(find.text('Vault'), findsNothing);
       expect(find.text('Public'), findsNothing);

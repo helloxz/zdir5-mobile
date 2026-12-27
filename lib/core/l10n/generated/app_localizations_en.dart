@@ -1228,13 +1228,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navVault => 'Vault';
 
   @override
-  String get navManage => 'Manage';
+  String get navManage => 'More';
+
+  @override
+  String get navSystemStatus => 'System Status';
 
   @override
   String get navGroupPrimary => 'Workspace';
 
   @override
-  String get navGroupManage => 'Manage';
+  String get navGroupManage => 'More';
 
   @override
   String get proFeatureUnavailableMessage =>
@@ -1254,10 +1257,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Phase 2 Stage 2 will add encrypted browsing, Face ID / biometric lock, and background privacy blur.';
 
   @override
-  String get manageHubSubtitle => 'Manage share links and trash';
+  String get manageHubSubtitle => 'Access shares, trash, and server status';
 
   @override
   String get manageSectionResources => 'Distribution & Cleanup';
+
+  @override
+  String get manageSectionServer => 'Server';
 
   @override
   String get manageSharesSubtitle =>
@@ -1266,6 +1272,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get manageTrashSubtitle =>
       'Restore deleted items or purge to free disk space';
+
+  @override
+  String get manageSystemStatusSubtitle =>
+      'Monitor CPU, memory, disks, and services';
 
   @override
   String manageCountItems(int count) {
@@ -1602,4 +1612,118 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultLockedSuccess => 'Vault locked and decrypted cache cleared';
+
+  @override
+  String get systemStatusAutoRefreshOn => 'Auto-refresh every 5s';
+
+  @override
+  String get systemStatusAutoRefreshPaused => 'Auto-refresh paused';
+
+  @override
+  String systemStatusUpdatedAt(String time) {
+    return 'Updated $time';
+  }
+
+  @override
+  String get systemStatusOverviewSection => 'Server & Host';
+
+  @override
+  String get systemStatusZdirVersion => 'Zdir Version';
+
+  @override
+  String get systemStatusUptime => 'Uptime';
+
+  @override
+  String get systemStatusOs => 'Operating System';
+
+  @override
+  String systemStatusArchCores(String arch, int cores) {
+    return '$arch · $cores cores';
+  }
+
+  @override
+  String get systemStatusKernel => 'Kernel';
+
+  @override
+  String get systemStatusCpuModel => 'Processor';
+
+  @override
+  String get systemStatusResourcesSection => 'Live Resources';
+
+  @override
+  String get systemStatusCpu => 'CPU Usage';
+
+  @override
+  String get systemStatusMemory => 'Memory';
+
+  @override
+  String get systemStatusLoad => 'Load Average';
+
+  @override
+  String get systemStatusLoadHint => '1 / 5 / 15 min';
+
+  @override
+  String get systemStatusScopeHost => 'Host';
+
+  @override
+  String get systemStatusScopeContainer => 'Container';
+
+  @override
+  String systemStatusCpuLimitCores(String limit) {
+    return 'Limit $limit cores';
+  }
+
+  @override
+  String systemStatusMemoryAvailable(String size) {
+    return '$size available';
+  }
+
+  @override
+  String get systemStatusDisksSection => 'Disk Storage';
+
+  @override
+  String systemStatusDiskFree(String size) {
+    return '$size free';
+  }
+
+  @override
+  String get systemStatusDisksEmpty => 'No mounted disk metrics available';
+
+  @override
+  String get systemStatusProcessSection => 'Process & Services';
+
+  @override
+  String get systemStatusZdirProcess => 'Zdir Server';
+
+  @override
+  String systemStatusProcessMeta(String heap, int goroutines) {
+    return 'Heap $heap · $goroutines goroutines';
+  }
+
+  @override
+  String get systemStatusServiceDownloads => 'Offline Downloads (aria2-next)';
+
+  @override
+  String get systemStatusServiceTransfers => 'Cross-Cloud Transfer (rclone)';
+
+  @override
+  String get systemStatusServiceTunnel => 'Tunnel (cloudflared)';
+
+  @override
+  String get systemStatusStateRunning => 'Running';
+
+  @override
+  String get systemStatusStateIdle => 'Idle';
+
+  @override
+  String get systemStatusStateStopped => 'Stopped';
+
+  @override
+  String get systemStatusStateNotInstalled => 'Not installed';
+
+  @override
+  String get systemStatusStateUnavailable => 'Unavailable';
+
+  @override
+  String get systemStatusUnavailable => 'Not available on this host';
 }

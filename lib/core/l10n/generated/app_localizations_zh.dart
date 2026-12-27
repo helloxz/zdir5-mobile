@@ -1182,13 +1182,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navVault => '保险库';
 
   @override
-  String get navManage => '管理';
+  String get navManage => '更多';
+
+  @override
+  String get navSystemStatus => '系统状态';
 
   @override
   String get navGroupPrimary => '常用空间';
 
   @override
-  String get navGroupManage => '管理与分发';
+  String get navGroupManage => '更多';
 
   @override
   String get proFeatureUnavailableMessage =>
@@ -1208,16 +1211,22 @@ class AppLocalizationsZh extends AppLocalizations {
       '将在第二期第 2 阶段提供端到端加密目录浏览、Face ID / 指纹锁与后台隐私遮罩。';
 
   @override
-  String get manageHubSubtitle => '集中管理分享链接与回收站';
+  String get manageHubSubtitle => '查看分享、回收站与服务器运行状态';
 
   @override
   String get manageSectionResources => '资源分发与清理';
+
+  @override
+  String get manageSectionServer => '服务器';
 
   @override
   String get manageSharesSubtitle => '管理分享链接、提取码与有效期';
 
   @override
   String get manageTrashSubtitle => '还原误删文件或清空释放磁盘空间';
+
+  @override
+  String get manageSystemStatusSubtitle => '查看 CPU、内存、磁盘与扩展服务状态';
 
   @override
   String manageCountItems(int count) {
@@ -1534,4 +1543,118 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get vaultLockedSuccess => '保险库已锁定并清理本地缓存';
+
+  @override
+  String get systemStatusAutoRefreshOn => '每 5 秒自动刷新';
+
+  @override
+  String get systemStatusAutoRefreshPaused => '已暂停自动刷新';
+
+  @override
+  String systemStatusUpdatedAt(String time) {
+    return '更新于 $time';
+  }
+
+  @override
+  String get systemStatusOverviewSection => '服务与主机';
+
+  @override
+  String get systemStatusZdirVersion => 'Zdir 版本';
+
+  @override
+  String get systemStatusUptime => '已运行';
+
+  @override
+  String get systemStatusOs => '操作系统';
+
+  @override
+  String systemStatusArchCores(String arch, int cores) {
+    return '$arch · $cores 核';
+  }
+
+  @override
+  String get systemStatusKernel => '内核版本';
+
+  @override
+  String get systemStatusCpuModel => '处理器';
+
+  @override
+  String get systemStatusResourcesSection => '实时资源';
+
+  @override
+  String get systemStatusCpu => 'CPU 使用率';
+
+  @override
+  String get systemStatusMemory => '内存占用';
+
+  @override
+  String get systemStatusLoad => '平均负载';
+
+  @override
+  String get systemStatusLoadHint => '1 / 5 / 15 分钟';
+
+  @override
+  String get systemStatusScopeHost => '宿主机';
+
+  @override
+  String get systemStatusScopeContainer => '容器限额';
+
+  @override
+  String systemStatusCpuLimitCores(String limit) {
+    return '限额 $limit 核';
+  }
+
+  @override
+  String systemStatusMemoryAvailable(String size) {
+    return '可用 $size';
+  }
+
+  @override
+  String get systemStatusDisksSection => '磁盘容量';
+
+  @override
+  String systemStatusDiskFree(String size) {
+    return '剩余 $size';
+  }
+
+  @override
+  String get systemStatusDisksEmpty => '暂无可用磁盘挂载信息';
+
+  @override
+  String get systemStatusProcessSection => '进程与扩展服务';
+
+  @override
+  String get systemStatusZdirProcess => 'Zdir 主进程';
+
+  @override
+  String systemStatusProcessMeta(String heap, int goroutines) {
+    return '堆内存 $heap · $goroutines 协程';
+  }
+
+  @override
+  String get systemStatusServiceDownloads => '离线下载 (aria2-next)';
+
+  @override
+  String get systemStatusServiceTransfers => '跨云传输 (rclone)';
+
+  @override
+  String get systemStatusServiceTunnel => '内网隧道 (cloudflared)';
+
+  @override
+  String get systemStatusStateRunning => '运行中';
+
+  @override
+  String get systemStatusStateIdle => '空闲';
+
+  @override
+  String get systemStatusStateStopped => '已停止';
+
+  @override
+  String get systemStatusStateNotInstalled => '未安装';
+
+  @override
+  String get systemStatusStateUnavailable => '不可用';
+
+  @override
+  String get systemStatusUnavailable => '当前环境暂不支持采集';
 }

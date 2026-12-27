@@ -674,18 +674,21 @@
   "filesMoreActionsTooltip": "More actions",
   "navOfflineDownloads": "Offline",
   "navVault": "Vault",
-  "navManage": "Manage",
+  "navManage": "More",
+  "navSystemStatus": "System Status",
   "navGroupPrimary": "Workspace",
-  "navGroupManage": "Manage",
+  "navGroupManage": "More",
   "proFeatureUnavailableMessage": "This feature is not currently enabled on this Zdir5 server and requires a matching server license.",
   "proFeatureRefreshStatus": "Refresh Status",
   "vaultProNoticeTitle": "Encrypted Vault Unavailable",
   "vaultComingSoonTitle": "Encrypted Vault Coming Next",
   "vaultComingSoonSubtitle": "Phase 2 Stage 2 will add encrypted browsing, Face ID / biometric lock, and background privacy blur.",
-  "manageHubSubtitle": "Manage share links and trash",
+  "manageHubSubtitle": "Access shares, trash, and server status",
   "manageSectionResources": "Distribution & Cleanup",
+  "manageSectionServer": "Server",
   "manageSharesSubtitle": "Manage share links, passcodes, and expiration",
   "manageTrashSubtitle": "Restore deleted items or purge to free disk space",
+  "manageSystemStatusSubtitle": "Monitor CPU, memory, disks, and services",
   "manageCountItems": "{count} items",
   "@manageCountItems": {
     "placeholders": {
@@ -853,5 +856,87 @@
   "vaultBiometricCleared": "Saved vault password removed",
   "vaultLockNowAction": "Lock Now",
   "vaultLockNowSubtitle": "Destroy vault session and immediately wipe decrypted local cache",
-  "vaultLockedSuccess": "Vault locked and decrypted cache cleared"
+  "vaultLockedSuccess": "Vault locked and decrypted cache cleared",
+  "systemStatusAutoRefreshOn": "Auto-refresh every 5s",
+  "systemStatusAutoRefreshPaused": "Auto-refresh paused",
+  "systemStatusUpdatedAt": "Updated {time}",
+  "@systemStatusUpdatedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "systemStatusOverviewSection": "Server & Host",
+  "systemStatusZdirVersion": "Zdir Version",
+  "systemStatusUptime": "Uptime",
+  "systemStatusOs": "Operating System",
+  "systemStatusArchCores": "{arch} · {cores} cores",
+  "@systemStatusArchCores": {
+    "placeholders": {
+      "arch": {
+        "type": "String"
+      },
+      "cores": {
+        "type": "int"
+      }
+    }
+  },
+  "systemStatusKernel": "Kernel",
+  "systemStatusCpuModel": "Processor",
+  "systemStatusResourcesSection": "Live Resources",
+  "systemStatusCpu": "CPU Usage",
+  "systemStatusMemory": "Memory",
+  "systemStatusLoad": "Load Average",
+  "systemStatusLoadHint": "1 / 5 / 15 min",
+  "systemStatusScopeHost": "Host",
+  "systemStatusScopeContainer": "Container",
+  "systemStatusCpuLimitCores": "Limit {limit} cores",
+  "@systemStatusCpuLimitCores": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "systemStatusMemoryAvailable": "{size} available",
+  "@systemStatusMemoryAvailable": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "systemStatusDisksSection": "Disk Storage",
+  "systemStatusDiskFree": "{size} free",
+  "@systemStatusDiskFree": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "systemStatusDisksEmpty": "No mounted disk metrics available",
+  "systemStatusProcessSection": "Process & Services",
+  "systemStatusZdirProcess": "Zdir Server",
+  "systemStatusProcessMeta": "Heap {heap} · {goroutines} goroutines",
+  "@systemStatusProcessMeta": {
+    "placeholders": {
+      "heap": {
+        "type": "String"
+      },
+      "goroutines": {
+        "type": "int"
+      }
+    }
+  },
+  "systemStatusServiceDownloads": "Offline Downloads (aria2-next)",
+  "systemStatusServiceTransfers": "Cross-Cloud Transfer (rclone)",
+  "systemStatusServiceTunnel": "Tunnel (cloudflared)",
+  "systemStatusStateRunning": "Running",
+  "systemStatusStateIdle": "Idle",
+  "systemStatusStateStopped": "Stopped",
+  "systemStatusStateNotInstalled": "Not installed",
+  "systemStatusStateUnavailable": "Unavailable",
+  "systemStatusUnavailable": "Not available on this host"
 }

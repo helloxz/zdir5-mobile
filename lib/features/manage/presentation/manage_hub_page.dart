@@ -10,9 +10,9 @@ import '../../../shared/widgets/cloud_air_card.dart';
 import '../../shares/presentation/shares_controller.dart';
 import '../../trash/presentation/trash_controller.dart';
 
-/// Administrator-only Cloud Air "Manage" hub aggregating medium/low-frequency
-/// management screens on compact viewports (Phone & Tablet Portrait):
-/// Shares and Trash.
+/// Administrator-only Cloud Air "More" hub aggregating secondary screens on
+/// compact viewports (Phone & Tablet Portrait): Shares, Trash, and System
+/// Status.
 class ManageHubPage extends ConsumerWidget {
   const ManageHubPage({super.key});
 
@@ -75,6 +75,20 @@ class ManageHubPage extends ConsumerWidget {
                   onTap: () => context.go(AppDestination.trash.routePath),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+          _SectionLabel(label: l10n.manageSectionServer),
+          const SizedBox(height: 8),
+          CloudAirCard(
+            padding: EdgeInsets.zero,
+            child: _ManageEntryTile(
+              icon: LucideIcons.activity,
+              iconColor: tokens.success,
+              title: l10n.navSystemStatus,
+              subtitle: l10n.manageSystemStatusSubtitle,
+              onTap: () => context.go(AppDestination.systemStatus.routePath),
             ),
           ),
         ],

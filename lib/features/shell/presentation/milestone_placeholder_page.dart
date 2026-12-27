@@ -41,6 +41,7 @@ class MilestonePlaceholderPage extends ConsumerWidget {
       AppDestination.trash => l10n.milestoneTrashDesc,
       AppDestination.vault => l10n.vaultComingSoonSubtitle,
       AppDestination.manage => l10n.manageHubSubtitle,
+      AppDestination.systemStatus => l10n.manageSystemStatusSubtitle,
       AppDestination.settings => '',
     };
 

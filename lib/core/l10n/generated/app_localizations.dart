@@ -2267,8 +2267,14 @@ abstract class AppLocalizations {
   /// No description provided for @navManage.
   ///
   /// In en, this message translates to:
-  /// **'Manage'**
+  /// **'More'**
   String get navManage;
+
+  /// No description provided for @navSystemStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'System Status'**
+  String get navSystemStatus;
 
   /// No description provided for @navGroupPrimary.
   ///
@@ -2279,7 +2285,7 @@ abstract class AppLocalizations {
   /// No description provided for @navGroupManage.
   ///
   /// In en, this message translates to:
-  /// **'Manage'**
+  /// **'More'**
   String get navGroupManage;
 
   /// No description provided for @proFeatureUnavailableMessage.
@@ -2315,7 +2321,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageHubSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Manage share links and trash'**
+  /// **'Access shares, trash, and server status'**
   String get manageHubSubtitle;
 
   /// No description provided for @manageSectionResources.
@@ -2323,6 +2329,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Distribution & Cleanup'**
   String get manageSectionResources;
+
+  /// No description provided for @manageSectionServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get manageSectionServer;
 
   /// No description provided for @manageSharesSubtitle.
   ///
@@ -2335,6 +2347,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore deleted items or purge to free disk space'**
   String get manageTrashSubtitle;
+
+  /// No description provided for @manageSystemStatusSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitor CPU, memory, disks, and services'**
+  String get manageSystemStatusSubtitle;
 
   /// No description provided for @manageCountItems.
   ///
@@ -2929,6 +2947,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Vault locked and decrypted cache cleared'**
   String get vaultLockedSuccess;
+
+  /// No description provided for @systemStatusAutoRefreshOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-refresh every 5s'**
+  String get systemStatusAutoRefreshOn;
+
+  /// No description provided for @systemStatusAutoRefreshPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-refresh paused'**
+  String get systemStatusAutoRefreshPaused;
+
+  /// No description provided for @systemStatusUpdatedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {time}'**
+  String systemStatusUpdatedAt(String time);
+
+  /// No description provided for @systemStatusOverviewSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Server & Host'**
+  String get systemStatusOverviewSection;
+
+  /// No description provided for @systemStatusZdirVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Zdir Version'**
+  String get systemStatusZdirVersion;
+
+  /// No description provided for @systemStatusUptime.
+  ///
+  /// In en, this message translates to:
+  /// **'Uptime'**
+  String get systemStatusUptime;
+
+  /// No description provided for @systemStatusOs.
+  ///
+  /// In en, this message translates to:
+  /// **'Operating System'**
+  String get systemStatusOs;
+
+  /// No description provided for @systemStatusArchCores.
+  ///
+  /// In en, this message translates to:
+  /// **'{arch} · {cores} cores'**
+  String systemStatusArchCores(String arch, int cores);
+
+  /// No description provided for @systemStatusKernel.
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel'**
+  String get systemStatusKernel;
+
+  /// No description provided for @systemStatusCpuModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Processor'**
+  String get systemStatusCpuModel;
+
+  /// No description provided for @systemStatusResourcesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Resources'**
+  String get systemStatusResourcesSection;
+
+  /// No description provided for @systemStatusCpu.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU Usage'**
+  String get systemStatusCpu;
+
+  /// No description provided for @systemStatusMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get systemStatusMemory;
+
+  /// No description provided for @systemStatusLoad.
+  ///
+  /// In en, this message translates to:
+  /// **'Load Average'**
+  String get systemStatusLoad;
+
+  /// No description provided for @systemStatusLoadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'1 / 5 / 15 min'**
+  String get systemStatusLoadHint;
+
+  /// No description provided for @systemStatusScopeHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get systemStatusScopeHost;
+
+  /// No description provided for @systemStatusScopeContainer.
+  ///
+  /// In en, this message translates to:
+  /// **'Container'**
+  String get systemStatusScopeContainer;
+
+  /// No description provided for @systemStatusCpuLimitCores.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit {limit} cores'**
+  String systemStatusCpuLimitCores(String limit);
+
+  /// No description provided for @systemStatusMemoryAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} available'**
+  String systemStatusMemoryAvailable(String size);
+
+  /// No description provided for @systemStatusDisksSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Disk Storage'**
+  String get systemStatusDisksSection;
+
+  /// No description provided for @systemStatusDiskFree.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} free'**
+  String systemStatusDiskFree(String size);
+
+  /// No description provided for @systemStatusDisksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No mounted disk metrics available'**
+  String get systemStatusDisksEmpty;
+
+  /// No description provided for @systemStatusProcessSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Process & Services'**
+  String get systemStatusProcessSection;
+
+  /// No description provided for @systemStatusZdirProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Zdir Server'**
+  String get systemStatusZdirProcess;
+
+  /// No description provided for @systemStatusProcessMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'Heap {heap} · {goroutines} goroutines'**
+  String systemStatusProcessMeta(String heap, int goroutines);
+
+  /// No description provided for @systemStatusServiceDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Downloads (aria2-next)'**
+  String get systemStatusServiceDownloads;
+
+  /// No description provided for @systemStatusServiceTransfers.
+  ///
+  /// In en, this message translates to:
+  /// **'Cross-Cloud Transfer (rclone)'**
+  String get systemStatusServiceTransfers;
+
+  /// No description provided for @systemStatusServiceTunnel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunnel (cloudflared)'**
+  String get systemStatusServiceTunnel;
+
+  /// No description provided for @systemStatusStateRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get systemStatusStateRunning;
+
+  /// No description provided for @systemStatusStateIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Idle'**
+  String get systemStatusStateIdle;
+
+  /// No description provided for @systemStatusStateStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get systemStatusStateStopped;
+
+  /// No description provided for @systemStatusStateNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get systemStatusStateNotInstalled;
+
+  /// No description provided for @systemStatusStateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get systemStatusStateUnavailable;
+
+  /// No description provided for @systemStatusUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on this host'**
+  String get systemStatusUnavailable;
 }
 
 class _AppLocalizationsDelegate

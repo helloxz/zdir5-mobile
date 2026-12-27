@@ -77,6 +77,7 @@ class ZdirApiClient {
   Future<T> getJson<T>(
     String path, {
     Map<String, dynamic>? queryParameters,
+    CancelToken? cancelToken,
     required T Function(dynamic raw) parseData,
   }) async {
     final Response<dynamic> response;
@@ -84,6 +85,7 @@ class ZdirApiClient {
       response = await _dio.get<dynamic>(
         path,
         queryParameters: queryParameters,
+        cancelToken: cancelToken,
       );
     } on DioException catch (error) {
       throw _mapDioError(error);

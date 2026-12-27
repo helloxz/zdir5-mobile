@@ -11,6 +11,7 @@ import '../../features/files/presentation/files_page.dart';
 import '../../features/manage/presentation/manage_hub_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/shares/presentation/shares_page.dart';
+import '../../features/system/presentation/system_status_page.dart';
 import '../../features/transfers/presentation/transfer_queue_controller.dart';
 import '../../features/transfers/presentation/transfers_page.dart';
 import '../../features/trash/presentation/trash_page.dart';
@@ -140,6 +141,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: AppDestination.trash.routePath,
             pageBuilder: (_, _) => const NoTransitionPage(
               child: TrashPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppDestination.systemStatus.routePath,
+            pageBuilder: (_, _) => const NoTransitionPage(
+              child: SystemStatusPage(),
             ),
           ),
           GoRoute(

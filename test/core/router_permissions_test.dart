@@ -54,6 +54,7 @@ void main() {
         [
           AppDestination.shares,
           AppDestination.trash,
+          AppDestination.systemStatus,
         ],
       );
       expect(
@@ -66,6 +67,10 @@ void main() {
     test('compactHighlight maps child routes to their parent compact tab', () {
       expect(AppDestination.shares.compactHighlight, AppDestination.manage);
       expect(AppDestination.trash.compactHighlight, AppDestination.manage);
+      expect(
+        AppDestination.systemStatus.compactHighlight,
+        AppDestination.manage,
+      );
       expect(
         AppDestination.offlineDownloads.compactHighlight,
         AppDestination.transfers,
@@ -85,6 +90,7 @@ void main() {
         '/manage',
         '/shares',
         '/trash',
+        '/system-status',
       ]) {
         expect(
           resolveAuthRedirect(authState: userAuth, location: path),
@@ -119,6 +125,7 @@ void main() {
         '/manage',
         '/shares',
         '/trash',
+        '/system-status',
       ]) {
         expect(
           resolveAuthRedirect(authState: adminAuth, location: path),

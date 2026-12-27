@@ -10,10 +10,10 @@ import '../l10n/generated/app_localizations.dart';
 /// Role boundaries:
 /// - **Admin (compact nav — Phone / Tablet Portrait)**: 5 destinations:
 ///   `files`, `transfers` (Local + Offline segmented), `vault`, `manage`
-///   (hub for Shares & Trash), and `settings`.
+///   ("More" hub for Shares, Trash & System Status), and `settings`.
 /// - **Admin (Tablet Landscape grouped sidebar)**:
 ///   - Primary group: `files`, `transfers`, `offlineDownloads`, `vault`
-///   - Manage group: `shares`, `trash`
+///   - Secondary ("More") group: `shares`, `trash`, `systemStatus`
 ///   - Footer: `settings`
 /// - **Regular user**: strictly `files`, `transfers`, and `settings`
 ///   (labeled "Account"). All administrator destinations are forbidden.
@@ -25,6 +25,7 @@ enum AppDestination {
   manage('/manage'),
   shares('/shares'),
   trash('/trash'),
+  systemStatus('/system-status'),
   settings('/settings');
 
   const AppDestination(this.routePath);
@@ -34,12 +35,19 @@ enum AppDestination {
   /// Whether this destination requires an administrator role.
   bool get requiresAdmin => switch (this) {
         files || transfers || settings => false,
-        offlineDownloads || vault || manage || shares || trash => true,
+        offlineDownloads ||
+        vault ||
+        manage ||
+        shares ||
+        trash ||
+        systemStatus =>
+          true,
       };
 
   /// Whether this destination is accessed as a child screen under [manage]
   /// on compact (phone / tablet portrait) viewports.
-  bool get isManageChild => this == shares || this == trash;
+  bool get isManageChild =>
+      this == shares || this == trash || this == systemStatus;
 
   /// Returns the compact navigation destinations for Phone floating pill and
   /// Tablet Portrait `NavigationRail`.
@@ -58,10 +66,10 @@ enum AppDestination {
     return const [files, transfers];
   }
 
-  /// Management sidebar group for Tablet Landscape viewports.
+  /// Secondary ("More") sidebar group for Tablet Landscape viewports.
   static List<AppDestination> tabletManageForRole(UserRole role) {
     if (role.isAdmin) {
-      return const [shares, trash];
+      return const [shares, trash, systemStatus];
     }
     return const [];
   }
@@ -94,6 +102,7 @@ enum AppDestination {
       manage => LucideIcons.layoutGrid,
       shares => LucideIcons.share2,
       trash => LucideIcons.trash2,
+      systemStatus => LucideIcons.activity,
       settings => role.isAdmin ? LucideIcons.settings : LucideIcons.userRound,
     };
   }
@@ -108,6 +117,7 @@ enum AppDestination {
       manage => l10n.navManage,
       shares => l10n.navShares,
       trash => l10n.navTrash,
+      systemStatus => l10n.navSystemStatus,
       settings => role.isAdmin ? l10n.navSettings : l10n.navAccount,
     };
   }

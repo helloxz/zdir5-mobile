@@ -13,6 +13,7 @@ import '../../features/preview/data/audio_player_service.dart';
 import '../../features/preview/data/preview_repository.dart';
 import '../../features/servers/data/server_repository.dart';
 import '../../features/shares/data/shares_repository.dart';
+import '../../features/system/data/system_status_repository.dart';
 import '../../features/transfers/data/transfer_repository.dart';
 import '../../features/trash/data/trash_repository.dart';
 import '../../features/vault/data/vault_cache_service.dart';
@@ -181,6 +182,16 @@ final vaultRepositoryProvider = Provider<VaultRepository>((ref) {
     clientFactory: ref.watch(apiClientFactoryProvider),
     secureStorage: ref.watch(secureStorageServiceProvider),
     vaultCache: ref.watch(vaultCacheServiceProvider),
+    onUnauthorized: () {
+      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    },
+  );
+});
+
+/// Administrator live server status repository (`GET /api/v1/system/status`).
+final systemStatusRepositoryProvider = Provider<SystemStatusRepository>((ref) {
+  return SystemStatusRepository(
+    clientFactory: ref.watch(apiClientFactoryProvider),
     onUnauthorized: () {
       ref.read(authControllerProvider.notifier).handleSessionExpired();
     },
