@@ -53,7 +53,9 @@ class PreferencesService {
   static const String _lastStorageIdPrefix = 'pref_last_storage_id_';
   static const String _videoSpeedKey = 'pref_video_speed';
   static const String _videoVolumeKey = 'pref_video_volume';
-  static const List<double> _supportedVideoSpeeds = [
+  static const String _audioSpeedKey = 'pref_audio_speed';
+  static const String _audioVolumeKey = 'pref_audio_volume';
+  static const List<double> _supportedPlaybackSpeeds = [
     0.5,
     0.75,
     1.0,
@@ -143,7 +145,7 @@ class PreferencesService {
   /// unset or invalid.
   double getVideoPlaybackSpeed() {
     final value = _prefs.getDouble(_videoSpeedKey);
-    if (value == null || !_supportedVideoSpeeds.contains(value)) return 1.0;
+    if (value == null || !_supportedPlaybackSpeeds.contains(value)) return 1.0;
     return value;
   }
 
@@ -162,6 +164,32 @@ class PreferencesService {
   /// Saves the user's preferred in-app video volume (`0`–`100`).
   Future<void> setVideoVolume(double volume) => _prefs.setDouble(
         _videoVolumeKey,
+        volume.clamp(0.0, 100.0).toDouble(),
+      );
+
+  /// Reads the remembered audio playback speed, defaulting to `1.0` when
+  /// unset or invalid.
+  double getAudioPlaybackSpeed() {
+    final value = _prefs.getDouble(_audioSpeedKey);
+    if (value == null || !_supportedPlaybackSpeeds.contains(value)) return 1.0;
+    return value;
+  }
+
+  /// Saves the user's preferred audio playback speed.
+  Future<void> setAudioPlaybackSpeed(double speed) =>
+      _prefs.setDouble(_audioSpeedKey, speed);
+
+  /// Reads the remembered in-app audio volume (`0`–`100`), defaulting to
+  /// `100` when unset or invalid.
+  double getAudioVolume() {
+    final value = _prefs.getDouble(_audioVolumeKey);
+    if (value == null || value.isNaN) return 100.0;
+    return value.clamp(0.0, 100.0).toDouble();
+  }
+
+  /// Saves the user's preferred in-app audio volume (`0`–`100`).
+  Future<void> setAudioVolume(double volume) => _prefs.setDouble(
+        _audioVolumeKey,
         volume.clamp(0.0, 100.0).toDouble(),
       );
 }

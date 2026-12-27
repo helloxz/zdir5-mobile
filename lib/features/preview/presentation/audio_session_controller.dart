@@ -23,6 +23,7 @@ class AudioSessionState {
     this.loading = false,
     this.loopOne = false,
     this.speed = 1.0,
+    this.volume = 100.0,
     this.errorKey,
   });
 
@@ -34,6 +35,9 @@ class AudioSessionState {
   final bool loading;
   final bool loopOne;
   final double speed;
+
+  /// App-level playback volume (`0`–`100`) remembered across sessions.
+  final double volume;
 
   /// Backend or synthetic error key (`'ui.preview.load_failed'`) when track
   /// resolution or playback setup fails.
@@ -65,6 +69,7 @@ class AudioSessionState {
     bool? loading,
     bool? loopOne,
     double? speed,
+    double? volume,
     String? errorKey,
     bool clearError = false,
   }) {
@@ -77,6 +82,7 @@ class AudioSessionState {
       loading: loading ?? this.loading,
       loopOne: loopOne ?? this.loopOne,
       speed: speed ?? this.speed,
+      volume: volume ?? this.volume,
       errorKey: clearError ? null : (errorKey ?? this.errorKey),
     );
   }
@@ -86,7 +92,14 @@ class AudioSessionState {
 /// auto-advance, lock-screen skip controls, the full-screen player, and the
 /// floating mini player stay strictly synchronized.
 class AudioSessionController extends Notifier<AudioSessionState> {
-  static const List<double> supportedSpeeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+  static const List<double> supportedSpeeds = [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    2.0,
+  ];
 
   int _loadRequestId = 0;
   bool _closing = false;
@@ -99,7 +112,17 @@ class AudioSessionController extends Notifier<AudioSessionState> {
         unawaited(closeSession());
       }
     });
-    return const AudioSessionState();
+    return _idleState();
+  }
+
+  /// Returns an inactive session state pre-populated with the user's persisted
+  /// playback speed and app-level volume preferences.
+  AudioSessionState _idleState() {
+    final prefs = ref.read(preferencesServiceProvider);
+    return AudioSessionState(
+      speed: prefs.getAudioPlaybackSpeed(),
+      volume: prefs.getAudioVolume(),
+    );
   }
 
   /// Opens or seamlessly attaches to an audio playback session.
@@ -200,12 +223,21 @@ class AudioSessionController extends Notifier<AudioSessionState> {
     }
   }
 
-  /// Cycles playback speed across [supportedSpeeds].
-  Future<void> cycleSpeed() async {
-    final idx = supportedSpeeds.indexOf(state.speed);
-    final next = supportedSpeeds[(idx + 1) % supportedSpeeds.length];
-    state = state.copyWith(speed: next);
-    await state.handler?.setPlaybackSpeed(next);
+  /// Applies, remembers, and forwards the selected playback speed multiplier.
+  Future<void> setSpeed(double speed) async {
+    if (!supportedSpeeds.contains(speed)) return;
+    state = state.copyWith(speed: speed);
+    unawaited(ref.read(preferencesServiceProvider).setAudioPlaybackSpeed(speed));
+    await state.handler?.setPlaybackSpeed(speed);
+  }
+
+  /// Applies, remembers, and forwards the app-level playback volume
+  /// (`0`–`100`) without changing the device's system volume.
+  Future<void> setVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 100.0).toDouble();
+    state = state.copyWith(volume: clamped);
+    unawaited(ref.read(preferencesServiceProvider).setAudioVolume(clamped));
+    await state.handler?.setVolume(clamped);
   }
 
   /// Toggles single-track repeat mode.
@@ -227,7 +259,7 @@ class AudioSessionController extends Notifier<AudioSessionState> {
       handler.onStopped = null;
     }
 
-    state = const AudioSessionState();
+    state = _idleState();
 
     if (handler != null && !_closing) {
       _closing = true;
@@ -264,6 +296,8 @@ class AudioSessionController extends Notifier<AudioSessionState> {
       if (requestId != _loadRequestId) return;
 
       _bindHandlerCallbacks(handler);
+      await handler.setVolume(state.volume);
+      if (requestId != _loadRequestId) return;
 
       final track = state.tracks[index];
       final previewRepo = ref.read(previewRepositoryProvider);
@@ -378,7 +412,7 @@ class AudioSessionController extends Notifier<AudioSessionState> {
     handler.onStopped = () {
       if (_closing || !state.hasActiveSession) return;
       _loadRequestId++;
-      state = const AudioSessionState();
+      state = _idleState();
     };
   }
 }

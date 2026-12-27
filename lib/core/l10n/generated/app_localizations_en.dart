@@ -653,6 +653,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unable to open this image with another app';
 
   @override
+  String get previewAudioLoopOn => 'Repeat One: On';
+
+  @override
+  String get previewAudioLoopOff => 'Sequential Play';
+
+  @override
+  String get previewAudioLoopEnabled => 'Repeat One enabled';
+
+  @override
+  String get previewAudioLoopDisabled => 'Switched to sequential play';
+
+  @override
   String get previewMarkdownRendered => 'Rendered view';
 
   @override

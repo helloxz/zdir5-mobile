@@ -37,4 +37,38 @@ void main() {
       expect(prefs.getVideoVolume(), 0.0);
     });
   });
+
+  group('PreferencesService audio playback preferences', () {
+    test('defaults audio speed to 1.0 and volume to 100', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = PreferencesService(await SharedPreferences.getInstance());
+
+      expect(prefs.getAudioPlaybackSpeed(), 1.0);
+      expect(prefs.getAudioVolume(), 100.0);
+    });
+
+    test('persists audio speed and volume across service instances',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final first = PreferencesService(await SharedPreferences.getInstance());
+      await first.setAudioPlaybackSpeed(1.5);
+      await first.setAudioVolume(35.0);
+
+      final second = PreferencesService(await SharedPreferences.getInstance());
+      expect(second.getAudioPlaybackSpeed(), 1.5);
+      expect(second.getAudioVolume(), 35.0);
+    });
+
+    test('ignores unsupported audio speed and clamps invalid volume',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'pref_audio_speed': 3.0,
+        'pref_audio_volume': -10.0,
+      });
+      final prefs = PreferencesService(await SharedPreferences.getInstance());
+
+      expect(prefs.getAudioPlaybackSpeed(), 1.0);
+      expect(prefs.getAudioVolume(), 0.0);
+    });
+  });
 }

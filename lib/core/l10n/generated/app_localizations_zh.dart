@@ -632,6 +632,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewOpenExternalFailed => '当前设备无法用其他应用打开此图片';
 
   @override
+  String get previewAudioLoopOn => '单曲循环：开';
+
+  @override
+  String get previewAudioLoopOff => '顺序播放';
+
+  @override
+  String get previewAudioLoopEnabled => '已开启单曲循环';
+
+  @override
+  String get previewAudioLoopDisabled => '已切换为顺序播放';
+
+  @override
   String get previewMarkdownRendered => '渲染视图';
 
   @override

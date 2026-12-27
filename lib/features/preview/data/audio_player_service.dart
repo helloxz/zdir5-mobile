@@ -108,6 +108,11 @@ class ZdirAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Sets playback speed multiplier (`0.75` – `2.0`).
   Future<void> setPlaybackSpeed(double speed) => _player.setSpeed(speed);
 
+  /// Sets the app-level playback volume (`0`–`100`) without changing the
+  /// device's system volume.
+  Future<void> setVolume(double volume) =>
+      _player.setVolume((volume / 100).clamp(0.0, 1.0).toDouble());
+
   /// Configures single-track looping.
   Future<void> setLoopOne(bool loopOne) =>
       _player.setLoopMode(loopOne ? LoopMode.one : LoopMode.off);

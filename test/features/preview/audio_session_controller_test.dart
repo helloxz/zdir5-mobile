@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zdir5_mobile/core/database/app_database.dart';
 import 'package:zdir5_mobile/core/network/zdir_api_client.dart';
 import 'package:zdir5_mobile/core/providers/app_providers.dart';
+import 'package:zdir5_mobile/core/storage/preferences_service.dart';
 import 'package:zdir5_mobile/core/storage/secure_storage_service.dart';
 import 'package:zdir5_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:zdir5_mobile/features/preview/data/audio_player_service.dart';
@@ -52,6 +54,7 @@ class _FakeAudioHandler implements ZdirAudioHandler {
   final List<String?> loadedLocalPaths = [];
   final List<String?> loadedUrls = [];
   double lastSpeed = 1.0;
+  double lastVolume = 100.0;
   bool lastLoopOne = false;
   int stopCalls = 0;
 
@@ -76,6 +79,11 @@ class _FakeAudioHandler implements ZdirAudioHandler {
   @override
   Future<void> setPlaybackSpeed(double speed) async {
     lastSpeed = speed;
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    lastVolume = volume;
   }
 
   @override
@@ -189,6 +197,11 @@ void main() {
   test(
       'AudioSessionController prefers cached local file, preloads adjacent tracks up to 50 MiB, and supports skip/close',
       () async {
+    SharedPreferences.setMockInitialValues({
+      'pref_audio_speed': 1.25,
+      'pref_audio_volume': 35.0,
+    });
+    final prefs = await SharedPreferences.getInstance();
     final fakeHandler = _FakeAudioHandler();
     final fakeRepo = _FakePreviewRepository(
       cachedByPath: {
@@ -197,6 +210,7 @@ void main() {
     );
     final container = ProviderContainer(
       overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
         authControllerProvider.overrideWith(
           () => _FixedAuthController(
             AuthState(
@@ -229,6 +243,9 @@ void main() {
       initialIndex: 0,
     );
     expect(container.read(audioSessionControllerProvider).hasActiveSession, isTrue);
+    // Remembered audio volume & speed are restored and applied before loading.
+    expect(fakeHandler.lastVolume, 35.0);
+    expect(fakeHandler.lastSpeed, 1.25);
     expect(fakeHandler.loadedTrackIds, ['1:1:music/track-1.mp3']);
     expect(fakeHandler.loadedLocalPaths.last, isNull);
     expect(fakeRepo.resolvedRemotePaths, ['music/track-1.mp3']);
@@ -267,11 +284,17 @@ void main() {
     );
     expect(fakeRepo.backgroundCachedPaths, contains('music/track-2.mp3'));
 
-    // Speed & loop toggles forward cleanly to the handler.
-    await notifier.cycleSpeed();
+    // Speed, volume & loop controls forward cleanly and persist preferences.
+    await notifier.setSpeed(1.5);
+    expect(fakeHandler.lastSpeed, 1.5);
+    await notifier.setVolume(40);
+    expect(fakeHandler.lastVolume, 40);
     await notifier.toggleLoop();
-    expect(fakeHandler.lastSpeed, 1.25);
     expect(fakeHandler.lastLoopOne, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    final prefsService = PreferencesService(prefs);
+    expect(prefsService.getAudioPlaybackSpeed(), 1.5);
+    expect(prefsService.getAudioVolume(), 40);
 
     // Closing the session stops playback and hides the mini player.
     await notifier.closeSession();

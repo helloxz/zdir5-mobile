@@ -11,6 +11,7 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/file_models.dart';
 import '../../../shared/utils/formatters.dart';
 import 'audio_session_controller.dart';
+import 'widgets/playback_speed_sheet.dart';
 
 /// Full-screen Cloud Air audio player backed by [audioSessionControllerProvider].
 ///
@@ -51,6 +52,153 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
             initialIndex: widget.initialIndex,
           );
     });
+  }
+
+  /// Shows the app-level volume sheet (`0`–`100`) with a live slider and
+  /// mute/unmute toggle. Changes are applied and persisted immediately.
+  Future<void> _showVolumeSheet() async {
+    final controller = ref.read(audioSessionControllerProvider.notifier);
+    var volume = ref.read(audioSessionControllerProvider).volume;
+    var lastNonZero = volume > 0 ? volume : 100.0;
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final tokens = ctx.cloudAir;
+            final l10n = AppLocalizations.of(ctx);
+
+            Future<void> apply(double next) async {
+              if (next > 0) lastNonZero = next;
+              setSheetState(() => volume = next);
+              await controller.setVolume(next);
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: tokens.inkTertiary.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          volume <= 0
+                              ? LucideIcons.volumeX
+                              : LucideIcons.volume2,
+                          size: 18,
+                          color: tokens.inkSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.previewVolume,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: tokens.ink,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          '${volume.round()}%',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.inkSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SliderTheme(
+                      data: SliderTheme.of(ctx).copyWith(
+                        trackHeight: 4,
+                        activeTrackColor: tokens.brand,
+                        inactiveTrackColor:
+                            tokens.inkTertiary.withValues(alpha: 0.25),
+                        thumbColor: tokens.brand,
+                        overlayColor: tokens.brand.withValues(alpha: 0.12),
+                        thumbShape:
+                            const RoundSliderThumbShape(enabledThumbRadius: 8),
+                        overlayShape:
+                            const RoundSliderOverlayShape(overlayRadius: 18),
+                      ),
+                      child: Slider(
+                        value: volume.clamp(0.0, 100.0).toDouble(),
+                        min: 0,
+                        max: 100,
+                        onChanged: (value) => apply(value),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FilledButton.tonalIcon(
+                      onPressed: () => apply(
+                        volume > 0
+                            ? 0
+                            : (lastNonZero > 0 ? lastNonZero : 100),
+                      ),
+                      icon: Icon(
+                        volume > 0 ? LucideIcons.volumeX : LucideIcons.volume2,
+                        size: 18,
+                      ),
+                      label: Text(
+                        volume > 0 ? l10n.previewMute : l10n.previewUnmute,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Opens the shared playback speed selector and applies the chosen rate.
+  Future<void> _pickSpeed(double current) async {
+    final chosen = await showPlaybackSpeedSheet(
+      context: context,
+      speeds: AudioSessionController.supportedSpeeds,
+      current: current,
+    );
+    if (chosen == null || chosen == current) return;
+    await ref.read(audioSessionControllerProvider.notifier).setSpeed(chosen);
+  }
+
+  /// Shows a short floating toast describing the new loop mode.
+  void _showLoopFeedback(bool loopOne) {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          loopOne
+              ? l10n.previewAudioLoopEnabled
+              : l10n.previewAudioLoopDisabled,
+          textAlign: TextAlign.center,
+        ),
+        duration: const Duration(milliseconds: 1400),
+        behavior: SnackBarBehavior.floating,
+        width: 220,
+      ),
+    );
   }
 
   static String _formatClock(Duration d) {
@@ -135,6 +283,18 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: l10n.previewVolume,
+            onPressed: _showVolumeSheet,
+            icon: Icon(
+              session.volume <= 0
+                  ? LucideIcons.volumeX
+                  : (session.volume < 50
+                      ? LucideIcons.volume1
+                      : LucideIcons.volume2),
+              size: 20,
+            ),
+          ),
           if (tracks.length > 1 && !showSideQueue)
             IconButton(
               tooltip: l10n.previewAudioPlaylist,
@@ -564,10 +724,16 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
           width: 48,
           height: 48,
           child: IconButton(
-            tooltip: l10n.previewAudioLoop,
-            onPressed: controller.toggleLoop,
+            tooltip: session.loopOne
+                ? l10n.previewAudioLoopOn
+                : l10n.previewAudioLoopOff,
+            onPressed: () {
+              final next = !session.loopOne;
+              controller.toggleLoop();
+              _showLoopFeedback(next);
+            },
             icon: Icon(
-              LucideIcons.repeat1,
+              session.loopOne ? LucideIcons.repeat1 : LucideIcons.repeat,
               size: 20,
               color: session.loopOne ? tokens.brand : tokens.inkSecondary,
             ),
@@ -649,26 +815,30 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
         ),
 
         // Playback speed pill
-        SizedBox(
-          width: 48,
-          child: Material(
-            color: session.speed != 1.0
-                ? tokens.brandSoft
-                : tokens.surfaceVariant.withValues(alpha: 0.7),
-            borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-            child: InkWell(
+        Tooltip(
+          message: l10n.previewPlaybackSpeed,
+          child: SizedBox(
+            width: 48,
+            child: Material(
+              color: session.speed != 1.0
+                  ? tokens.brandSoft
+                  : tokens.surfaceVariant.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-              onTap: controller.cycleSpeed,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  '${session.speed}x',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: session.speed != 1.0 ? tokens.brandText : tokens.ink,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              child: InkWell(
+                borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
+                onTap: () => _pickSpeed(session.speed),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    '${session.speed}x',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color:
+                          session.speed != 1.0 ? tokens.brandText : tokens.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),

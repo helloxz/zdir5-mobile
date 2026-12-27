@@ -1250,6 +1250,30 @@ abstract class AppLocalizations {
   /// **'Unable to open this image with another app'**
   String get previewOpenExternalFailed;
 
+  /// No description provided for @previewAudioLoopOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat One: On'**
+  String get previewAudioLoopOn;
+
+  /// No description provided for @previewAudioLoopOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequential Play'**
+  String get previewAudioLoopOff;
+
+  /// No description provided for @previewAudioLoopEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat One enabled'**
+  String get previewAudioLoopEnabled;
+
+  /// No description provided for @previewAudioLoopDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Switched to sequential play'**
+  String get previewAudioLoopDisabled;
+
   /// No description provided for @previewMarkdownRendered.
   ///
   /// In en, this message translates to:
