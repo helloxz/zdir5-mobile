@@ -2348,23 +2348,17 @@ abstract class AppLocalizations {
   /// **'Checking engine status...'**
   String get offlineEngineChecking;
 
-  /// No description provided for @offlineEngineRunning.
+  /// No description provided for @offlineEngineRunningQuota.
   ///
   /// In en, this message translates to:
-  /// **'Engine running'**
-  String get offlineEngineRunning;
+  /// **'Running · {count}/{max} tasks'**
+  String offlineEngineRunningQuota(int count, int max);
 
-  /// No description provided for @offlineEngineRunningVersion.
+  /// No description provided for @offlineEngineStoppedQuota.
   ///
   /// In en, this message translates to:
-  /// **'Running · v{version}'**
-  String offlineEngineRunningVersion(String version);
-
-  /// No description provided for @offlineEngineStoppedStatus.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed · Stopped'**
-  String get offlineEngineStoppedStatus;
+  /// **'Stopped · {count}/{max} tasks'**
+  String offlineEngineStoppedQuota(int count, int max);
 
   /// No description provided for @offlineEngineNotInstalled.
   ///
@@ -2498,12 +2492,6 @@ abstract class AppLocalizations {
   /// **'Save to /{path}'**
   String offlineSavedTarget(String path);
 
-  /// No description provided for @offlineConnections.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} peers'**
-  String offlineConnections(int count);
-
   /// No description provided for @offlineCopyLinkAction.
   ///
   /// In en, this message translates to:
@@ -2615,7 +2603,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineTargetStorageLabel.
   ///
   /// In en, this message translates to:
-  /// **'Target Local Storage'**
+  /// **'Local Storage'**
   String get offlineTargetStorageLabel;
 
   /// No description provided for @offlineNoLocalStorage.
@@ -2624,23 +2612,305 @@ abstract class AppLocalizations {
   /// **'No enabled local storage found. Offline downloads require a local storage.'**
   String get offlineNoLocalStorage;
 
+  /// No description provided for @offlineNoLocalStorageShort.
+  ///
+  /// In en, this message translates to:
+  /// **'No storage'**
+  String get offlineNoLocalStorageShort;
+
   /// No description provided for @offlineTargetDirLabel.
   ///
   /// In en, this message translates to:
-  /// **'Destination Folder (top-level)'**
+  /// **'Save Folder'**
   String get offlineTargetDirLabel;
 
-  /// No description provided for @offlineTargetDirHelper.
+  /// No description provided for @offlineNoTargetDir.
   ///
   /// In en, this message translates to:
-  /// **'Must be a top-level folder under storage root (no /)'**
-  String get offlineTargetDirHelper;
+  /// **'No top-level folder is available in this local storage. Create a folder in Files first.'**
+  String get offlineNoTargetDir;
 
-  /// No description provided for @offlineTargetDirInvalid.
+  /// No description provided for @offlineNoTargetDirShort.
   ///
   /// In en, this message translates to:
-  /// **'Enter a valid top-level folder name without slashes'**
-  String get offlineTargetDirInvalid;
+  /// **'No folders'**
+  String get offlineNoTargetDirShort;
+
+  /// No description provided for @settingsBiometricLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric App Lock'**
+  String get settingsBiometricLockTitle;
+
+  /// No description provided for @biometricModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get biometricModeOff;
+
+  /// No description provided for @biometricModeVaultOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault Only'**
+  String get biometricModeVaultOnly;
+
+  /// No description provided for @biometricModeAppWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Entire App'**
+  String get biometricModeAppWide;
+
+  /// No description provided for @biometricPromptApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate to unlock Zdir5'**
+  String get biometricPromptApp;
+
+  /// No description provided for @biometricPromptVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate to access Encrypted Vault'**
+  String get biometricPromptVault;
+
+  /// No description provided for @biometricPromptSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate to update lock settings'**
+  String get biometricPromptSettings;
+
+  /// No description provided for @biometricAppLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Zdir5 is Locked'**
+  String get biometricAppLockedTitle;
+
+  /// No description provided for @biometricAppLockedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify with Face ID, fingerprint, or device passcode to continue.'**
+  String get biometricAppLockedSubtitle;
+
+  /// No description provided for @biometricUnlockButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get biometricUnlockButton;
+
+  /// No description provided for @biometricUnavailableOrCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication cancelled or unsupported on this device'**
+  String get biometricUnavailableOrCancelled;
+
+  /// No description provided for @settingsBiometricUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric lock settings updated'**
+  String get settingsBiometricUpdated;
+
+  /// No description provided for @vaultBiometricGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault Access Protected'**
+  String get vaultBiometricGateTitle;
+
+  /// No description provided for @vaultBiometricGateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your identity with biometrics to open Encrypted Vault.'**
+  String get vaultBiometricGateSubtitle;
+
+  /// No description provided for @vaultInitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Initialize Encrypted Vault'**
+  String get vaultInitTitle;
+
+  /// No description provided for @vaultInitSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a dedicated master password (6–128 chars). Keep it safe — lost passwords cannot be recovered.'**
+  String get vaultInitSubtitle;
+
+  /// No description provided for @vaultInitAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Initialize & Unlock'**
+  String get vaultInitAction;
+
+  /// No description provided for @vaultLockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted Vault Locked'**
+  String get vaultLockedTitle;
+
+  /// No description provided for @vaultLockedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your vault password to unlock. Auto-locks after 30 minutes of inactivity and wipes local temp cache.'**
+  String get vaultLockedSubtitle;
+
+  /// No description provided for @vaultLockedReadOnlySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is currently in read-only mode. Unlock to browse and download existing encrypted files.'**
+  String get vaultLockedReadOnlySubtitle;
+
+  /// No description provided for @vaultPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault Password'**
+  String get vaultPasswordLabel;
+
+  /// No description provided for @vaultPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'6–128 characters'**
+  String get vaultPasswordHint;
+
+  /// No description provided for @vaultPasswordLengthRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault password must be 6–128 characters'**
+  String get vaultPasswordLengthRule;
+
+  /// No description provided for @vaultUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Vault'**
+  String get vaultUnlockAction;
+
+  /// No description provided for @vaultBiometricUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Face ID / Fingerprint'**
+  String get vaultBiometricUnlockAction;
+
+  /// No description provided for @vaultOrUsePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'or use password'**
+  String get vaultOrUsePassword;
+
+  /// No description provided for @vaultEnableBiometricUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Securely store password for biometric quick unlock'**
+  String get vaultEnableBiometricUnlock;
+
+  /// No description provided for @vaultReadOnlyBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Read-only mode: browsing, preview, and download remain available.'**
+  String get vaultReadOnlyBanner;
+
+  /// No description provided for @vaultSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search encrypted files or folders...'**
+  String get vaultSearchHint;
+
+  /// No description provided for @vaultEmptyDirTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This Folder is Empty'**
+  String get vaultEmptyDirTitle;
+
+  /// No description provided for @vaultEmptyDirSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded files are encrypted automatically. Local preview caches are wiped on lock.'**
+  String get vaultEmptyDirSubtitle;
+
+  /// No description provided for @vaultUploadEncryptedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted streaming upload (5 MiB chunks for large files)'**
+  String get vaultUploadEncryptedHint;
+
+  /// No description provided for @vaultUploadSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted upload complete: {name}'**
+  String vaultUploadSuccess(String name);
+
+  /// No description provided for @vaultPreparingPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrypting for preview...'**
+  String get vaultPreparingPreview;
+
+  /// No description provided for @vaultDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently Delete'**
+  String get vaultDeleteTitle;
+
+  /// No description provided for @vaultDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete \"{name}\"? Vault files bypass Trash and cannot be recovered.'**
+  String vaultDeleteConfirm(String name);
+
+  /// No description provided for @vaultDeleteBatchConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete {count} selected item(s)? Vault files bypass Trash and cannot be recovered.'**
+  String vaultDeleteBatchConfirm(int count);
+
+  /// No description provided for @vaultChangePasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Vault Password'**
+  String get vaultChangePasswordTitle;
+
+  /// No description provided for @vaultChangePasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-wraps the master key without re-encrypting files; other vault sessions will expire.'**
+  String get vaultChangePasswordSubtitle;
+
+  /// No description provided for @vaultPasswordChangedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault password updated'**
+  String get vaultPasswordChangedSuccess;
+
+  /// No description provided for @vaultClearBiometricTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable Biometric Quick Unlock'**
+  String get vaultClearBiometricTitle;
+
+  /// No description provided for @vaultClearBiometricSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove saved vault password from device Keychain/Keystore'**
+  String get vaultClearBiometricSubtitle;
+
+  /// No description provided for @vaultBiometricCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved vault password removed'**
+  String get vaultBiometricCleared;
+
+  /// No description provided for @vaultLockNowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Now'**
+  String get vaultLockNowAction;
+
+  /// No description provided for @vaultLockNowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Destroy vault session and immediately wipe decrypted local cache'**
+  String get vaultLockNowSubtitle;
+
+  /// No description provided for @vaultLockedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault locked and decrypted cache cleared'**
+  String get vaultLockedSuccess;
 }
 
 class _AppLocalizationsDelegate

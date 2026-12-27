@@ -47,6 +47,9 @@ class SecureStorageService {
   static String _sessionKey(int serverId) => 'zdir5_session_$serverId';
   static String _csrfKey(int serverId) => 'zdir5_csrf_$serverId';
   static String _apiTokenKey(int serverId) => 'zdir5_api_token_$serverId';
+  static String _vaultCookieKey(int serverId) => 'zdir5_vault_session_$serverId';
+  static String _vaultPasswordKey(int serverId) =>
+      'zdir5_vault_password_$serverId';
 
   Future<String?> _readCached(String key) async {
     if (_memoryCache.containsKey(key)) {
@@ -86,18 +89,56 @@ class SecureStorageService {
   Future<void> writeApiToken(int serverId, String token) =>
       _writeCached(_apiTokenKey(serverId), token);
 
+  /// Reads the stored `zdir_vault_session` HttpOnly cookie value for [serverId].
+  Future<String?> readVaultCookie(int serverId) =>
+      _readCached(_vaultCookieKey(serverId));
+
+  /// Persists the `zdir_vault_session` cookie value for [serverId].
+  Future<void> writeVaultCookie(int serverId, String cookieValue) =>
+      _writeCached(_vaultCookieKey(serverId), cookieValue);
+
+  /// Clears only the `zdir_vault_session` cookie for [serverId] without signing
+  /// out the main administrator session.
+  Future<void> clearVaultCookie(int serverId) async {
+    final key = _vaultCookieKey(serverId);
+    _memoryCache.remove(key);
+    await _store.delete(key);
+  }
+
+  /// Reads the opt-in biometric-protected vault master password for [serverId].
+  Future<String?> readVaultPassword(int serverId) =>
+      _readCached(_vaultPasswordKey(serverId));
+
+  /// Stores the opt-in biometric-protected vault master password in platform
+  /// encrypted Keychain/Keystore for [serverId].
+  Future<void> writeVaultPassword(int serverId, String password) =>
+      _writeCached(_vaultPasswordKey(serverId), password);
+
+  /// Removes the saved vault master password for [serverId].
+  Future<void> clearVaultPassword(int serverId) async {
+    final key = _vaultPasswordKey(serverId);
+    _memoryCache.remove(key);
+    await _store.delete(key);
+  }
+
   /// Removes all sensitive credentials belonging to [serverId].
   Future<void> clearServerCredentials(int serverId) async {
     final sessionKey = _sessionKey(serverId);
     final csrfKey = _csrfKey(serverId);
     final apiTokenKey = _apiTokenKey(serverId);
+    final vaultCookieKey = _vaultCookieKey(serverId);
+    final vaultPasswordKey = _vaultPasswordKey(serverId);
     _memoryCache.remove(sessionKey);
     _memoryCache.remove(csrfKey);
     _memoryCache.remove(apiTokenKey);
+    _memoryCache.remove(vaultCookieKey);
+    _memoryCache.remove(vaultPasswordKey);
     await Future.wait([
       _store.delete(sessionKey),
       _store.delete(csrfKey),
       _store.delete(apiTokenKey),
+      _store.delete(vaultCookieKey),
+      _store.delete(vaultPasswordKey),
     ]);
   }
 }

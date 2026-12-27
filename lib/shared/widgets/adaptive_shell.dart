@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_constants.dart';
@@ -31,6 +32,7 @@ class AdaptiveShell extends ConsumerWidget {
     required this.child,
     this.transferBadgeCount = 0,
     this.offlineBadgeCount = 0,
+    this.vaultUnlocked = false,
   });
 
   final AppDestination currentDestination;
@@ -41,6 +43,7 @@ class AdaptiveShell extends ConsumerWidget {
   final Widget child;
   final int transferBadgeCount;
   final int offlineBadgeCount;
+  final bool vaultUnlocked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,6 +76,7 @@ class AdaptiveShell extends ConsumerWidget {
         serverName: serverName,
         transferBadgeCount: transferBadgeCount,
         offlineBadgeCount: offlineBadgeCount,
+        vaultUnlocked: vaultUnlocked,
         hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
@@ -83,6 +87,7 @@ class AdaptiveShell extends ConsumerWidget {
         currentDestination: currentDestination,
         role: role,
         transferBadgeCount: compactTransferBadge,
+        vaultUnlocked: vaultUnlocked,
         hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
@@ -93,6 +98,7 @@ class AdaptiveShell extends ConsumerWidget {
         currentDestination: currentDestination,
         role: role,
         transferBadgeCount: compactTransferBadge,
+        vaultUnlocked: vaultUnlocked,
         hasMiniPlayer: hasMiniPlayer,
         onSelectDestination: onSelectDestination,
         child: child,
@@ -216,6 +222,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
     required this.currentDestination,
     required this.role,
     required this.transferBadgeCount,
+    required this.vaultUnlocked,
     required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
@@ -225,6 +232,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
   final AppDestination currentDestination;
   final UserRole role;
   final int transferBadgeCount;
+  final bool vaultUnlocked;
   final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
@@ -282,12 +290,15 @@ class _PhoneFloatingNavShell extends StatelessWidget {
                     children: [
                       for (final dest in destinations)
                         _FloatingNavItem(
-                          icon: dest.iconForRole(role),
+                          icon: dest == AppDestination.vault && vaultUnlocked
+                              ? LucideIcons.shieldCheck
+                              : dest.iconForRole(role),
                           label: dest.labelForRole(l10n, role),
                           selected: dest == highlighted,
                           badgeCount: dest == AppDestination.transfers
                               ? transferBadgeCount
                               : 0,
+                          showDot: dest == AppDestination.vault && vaultUnlocked,
                           onTap: () => onSelectDestination(dest),
                         ),
                     ],
@@ -309,6 +320,7 @@ class _FloatingNavItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.badgeCount = 0,
+    this.showDot = false,
   });
 
   final IconData icon;
@@ -316,6 +328,7 @@ class _FloatingNavItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final int badgeCount;
+  final bool showDot;
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +357,7 @@ class _FloatingNavItem extends StatelessWidget {
                   size: 20,
                   color: color,
                   badgeCount: badgeCount,
+                  showDot: showDot,
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -371,6 +385,7 @@ class _TabletPortraitShell extends StatelessWidget {
     required this.currentDestination,
     required this.role,
     required this.transferBadgeCount,
+    required this.vaultUnlocked,
     required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
@@ -380,6 +395,7 @@ class _TabletPortraitShell extends StatelessWidget {
   final AppDestination currentDestination;
   final UserRole role;
   final int transferBadgeCount;
+  final bool vaultUnlocked;
   final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
@@ -430,7 +446,9 @@ class _TabletPortraitShell extends StatelessWidget {
                   for (final dest in destinations)
                     NavigationRailDestination(
                       icon: _BadgedNavIcon(
-                        icon: dest.iconForRole(role),
+                        icon: dest == AppDestination.vault && vaultUnlocked
+                            ? LucideIcons.shieldCheck
+                            : dest.iconForRole(role),
                         size: 20,
                         color: dest == highlighted
                             ? tokens.brandText
@@ -438,6 +456,7 @@ class _TabletPortraitShell extends StatelessWidget {
                         badgeCount: dest == AppDestination.transfers
                             ? transferBadgeCount
                             : 0,
+                        showDot: dest == AppDestination.vault && vaultUnlocked,
                       ),
                       label: Text(dest.labelForRole(l10n, role)),
                     ),
@@ -465,6 +484,7 @@ class _TabletLandscapeShell extends StatelessWidget {
     required this.serverName,
     required this.transferBadgeCount,
     required this.offlineBadgeCount,
+    required this.vaultUnlocked,
     required this.hasMiniPlayer,
     required this.onSelectDestination,
     required this.child,
@@ -476,6 +496,7 @@ class _TabletLandscapeShell extends StatelessWidget {
   final String serverName;
   final int transferBadgeCount;
   final int offlineBadgeCount;
+  final bool vaultUnlocked;
   final bool hasMiniPlayer;
   final ValueChanged<AppDestination> onSelectDestination;
   final Widget child;
@@ -554,10 +575,15 @@ class _TabletLandscapeShell extends StatelessWidget {
                           const SizedBox(height: 4),
                           for (final dest in primary) ...[
                             _SidebarNavItem(
-                              icon: dest.iconForRole(role),
+                              icon:
+                                  dest == AppDestination.vault && vaultUnlocked
+                                      ? LucideIcons.shieldCheck
+                                      : dest.iconForRole(role),
                               label: _labelFor(l10n, dest),
                               selected: dest == currentDestination,
                               badgeCount: _badgeFor(dest),
+                              showDot:
+                                  dest == AppDestination.vault && vaultUnlocked,
                               onTap: () => onSelectDestination(dest),
                             ),
                             const SizedBox(height: 4),
@@ -682,6 +708,7 @@ class _SidebarNavItem extends StatelessWidget {
     required this.selected,
     required this.badgeCount,
     required this.onTap,
+    this.showDot = false,
   });
 
   final IconData icon;
@@ -689,6 +716,7 @@ class _SidebarNavItem extends StatelessWidget {
   final bool selected;
   final int badgeCount;
   final VoidCallback onTap;
+  final bool showDot;
 
   @override
   Widget build(BuildContext context) {
@@ -719,6 +747,15 @@ class _SidebarNavItem extends StatelessWidget {
                   ),
                 ),
               ),
+              if (showDot)
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: tokens.successDot,
+                    shape: BoxShape.circle,
+                  ),
+                ),
               if (badgeCount > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -791,46 +828,62 @@ class _BadgedNavIcon extends StatelessWidget {
     required this.size,
     required this.color,
     required this.badgeCount,
+    this.showDot = false,
   });
 
   final IconData icon;
   final double size;
   final Color color;
   final int badgeCount;
+  final bool showDot;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
-    if (badgeCount <= 0) {
+    if (badgeCount <= 0 && !showDot) {
       return Icon(icon, size: size, color: color);
     }
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Icon(icon, size: size, color: color),
-        Positioned(
-          right: -9,
-          top: -5,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            constraints: const BoxConstraints(minWidth: 15, minHeight: 15),
-            decoration: BoxDecoration(
-              color: tokens.brand,
-              borderRadius: BorderRadius.circular(99),
-            ),
-            child: Center(
-              child: Text(
-                badgeCount > 99 ? '99+' : '$badgeCount',
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  height: 1.1,
+        if (badgeCount > 0)
+          Positioned(
+            right: -9,
+            top: -5,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+              constraints: const BoxConstraints(minWidth: 15, minHeight: 15),
+              decoration: BoxDecoration(
+                color: tokens.brand,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Center(
+                child: Text(
+                  badgeCount > 99 ? '99+' : '$badgeCount',
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.1,
+                  ),
                 ),
               ),
             ),
+          )
+        else if (showDot)
+          Positioned(
+            right: -3,
+            top: -2,
+            child: Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: tokens.successDot,
+                shape: BoxShape.circle,
+              ),
+            ),
           ),
-        ),
       ],
     );
   }

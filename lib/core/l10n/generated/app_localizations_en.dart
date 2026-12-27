@@ -1263,15 +1263,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineEngineChecking => 'Checking engine status...';
 
   @override
-  String get offlineEngineRunning => 'Engine running';
-
-  @override
-  String offlineEngineRunningVersion(String version) {
-    return 'Running · v$version';
+  String offlineEngineRunningQuota(int count, int max) {
+    return 'Running · $count/$max tasks';
   }
 
   @override
-  String get offlineEngineStoppedStatus => 'Installed · Stopped';
+  String offlineEngineStoppedQuota(int count, int max) {
+    return 'Stopped · $count/$max tasks';
+  }
 
   @override
   String get offlineEngineNotInstalled =>
@@ -1344,11 +1343,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String offlineConnections(int count) {
-    return '$count peers';
-  }
-
-  @override
   String get offlineCopyLinkAction => 'Copy URL';
 
   @override
@@ -1408,20 +1402,180 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please enter a download URL or magnet link';
 
   @override
-  String get offlineTargetStorageLabel => 'Target Local Storage';
+  String get offlineTargetStorageLabel => 'Local Storage';
 
   @override
   String get offlineNoLocalStorage =>
       'No enabled local storage found. Offline downloads require a local storage.';
 
   @override
-  String get offlineTargetDirLabel => 'Destination Folder (top-level)';
+  String get offlineNoLocalStorageShort => 'No storage';
 
   @override
-  String get offlineTargetDirHelper =>
-      'Must be a top-level folder under storage root (no /)';
+  String get offlineTargetDirLabel => 'Save Folder';
 
   @override
-  String get offlineTargetDirInvalid =>
-      'Enter a valid top-level folder name without slashes';
+  String get offlineNoTargetDir =>
+      'No top-level folder is available in this local storage. Create a folder in Files first.';
+
+  @override
+  String get offlineNoTargetDirShort => 'No folders';
+
+  @override
+  String get settingsBiometricLockTitle => 'Biometric App Lock';
+
+  @override
+  String get biometricModeOff => 'Off';
+
+  @override
+  String get biometricModeVaultOnly => 'Vault Only';
+
+  @override
+  String get biometricModeAppWide => 'Entire App';
+
+  @override
+  String get biometricPromptApp => 'Authenticate to unlock Zdir5';
+
+  @override
+  String get biometricPromptVault => 'Authenticate to access Encrypted Vault';
+
+  @override
+  String get biometricPromptSettings => 'Authenticate to update lock settings';
+
+  @override
+  String get biometricAppLockedTitle => 'Zdir5 is Locked';
+
+  @override
+  String get biometricAppLockedSubtitle =>
+      'Verify with Face ID, fingerprint, or device passcode to continue.';
+
+  @override
+  String get biometricUnlockButton => 'Unlock';
+
+  @override
+  String get biometricUnavailableOrCancelled =>
+      'Authentication cancelled or unsupported on this device';
+
+  @override
+  String get settingsBiometricUpdated => 'Biometric lock settings updated';
+
+  @override
+  String get vaultBiometricGateTitle => 'Vault Access Protected';
+
+  @override
+  String get vaultBiometricGateSubtitle =>
+      'Verify your identity with biometrics to open Encrypted Vault.';
+
+  @override
+  String get vaultInitTitle => 'Initialize Encrypted Vault';
+
+  @override
+  String get vaultInitSubtitle =>
+      'Set a dedicated master password (6–128 chars). Keep it safe — lost passwords cannot be recovered.';
+
+  @override
+  String get vaultInitAction => 'Initialize & Unlock';
+
+  @override
+  String get vaultLockedTitle => 'Encrypted Vault Locked';
+
+  @override
+  String get vaultLockedSubtitle =>
+      'Enter your vault password to unlock. Auto-locks after 30 minutes of inactivity and wipes local temp cache.';
+
+  @override
+  String get vaultLockedReadOnlySubtitle =>
+      'This server is currently in read-only mode. Unlock to browse and download existing encrypted files.';
+
+  @override
+  String get vaultPasswordLabel => 'Vault Password';
+
+  @override
+  String get vaultPasswordHint => '6–128 characters';
+
+  @override
+  String get vaultPasswordLengthRule =>
+      'Vault password must be 6–128 characters';
+
+  @override
+  String get vaultUnlockAction => 'Unlock Vault';
+
+  @override
+  String get vaultBiometricUnlockAction => 'Unlock with Face ID / Fingerprint';
+
+  @override
+  String get vaultOrUsePassword => 'or use password';
+
+  @override
+  String get vaultEnableBiometricUnlock =>
+      'Securely store password for biometric quick unlock';
+
+  @override
+  String get vaultReadOnlyBanner =>
+      'Read-only mode: browsing, preview, and download remain available.';
+
+  @override
+  String get vaultSearchHint => 'Search encrypted files or folders...';
+
+  @override
+  String get vaultEmptyDirTitle => 'This Folder is Empty';
+
+  @override
+  String get vaultEmptyDirSubtitle =>
+      'Uploaded files are encrypted automatically. Local preview caches are wiped on lock.';
+
+  @override
+  String get vaultUploadEncryptedHint =>
+      'Encrypted streaming upload (5 MiB chunks for large files)';
+
+  @override
+  String vaultUploadSuccess(String name) {
+    return 'Encrypted upload complete: $name';
+  }
+
+  @override
+  String get vaultPreparingPreview => 'Decrypting for preview...';
+
+  @override
+  String get vaultDeleteTitle => 'Permanently Delete';
+
+  @override
+  String vaultDeleteConfirm(String name) {
+    return 'Permanently delete \"$name\"? Vault files bypass Trash and cannot be recovered.';
+  }
+
+  @override
+  String vaultDeleteBatchConfirm(int count) {
+    return 'Permanently delete $count selected item(s)? Vault files bypass Trash and cannot be recovered.';
+  }
+
+  @override
+  String get vaultChangePasswordTitle => 'Change Vault Password';
+
+  @override
+  String get vaultChangePasswordSubtitle =>
+      'Re-wraps the master key without re-encrypting files; other vault sessions will expire.';
+
+  @override
+  String get vaultPasswordChangedSuccess => 'Vault password updated';
+
+  @override
+  String get vaultClearBiometricTitle => 'Disable Biometric Quick Unlock';
+
+  @override
+  String get vaultClearBiometricSubtitle =>
+      'Remove saved vault password from device Keychain/Keystore';
+
+  @override
+  String get vaultBiometricCleared => 'Saved vault password removed';
+
+  @override
+  String get vaultLockNowAction => 'Lock Now';
+
+  @override
+  String get vaultLockNowSubtitle =>
+      'Destroy vault session and immediately wipe decrypted local cache';
+
+  @override
+  String get vaultLockedSuccess => 'Vault locked and decrypted cache cleared';
 }

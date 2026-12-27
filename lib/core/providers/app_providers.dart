@@ -15,9 +15,12 @@ import '../../features/servers/data/server_repository.dart';
 import '../../features/shares/data/shares_repository.dart';
 import '../../features/transfers/data/transfer_repository.dart';
 import '../../features/trash/data/trash_repository.dart';
+import '../../features/vault/data/vault_cache_service.dart';
+import '../../features/vault/data/vault_repository.dart';
 import '../database/app_database.dart';
 import '../entitlements/entitlements_repository.dart';
 import '../network/zdir_api_client.dart';
+import '../security/biometric_auth_service.dart';
 import '../storage/preferences_service.dart';
 import '../storage/secure_storage_service.dart';
 
@@ -156,6 +159,28 @@ final offlineDownloadsRepositoryProvider =
     Provider<OfflineDownloadsRepository>((ref) {
   return OfflineDownloadsRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
+    onUnauthorized: () {
+      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    },
+  );
+});
+
+/// Platform biometric / device-credential authentication service (`local_auth`).
+final biometricAuthServiceProvider = Provider<BiometricAuthService>((ref) {
+  return LocalAuthBiometricService();
+});
+
+/// Isolated temporary cache directory for decrypted Vault preview files.
+final vaultCacheServiceProvider = Provider<VaultCacheService>((ref) {
+  return VaultCacheService();
+});
+
+/// Administrator Encrypted Vault repository (`/api/v1/vault/*`).
+final vaultRepositoryProvider = Provider<VaultRepository>((ref) {
+  return VaultRepository(
+    clientFactory: ref.watch(apiClientFactoryProvider),
+    secureStorage: ref.watch(secureStorageServiceProvider),
+    vaultCache: ref.watch(vaultCacheServiceProvider),
     onUnauthorized: () {
       ref.read(authControllerProvider.notifier).handleSessionExpired();
     },

@@ -1226,15 +1226,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlineEngineChecking => '正在检测引擎状态...';
 
   @override
-  String get offlineEngineRunning => '引擎运行中';
-
-  @override
-  String offlineEngineRunningVersion(String version) {
-    return '运行中 · v$version';
+  String offlineEngineRunningQuota(int count, int max) {
+    return '运行中 · 任务 $count/$max';
   }
 
   @override
-  String get offlineEngineStoppedStatus => '已安装 · 未运行';
+  String offlineEngineStoppedQuota(int count, int max) {
+    return '已停止 · 任务 $count/$max';
+  }
 
   @override
   String get offlineEngineNotInstalled => '服务器尚未安装 aria2-next 引擎';
@@ -1306,11 +1305,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String offlineConnections(int count) {
-    return '$count 连接';
-  }
-
-  @override
   String get offlineCopyLinkAction => '复制链接';
 
   @override
@@ -1337,7 +1331,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlineCreateTitle => '新建离线下载';
 
   @override
-  String get offlineCreateConfirm => '开始离线下载';
+  String get offlineCreateConfirm => '开始下载';
 
   @override
   String get offlineSourceModeUri => '链接 / 磁力';
@@ -1367,17 +1361,164 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlineSourceRequired => '请输入下载链接或磁力链接';
 
   @override
-  String get offlineTargetStorageLabel => '目标本地存储';
+  String get offlineTargetStorageLabel => '本地存储';
 
   @override
   String get offlineNoLocalStorage => '当前没有可用的本地存储，离线下载仅支持保存到本地存储。';
 
   @override
-  String get offlineTargetDirLabel => '保存目录（一级目录名）';
+  String get offlineNoLocalStorageShort => '暂无存储';
 
   @override
-  String get offlineTargetDirHelper => '必须是本地存储根目录下的一级目录，不能包含 /';
+  String get offlineTargetDirLabel => '保存目录';
 
   @override
-  String get offlineTargetDirInvalid => '请输入有效的一级目录名（不能包含 / 或 ..）';
+  String get offlineNoTargetDir => '当前本地存储根目录下没有可选的一级目录，请先在文件管理中创建目录。';
+
+  @override
+  String get offlineNoTargetDirShort => '暂无目录';
+
+  @override
+  String get settingsBiometricLockTitle => '生物识别应用锁';
+
+  @override
+  String get biometricModeOff => '关闭';
+
+  @override
+  String get biometricModeVaultOnly => '仅保护保险库';
+
+  @override
+  String get biometricModeAppWide => '保护整个应用';
+
+  @override
+  String get biometricPromptApp => '验证身份以解锁 Zdir5';
+
+  @override
+  String get biometricPromptVault => '验证身份以访问加密保险库';
+
+  @override
+  String get biometricPromptSettings => '验证身份以更改应用锁设置';
+
+  @override
+  String get biometricAppLockedTitle => 'Zdir5 已锁定';
+
+  @override
+  String get biometricAppLockedSubtitle => '请使用 Face ID / 指纹或设备密码解锁以继续使用。';
+
+  @override
+  String get biometricUnlockButton => '验证并解锁';
+
+  @override
+  String get biometricUnavailableOrCancelled => '生物识别验证未通过或当前设备不支持';
+
+  @override
+  String get settingsBiometricUpdated => '生物识别锁设置已更新';
+
+  @override
+  String get vaultBiometricGateTitle => '加密保险库已受保护';
+
+  @override
+  String get vaultBiometricGateSubtitle => '请先通过生物识别验证以进入加密保险库。';
+
+  @override
+  String get vaultInitTitle => '初始化加密保险库';
+
+  @override
+  String get vaultInitSubtitle => '设置独立的保险库主密码（6–128 位）。密码遗失后文件将无法恢复，请妥善保管。';
+
+  @override
+  String get vaultInitAction => '初始化并解锁';
+
+  @override
+  String get vaultLockedTitle => '加密保险库已锁定';
+
+  @override
+  String get vaultLockedSubtitle => '输入保险库主密码解锁，无操作 30 分钟后将自动锁定并清理临时缓存。';
+
+  @override
+  String get vaultLockedReadOnlySubtitle => '当前服务器处于只读降级模式，解锁后可浏览与下载已有加密文件。';
+
+  @override
+  String get vaultPasswordLabel => '保险库主密码';
+
+  @override
+  String get vaultPasswordHint => '输入 6–128 位保险库密码';
+
+  @override
+  String get vaultPasswordLengthRule => '保险库密码长度需为 6–128 个字符';
+
+  @override
+  String get vaultUnlockAction => '解锁保险库';
+
+  @override
+  String get vaultBiometricUnlockAction => '使用 Face ID / 指纹解锁';
+
+  @override
+  String get vaultOrUsePassword => '或输入主密码';
+
+  @override
+  String get vaultEnableBiometricUnlock => '加密保存主密码以启用生物识别快捷解锁';
+
+  @override
+  String get vaultReadOnlyBanner => '只读模式：当前仅支持浏览、预览与下载已有加密文件。';
+
+  @override
+  String get vaultSearchHint => '搜索保险库内文件或目录...';
+
+  @override
+  String get vaultEmptyDirTitle => '当前目录为空';
+
+  @override
+  String get vaultEmptyDirSubtitle => '上传的文件会自动加密存储，锁定后本地临时解密缓存将立即清除。';
+
+  @override
+  String get vaultUploadEncryptedHint => '自动端到端加密上传（大文件 5 MiB 分片流式传输）';
+
+  @override
+  String vaultUploadSuccess(String name) {
+    return '已加密上传「$name」';
+  }
+
+  @override
+  String get vaultPreparingPreview => '正在解密并准备预览...';
+
+  @override
+  String get vaultDeleteTitle => '永久删除加密文件';
+
+  @override
+  String vaultDeleteConfirm(String name) {
+    return '确定永久删除「$name」吗？保险库文件不进入回收站，删除后无法恢复。';
+  }
+
+  @override
+  String vaultDeleteBatchConfirm(int count) {
+    return '确定永久删除选中的 $count 项吗？保险库文件不进入回收站，删除后无法恢复。';
+  }
+
+  @override
+  String get vaultChangePasswordTitle => '修改保险库主密码';
+
+  @override
+  String get vaultChangePasswordSubtitle => '仅重新封装主密钥，无需重加密已有文件，其他会话将失效。';
+
+  @override
+  String get vaultPasswordChangedSuccess => '保险库主密码已修改';
+
+  @override
+  String get vaultClearBiometricTitle => '关闭生物识别快捷解锁';
+
+  @override
+  String get vaultClearBiometricSubtitle => '从本机安全存储移除已保存的保险库主密码';
+
+  @override
+  String get vaultBiometricCleared => '已清除本机保存的保险库主密码';
+
+  @override
+  String get vaultLockNowAction => '立即锁定';
+
+  @override
+  String get vaultLockNowSubtitle => '销毁解锁会话并立即清除本地临时解密缓存';
+
+  @override
+  String get vaultLockedSuccess => '保险库已锁定并清理本地缓存';
 }

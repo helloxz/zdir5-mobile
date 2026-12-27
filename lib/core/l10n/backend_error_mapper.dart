@@ -57,6 +57,13 @@ abstract final class BackendErrorMapper {
     'download.publish_failed': '下载完成后移动文件到目标目录失败，请检查磁盘空间与权限。',
     'download.storage_not_local': '离线下载仅支持保存到本地存储。',
     'engine.download_failed': '下载或安装引擎组件失败，请检查服务器网络。',
+    'validation.vault_password': '保险库密码长度需为 6–128 个字符，且不能包含控制字符。',
+    'vault.not_initialized': '加密保险库尚未初始化，请先设置保险库主密码。',
+    'vault.already_initialized': '加密保险库已经初始化。',
+    'vault.locked': '加密保险库已锁定，请重新解锁。',
+    'vault.password_invalid': '保险库密码不正确，请检查后重试。',
+    'vault.rate_limited': '密码尝试次数过多，请稍后再试。',
+    'vault.corrupted': '该加密文件头已损坏或无法解密。',
     'user.disabled': '该账号已被管理员禁用。',
     'user.home_unavailable': '你的专属目录当前不可用，请联系管理员检查。',
     'user.webdav_password_required': '开启 WebDAV 时必须设置独立的 WebDAV 密码。',
@@ -177,6 +184,13 @@ abstract final class BackendErrorMapper {
     'download.publish_failed': 'Failed to move downloaded files to the target directory.',
     'download.storage_not_local': 'Offline downloads can only save to a local storage.',
     'engine.download_failed': 'Failed to download or install the engine component.',
+    'validation.vault_password': 'Vault password must be between 6 and 128 characters without control characters.',
+    'vault.not_initialized': 'Encrypted vault is not initialized yet. Set a vault password first.',
+    'vault.already_initialized': 'Encrypted vault is already initialized.',
+    'vault.locked': 'Encrypted vault is locked. Please unlock it again.',
+    'vault.password_invalid': 'Incorrect vault password. Please try again.',
+    'vault.rate_limited': 'Too many failed vault attempts. Please wait and try again.',
+    'vault.corrupted': 'This encrypted file header is corrupted and cannot be decrypted.',
     'user.disabled': 'This account has been disabled by an administrator.',
     'user.home_unavailable': 'Your home directory is currently unavailable. Please contact an administrator.',
     'user.webdav_password_required': 'A dedicated WebDAV password is required when WebDAV is enabled.',
@@ -254,7 +268,7 @@ abstract final class BackendErrorMapper {
     final table = isZh ? _zhMessages : _enMessages;
     final base = table[key] ?? table['ui.errors.unknown']!;
 
-    if (key == 'auth.rate_limited' &&
+    if ((key == 'auth.rate_limited' || key == 'vault.rate_limited') &&
         retryAfterSeconds != null &&
         retryAfterSeconds > 0) {
       final durationText = _formatDuration(retryAfterSeconds, isZh);

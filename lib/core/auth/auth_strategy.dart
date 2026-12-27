@@ -75,9 +75,19 @@ class SessionCookieAuthStrategy implements AuthStrategy {
   @override
   Future<void> applyAuth(RequestOptions options) async {
     await _ensureLoaded();
+    final cookies = <String>[];
     if (_cachedCookie != null && _cachedCookie!.isNotEmpty) {
-      options.headers[HttpHeaders.cookieHeader] =
-          '${AppConstants.sessionCookieName}=$_cachedCookie';
+      cookies.add('${AppConstants.sessionCookieName}=$_cachedCookie');
+    }
+    // Only attach the independent vault session cookie to `/vault*` requests.
+    if (options.path.startsWith('/vault')) {
+      final vaultCookie = await _secureStorage.readVaultCookie(serverId);
+      if (vaultCookie != null && vaultCookie.isNotEmpty) {
+        cookies.add('${AppConstants.vaultCookieName}=$vaultCookie');
+      }
+    }
+    if (cookies.isNotEmpty) {
+      options.headers[HttpHeaders.cookieHeader] = cookies.join('; ');
     }
     if (_isStateChangingMethod(options.method) &&
         _cachedCsrf != null &&
@@ -94,19 +104,26 @@ class SessionCookieAuthStrategy implements AuthStrategy {
     for (final rawHeader in setCookies) {
       try {
         final cookie = Cookie.fromSetCookieValue(rawHeader);
-        if (cookie.name != AppConstants.sessionCookieName) continue;
-
         final isCleared = cookie.value.isEmpty ||
             (cookie.maxAge != null && cookie.maxAge! <= 0);
-        if (isCleared) {
-          _cachedCookie = null;
-          _cachedCsrf = null;
-          _loaded = true;
-          await _secureStorage.clearServerCredentials(serverId);
-        } else {
-          _cachedCookie = cookie.value;
-          _loaded = true;
-          await _secureStorage.writeSessionCookie(serverId, cookie.value);
+
+        if (cookie.name == AppConstants.sessionCookieName) {
+          if (isCleared) {
+            _cachedCookie = null;
+            _cachedCsrf = null;
+            _loaded = true;
+            await _secureStorage.clearServerCredentials(serverId);
+          } else {
+            _cachedCookie = cookie.value;
+            _loaded = true;
+            await _secureStorage.writeSessionCookie(serverId, cookie.value);
+          }
+        } else if (cookie.name == AppConstants.vaultCookieName) {
+          if (isCleared) {
+            await _secureStorage.clearVaultCookie(serverId);
+          } else {
+            await _secureStorage.writeVaultCookie(serverId, cookie.value);
+          }
         }
       } catch (_) {
         // Ignore malformed Set-Cookie headers safely.

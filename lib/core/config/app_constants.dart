@@ -15,6 +15,9 @@ abstract final class AppConstants {
   /// Cookie name used by Zdir5 for authenticated admin/user sessions.
   static const String sessionCookieName = 'zdir_session';
 
+  /// HttpOnly cookie name used by Zdir5 for the 30-minute unlocked Vault session.
+  static const String vaultCookieName = 'zdir_vault_session';
+
   /// Header required on every state-changing request for cookie sessions.
   static const String csrfHeaderName = 'X-CSRF-Token';
 

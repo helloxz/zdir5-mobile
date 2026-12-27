@@ -242,6 +242,7 @@ class AuthController extends Notifier<AuthState> {
   /// Signs out of the active server and clears its persisted credentials.
   Future<void> signOut() async {
     ref.read(transferQueueControllerProvider.notifier).cancelAllActive();
+    await ref.read(vaultCacheServiceProvider).clearAll();
     final server = state.server;
     if (server != null) {
       await ref.read(authRepositoryProvider).logout(server);
@@ -254,6 +255,7 @@ class AuthController extends Notifier<AuthState> {
 
   /// Handles an unexpected `401` by purging credentials and prompting re-login.
   Future<void> handleSessionExpired() async {
+    await ref.read(vaultCacheServiceProvider).clearAll();
     final server = state.server;
     if (server != null) {
       await ref.read(secureStorageServiceProvider).clearServerCredentials(server.id);

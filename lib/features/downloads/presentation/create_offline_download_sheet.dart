@@ -24,8 +24,9 @@ enum _DownloadSourceMode { uri, torrent }
 /// Bottom sheet for creating an `aria2-next` offline download task from an
 /// HTTP/HTTPS/FTP/Magnet link or a `.torrent` file (≤ 512 KiB).
 ///
-/// Automatically filters target storages to enabled `local` storages and
-/// assists with selecting a top-level destination directory.
+/// Presents a compact two-column dropdown row for choosing an enabled `local`
+/// storage and one of its existing top-level directories (always including
+/// `downloads` on the default local storage).
 class CreateOfflineDownloadSheet extends ConsumerStatefulWidget {
   const CreateOfflineDownloadSheet({
     super.key,
@@ -58,7 +59,6 @@ class _CreateOfflineDownloadSheetState
   static const int _maxTorrentBytes = 512 * 1024;
 
   final _sourceController = TextEditingController();
-  final _targetDirController = TextEditingController(text: 'downloads');
 
   _DownloadSourceMode _mode = _DownloadSourceMode.uri;
   String? _torrentFileName;
@@ -66,11 +66,13 @@ class _CreateOfflineDownloadSheetState
 
   List<StorageInfo> _localStorages = const [];
   int? _selectedStorageId;
-  List<String> _rootDirSuggestions = const [];
+  List<String> _rootDirs = const [];
+  String? _selectedDir;
   bool _loadingStorages = true;
   bool _loadingDirs = false;
   bool _submitting = false;
   String? _errorText;
+  int _dirLoadToken = 0;
 
   @override
   void initState() {
@@ -85,7 +87,6 @@ class _CreateOfflineDownloadSheetState
   @override
   void dispose() {
     _sourceController.dispose();
-    _targetDirController.dispose();
     super.dispose();
   }
 
@@ -145,7 +146,13 @@ class _CreateOfflineDownloadSheetState
   Future<void> _loadRootDirsForStorage(StorageInfo storage) async {
     final server = ref.read(authControllerProvider).server;
     if (server == null) return;
-    setState(() => _loadingDirs = true);
+    final token = ++_dirLoadToken;
+    setState(() {
+      _loadingDirs = true;
+      _rootDirs = const [];
+      _selectedDir = null;
+      _errorText = null;
+    });
     try {
       final list = await ref.read(filesRepositoryProvider).listEntries(
             server: server,
@@ -155,7 +162,7 @@ class _CreateOfflineDownloadSheetState
             order: SortOrder.asc,
             limit: 200,
           );
-      if (!mounted) return;
+      if (!mounted || token != _dirLoadToken) return;
       final names = <String>{
         if (storage.isDefault) 'downloads',
         for (final entry in list.entries)
@@ -163,21 +170,23 @@ class _CreateOfflineDownloadSheetState
       }.toList()
         ..sort();
 
+      final initialDir = names.isEmpty
+          ? null
+          : (storage.isDefault && names.contains('downloads')
+              ? 'downloads'
+              : names.first);
+
       setState(() {
-        _rootDirSuggestions = names;
+        _rootDirs = names;
+        _selectedDir = initialDir;
         _loadingDirs = false;
-        if (names.isNotEmpty &&
-            !names.contains(_targetDirController.text.trim())) {
-          _targetDirController.text =
-              storage.isDefault && names.contains('downloads')
-                  ? 'downloads'
-                  : names.first;
-        }
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || token != _dirLoadToken) return;
+      final fallback = storage.isDefault ? const ['downloads'] : const <String>[];
       setState(() {
-        _rootDirSuggestions = storage.isDefault ? const ['downloads'] : const [];
+        _rootDirs = fallback;
+        _selectedDir = fallback.isNotEmpty ? fallback.first : null;
         _loadingDirs = false;
       });
     }
@@ -221,9 +230,9 @@ class _CreateOfflineDownloadSheetState
       return;
     }
 
-    final targetDir = _targetDirController.text.trim();
+    final targetDir = _selectedDir?.trim() ?? '';
     if (!DownloadLinkDetector.isValidTopLevelTarget(targetDir)) {
-      setState(() => _errorText = l10n.offlineTargetDirInvalid);
+      setState(() => _errorText = l10n.offlineNoTargetDir);
       return;
     }
 
@@ -282,6 +291,11 @@ class _CreateOfflineDownloadSheetState
     final l10n = AppLocalizations.of(context);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
+    final canSubmit = !_submitting &&
+        !_loadingStorages &&
+        !_loadingDirs &&
+        _localStorages.isNotEmpty &&
+        _selectedDir != null;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -425,30 +439,10 @@ class _CreateOfflineDownloadSheetState
                 ),
               ],
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // Local storage selector
-              Text(
-                l10n.offlineTargetStorageLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.inkSecondary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              if (_loadingStorages)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                )
-              else if (_localStorages.isEmpty)
+              // Two-column dropdown row: Local Storage + Save Directory
+              if (!_loadingStorages && _localStorages.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -461,61 +455,67 @@ class _CreateOfflineDownloadSheetState
                   ),
                 )
               else
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final storage in _localStorages)
-                      ChoiceChip(
-                        label: Text(storage.name),
-                        selected: _selectedStorageId == storage.id,
-                        onSelected: (selected) {
-                          if (!selected || _selectedStorageId == storage.id) {
-                            return;
-                          }
-                          setState(() => _selectedStorageId = storage.id);
-                          _loadRootDirsForStorage(storage);
+                    Expanded(
+                      child: _DropdownFieldCard<int>(
+                        label: l10n.offlineTargetStorageLabel,
+                        icon: LucideIcons.hardDrive,
+                        value: _selectedStorageId,
+                        loading: _loadingStorages,
+                        emptyText: l10n.offlineNoLocalStorageShort,
+                        items: [
+                          for (final storage in _localStorages)
+                            DropdownMenuItem<int>(
+                              value: storage.id,
+                              child: Text(
+                                storage.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (id) {
+                          if (id == null || id == _selectedStorageId) return;
+                          final picked = _localStorages.firstWhere(
+                            (s) => s.id == id,
+                          );
+                          setState(() => _selectedStorageId = id);
+                          _loadRootDirsForStorage(picked);
                         },
                       ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _DropdownFieldCard<String>(
+                        label: l10n.offlineTargetDirLabel,
+                        icon: LucideIcons.folder,
+                        value: _selectedDir,
+                        loading: _loadingStorages || _loadingDirs,
+                        emptyText: l10n.offlineNoTargetDirShort,
+                        items: [
+                          for (final dir in _rootDirs)
+                            DropdownMenuItem<String>(
+                              value: dir,
+                              child: Text(
+                                dir,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (dir) {
+                          if (dir == null) return;
+                          setState(() {
+                            _selectedDir = dir;
+                            _errorText = null;
+                          });
+                        },
+                      ),
+                    ),
                   ],
                 ),
-
-              const SizedBox(height: 14),
-
-              // Destination top-level folder
-              TextField(
-                controller: _targetDirController,
-                decoration: InputDecoration(
-                  labelText: l10n.offlineTargetDirLabel,
-                  hintText: 'downloads',
-                  helperText: l10n.offlineTargetDirHelper,
-                  prefixIcon: const Icon(LucideIcons.folder, size: 18),
-                ),
-              ),
-              if (_loadingDirs) ...[
-                const SizedBox(height: 8),
-                const LinearProgressIndicator(minHeight: 2),
-              ] else if (_rootDirSuggestions.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 32,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _rootDirSuggestions.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (_, idx) {
-                      final dir = _rootDirSuggestions[idx];
-                      return ActionChip(
-                        label: Text('/$dir', style: const TextStyle(fontSize: 12)),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          _targetDirController.text = dir;
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
 
               if (_errorText != null) ...[
                 const SizedBox(height: 12),
@@ -547,8 +547,7 @@ class _CreateOfflineDownloadSheetState
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed:
-                          (_submitting || _localStorages.isEmpty) ? null : _submit,
+                      onPressed: canSubmit ? _submit : null,
                       icon: _submitting
                           ? const SizedBox(
                               width: 15,
@@ -567,6 +566,115 @@ class _CreateOfflineDownloadSheetState
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DropdownFieldCard<T> extends StatelessWidget {
+  const _DropdownFieldCard({
+    required this.label,
+    required this.icon,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    required this.loading,
+    required this.emptyText,
+  });
+
+  final String label;
+  final IconData icon;
+  final T? value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+  final bool loading;
+  final String emptyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    final hasItems = items.isNotEmpty;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 6),
+      decoration: BoxDecoration(
+        color: tokens.surfaceVariant.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(CloudAirTokens.radiusItem),
+        border: Border.all(color: tokens.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 12, color: tokens.inkSecondary),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.inkSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 30,
+            child: loading
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: tokens.brand,
+                      ),
+                    ),
+                  )
+                : !hasItems
+                    ? Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          emptyText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: tokens.inkTertiary,
+                          ),
+                        ),
+                      )
+                    : DropdownButtonHideUnderline(
+                        child: DropdownButton<T>(
+                          value: value,
+                          isExpanded: true,
+                          isDense: true,
+                          dropdownColor: tokens.surface,
+                          borderRadius: BorderRadius.circular(14),
+                          icon: Icon(
+                            LucideIcons.chevronDown,
+                            size: 16,
+                            color: tokens.inkSecondary,
+                          ),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: tokens.ink,
+                          ),
+                          items: items,
+                          onChanged: onChanged,
+                        ),
+                      ),
+          ),
+        ],
       ),
     );
   }

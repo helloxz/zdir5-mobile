@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/security/app_lock_controller.dart';
 import '../../../core/storage/preferences_service.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/utils/formatters.dart';
@@ -41,8 +42,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           await ref.read(thumbnailCacheServiceProvider).calculateDiskBytes();
       final previewBytes =
           await ref.read(previewRepositoryProvider).calculateTempCacheBytes();
+      final vaultBytes =
+          await ref.read(vaultCacheServiceProvider).calculateBytes();
       if (!mounted) return;
-      setState(() => _cacheBytes = thumbBytes + previewBytes);
+      setState(() => _cacheBytes = thumbBytes + previewBytes + vaultBytes);
     } catch (_) {
       if (!mounted) return;
       setState(() => _cacheBytes = 0);
@@ -77,6 +80,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     try {
       await ref.read(thumbnailCacheServiceProvider).clearAll();
       await ref.read(previewRepositoryProvider).clearTempCache();
+      await ref.read(vaultCacheServiceProvider).clearAll();
       await _loadCacheStats();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -177,6 +181,55 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  Future<void> _pickBiometricLock(bool isAdmin) async {
+    final l10n = AppLocalizations.of(context);
+    final current = ref.read(appLockControllerProvider).mode;
+    final options = <(BiometricLockMode, String, IconData)>[
+      (BiometricLockMode.off, l10n.biometricModeOff, LucideIcons.lockOpen),
+      if (isAdmin)
+        (
+          BiometricLockMode.vaultOnly,
+          l10n.biometricModeVaultOnly,
+          LucideIcons.shield,
+        ),
+      (
+        BiometricLockMode.appWide,
+        l10n.biometricModeAppWide,
+        LucideIcons.fingerprint,
+      ),
+    ];
+
+    final chosen = await showModalBottomSheet<BiometricLockMode>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      builder: (ctx) => _OptionPickerSheet<BiometricLockMode>(
+        title: l10n.settingsBiometricLockTitle,
+        current: current,
+        options: options,
+      ),
+    );
+    if (chosen == null || chosen == current || !mounted) return;
+
+    final ok = await ref.read(appLockControllerProvider.notifier).setMode(
+          chosen,
+          localizedReason: l10n.biometricPromptSettings,
+        );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.biometricUnavailableOrCancelled),
+          backgroundColor: context.cloudAir.danger,
+        ),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.settingsBiometricUpdated)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
@@ -184,6 +237,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final authState = ref.watch(authControllerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final localePref = ref.watch(localePreferenceProvider);
+    final biometricMode = ref.watch(
+      appLockControllerProvider.select((s) => s.mode),
+    );
     final rawVersion = ref.watch(appVersionProvider).valueOrNull?.trim();
 
     final user = authState.user;
@@ -202,6 +258,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       AppLocalePreference.system => l10n.languageSystem,
       AppLocalePreference.zh => l10n.languageZh,
       AppLocalePreference.en => l10n.languageEn,
+    };
+    final biometricLabel = switch (biometricMode) {
+      BiometricLockMode.off => l10n.biometricModeOff,
+      BiometricLockMode.vaultOnly => isRegularUser
+          ? l10n.biometricModeOff
+          : l10n.biometricModeVaultOnly,
+      BiometricLockMode.appWide => l10n.biometricModeAppWide,
     };
     final cacheLabel = _clearingCache
         ? l10n.settingsClearingCache
@@ -340,13 +403,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       Divider(height: 1, color: tokens.hairline),
                     ],
-                    if (server != null)
+                    if (server != null) ...[
                       _SettingsRow(
                         icon: LucideIcons.keyRound,
                         title: l10n.settingsChangePasswordTitle,
                         value: '',
                         onTap: () => _openChangePassword(server),
                       ),
+                      Divider(height: 1, color: tokens.hairline),
+                    ],
+                    _SettingsRow(
+                      icon: LucideIcons.fingerprint,
+                      title: l10n.settingsBiometricLockTitle,
+                      value: biometricLabel,
+                      onTap: () => _pickBiometricLock(!isRegularUser),
+                    ),
                   ],
                 ),
               ),

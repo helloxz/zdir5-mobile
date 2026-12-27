@@ -326,7 +326,7 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
               const SizedBox(height: 14),
               Text(
                 task.fileName,
-                maxLines: 3,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 15,
@@ -796,6 +796,29 @@ class _TransferTaskCard extends StatelessWidget {
         status == TransferTaskStatus.queued ||
             status == TransferTaskStatus.running;
 
+    Widget buildTrailingActions() {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (primaryIcon != null && onPrimaryAction != null) ...[
+            _TransferFooterIconButton(
+              icon: primaryIcon,
+              tooltip: primaryTooltip,
+              color: isPauseButton ? tokens.inkSecondary : tokens.brandText,
+              onTap: onPrimaryAction!,
+            ),
+            const SizedBox(width: 2),
+          ],
+          _TransferFooterIconButton(
+            icon: LucideIcons.ellipsis,
+            tooltip: l10n.filesMoreActionsTooltip,
+            color: tokens.inkSecondary,
+            onTap: onOpenMenu,
+          ),
+        ],
+      );
+    }
+
     return CloudAirCard(
       padding: EdgeInsets.zero,
       child: Material(
@@ -806,10 +829,11 @@ class _TransferTaskCard extends StatelessWidget {
           onTap: onOpenMenu,
           onLongPress: onOpenMenu,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 11),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Top row: icon centered strictly against the 2 full-width text lines.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -851,165 +875,120 @@ class _TransferTaskCard extends StatelessWidget {
                               color: tokens.inkSecondary,
                             ),
                           ),
-                          if (!showProgressBar) ...[
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                _MiniChip(
-                                  label: modeLabel,
-                                  color: tokens.inkSecondary,
-                                  background: tokens.surfaceVariant,
-                                ),
-                                _MiniChip(
-                                  label: statusLabel,
-                                  color: accentColor,
-                                  background:
-                                      accentColor.withValues(alpha: 0.12),
-                                ),
-                                if (totalSizeText != null)
-                                  Text(
-                                    totalSizeText,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: tokens.inkSecondary,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (primaryIcon != null && onPrimaryAction != null) ...[
-                          _TransferSquareButton(
-                            icon: primaryIcon,
-                            tooltip: primaryTooltip,
-                            backgroundColor: isPauseButton
-                                ? tokens.surfaceVariant
-                                : tokens.brandSoft,
-                            iconColor: isPauseButton
-                                ? tokens.ink
-                                : tokens.brandText,
-                            onTap: onPrimaryAction!,
-                          ),
-                          const SizedBox(width: 2),
-                        ],
-                        IconButton(
-                          onPressed: onOpenMenu,
-                          icon: Icon(
-                            LucideIcons.ellipsis,
-                            size: 18,
-                            color: tokens.inkSecondary,
-                          ),
-                          tooltip: l10n.filesMoreActionsTooltip,
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 32,
-                            minHeight: 32,
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
 
-                if (showProgressBar) ...[
-                  const SizedBox(height: 11),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: status == TransferTaskStatus.queued &&
-                                progress == 0
-                            ? null
-                            : progress,
-                        minHeight: 4,
-                        color: accentColor,
-                        backgroundColor: tokens.surfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '$progressText · $modeLabel${status == TransferTaskStatus.paused ? ' · $statusLabel' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: tokens.inkSecondary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${(progress * 100).round()}%',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: accentColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
                 // Conflict or Error banner
                 if (status == TransferTaskStatus.conflict) ...[
                   const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.warning.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        l10n.transfersConflictHint,
-                        style: TextStyle(fontSize: 12, color: tokens.warning),
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.warning.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      l10n.transfersConflictHint,
+                      style: TextStyle(fontSize: 12, color: tokens.warning),
                     ),
                   ),
                 ] else if (status == TransferTaskStatus.failed &&
                     task.errorKey != null &&
                     task.errorKey!.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.danger.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        BackendErrorMapper.translate(task.errorKey!, locale),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: tokens.danger),
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
                     ),
+                    decoration: BoxDecoration(
+                      color: tokens.danger.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      BackendErrorMapper.translate(task.errorKey!, locale),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: tokens.danger),
+                    ),
+                  ),
+                ],
+
+                // Bottom row: progress or status/size on the left, lightweight icons on the right.
+                if (showProgressBar) ...[
+                  const SizedBox(height: 11),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: status == TransferTaskStatus.queued &&
+                              progress == 0
+                          ? null
+                          : progress,
+                      minHeight: 4,
+                      color: accentColor,
+                      backgroundColor: tokens.surfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$progressText · $modeLabel${status == TransferTaskStatus.paused ? ' · $statusLabel' : ''} · ${(progress * 100).round()}%',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: tokens.inkSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      buildTrailingActions(),
+                    ],
+                  ),
+                ] else ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _MiniChip(
+                              label: modeLabel,
+                              color: tokens.inkSecondary,
+                              background: tokens.surfaceVariant,
+                            ),
+                            _MiniChip(
+                              label: statusLabel,
+                              color: accentColor,
+                              background: accentColor.withValues(alpha: 0.12),
+                            ),
+                            if (totalSizeText != null)
+                              Text(
+                                totalSizeText,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: tokens.inkSecondary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      buildTrailingActions(),
+                    ],
                   ),
                 ],
               ],
@@ -1047,19 +1026,17 @@ class _TransferTaskCard extends StatelessWidget {
   }
 }
 
-class _TransferSquareButton extends StatelessWidget {
-  const _TransferSquareButton({
+class _TransferFooterIconButton extends StatelessWidget {
+  const _TransferFooterIconButton({
     required this.icon,
     required this.tooltip,
-    required this.backgroundColor,
-    required this.iconColor,
+    required this.color,
     required this.onTap,
   });
 
   final IconData icon;
   final String tooltip;
-  final Color backgroundColor;
-  final Color iconColor;
+  final Color color;
   final VoidCallback onTap;
 
   @override
@@ -1067,16 +1044,16 @@ class _TransferSquareButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(11),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: SizedBox(
-            width: 32,
-            height: 32,
+            width: 28,
+            height: 28,
             child: Center(
-              child: Icon(icon, size: 15, color: iconColor),
+              child: Icon(icon, size: 17, color: color),
             ),
           ),
         ),

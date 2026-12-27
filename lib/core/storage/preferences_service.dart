@@ -35,6 +35,21 @@ enum FileViewMode {
       raw == 'grid' ? FileViewMode.grid : FileViewMode.list;
 }
 
+/// Scope of local biometric / device credential authentication lock.
+enum BiometricLockMode {
+  off,
+  vaultOnly,
+  appWide;
+
+  static BiometricLockMode fromStorage(String? raw) {
+    return switch (raw) {
+      'vaultOnly' => BiometricLockMode.vaultOnly,
+      'appWide' => BiometricLockMode.appWide,
+      _ => BiometricLockMode.off,
+    };
+  }
+}
+
 /// Lightweight key-value preference store backed by [SharedPreferences].
 ///
 /// Only stores non-sensitive UI/navigation preferences (theme, language,
@@ -55,6 +70,7 @@ class PreferencesService {
   static const String _videoVolumeKey = 'pref_video_volume';
   static const String _audioSpeedKey = 'pref_audio_speed';
   static const String _audioVolumeKey = 'pref_audio_volume';
+  static const String _biometricLockModeKey = 'pref_biometric_lock_mode';
   static const List<double> _supportedPlaybackSpeeds = [
     0.5,
     0.75,
@@ -192,4 +208,12 @@ class PreferencesService {
         _audioVolumeKey,
         volume.clamp(0.0, 100.0).toDouble(),
       );
+
+  /// Reads the configured local biometric lock scope, defaulting to [BiometricLockMode.off].
+  BiometricLockMode getBiometricLockMode() =>
+      BiometricLockMode.fromStorage(_prefs.getString(_biometricLockModeKey));
+
+  /// Persists the configured local biometric lock scope.
+  Future<void> setBiometricLockMode(BiometricLockMode mode) =>
+      _prefs.setString(_biometricLockModeKey, mode.name);
 }

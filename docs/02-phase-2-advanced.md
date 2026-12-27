@@ -50,8 +50,8 @@
   - 文件操作：`GET /vault/entries`、`GET /vault/search`、`POST /vault/directories`、`POST /vault/entries/move|copy|batch|batch-delete`、`DELETE /vault/entries`
   - 预览与传输：`GET /vault/content`、`GET /vault/text`、`POST /vault/upload`（≤5 MiB）、分片上传 `/vault/uploads`（>5 MiB）
 - **移动端安全增强**：
-  - 支持 **Face ID / Touch ID / 指纹** 本地应用锁（使用 `local_auth`），可选保护整个 App 或仅保护保险库入口。
-  - App 进入后台（`AppLifecycleState.inactive / paused`）时自动叠加模糊隐私遮罩，防止多任务切换器截屏泄露敏感内容。
+  - 支持 **Face ID / Touch ID / 指纹** 本地应用锁（使用 `local_auth`），可选保护整个 App 或仅保护保险库入口，并支持生物识别快捷解锁保险库。
+  - ~~App 进入后台时叠加模糊隐私遮罩~~（明确暂不做）。
   - 保险库预览与临时下载文件使用独立缓存目录，锁定保险库或退出登录时**立即清除**本地临时解密缓存。
   - 前端同步服务端 `remaining_seconds` 倒计时，闲置超时后自动回到锁定态。
 

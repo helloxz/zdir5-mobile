@@ -11,6 +11,7 @@ import 'core/l10n/generated/app_localizations.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/cloud_air_theme.dart';
+import 'shared/widgets/app_lock_gate.dart';
 
 /// Root Flutter widget configuring Cloud Air themes, bilingual localization,
 /// and the role-guarded [GoRouter].
@@ -50,7 +51,9 @@ class Zdir5App extends ConsumerWidget {
         );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
-          child: child ?? const SizedBox.shrink(),
+          child: AppLockGate(
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       routerConfig: router,

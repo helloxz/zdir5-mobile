@@ -1991,7 +1991,7 @@ class _ClipboardBar extends StatelessWidget {
     final isMove = clipboard.operation == BatchTransferOperation.move;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: tokens.surface,
         borderRadius: BorderRadius.circular(CloudAirTokens.radiusCard),
@@ -2001,15 +2001,15 @@ class _ClipboardBar extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 30,
+            height: 30,
             decoration: BoxDecoration(
               color: tokens.brandSoft,
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
               isMove ? LucideIcons.folderInput : LucideIcons.copy,
-              size: 16,
+              size: 15,
               color: tokens.brand,
             ),
           ),
@@ -2022,35 +2022,51 @@ class _ClipboardBar extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: tokens.ink,
               ),
             ),
           ),
           const SizedBox(width: 8),
-          FilledButton(
+          FilledButton.tonal(
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(0, 30),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              backgroundColor: tokens.brandSoft,
+              foregroundColor: tokens.brandText,
+              disabledBackgroundColor: tokens.surfaceVariant,
+              disabledForegroundColor: tokens.inkTertiary,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             onPressed: canPaste ? onPaste : null,
             child: busy
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
+                ? SizedBox(
+                    width: 12,
+                    height: 12,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: tokens.brand,
                     ),
                   )
-                : Text(l10n.filesPasteHere, style: const TextStyle(fontSize: 13)),
+                : Text(l10n.filesPasteHere),
           ),
           const SizedBox(width: 4),
           IconButton(
+            tooltip: l10n.cancelAction,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
             visualDensity: VisualDensity.compact,
             onPressed: busy ? null : onCancel,
-            icon: Icon(LucideIcons.x, size: 17, color: tokens.inkSecondary),
+            icon: Icon(LucideIcons.x, size: 16, color: tokens.inkSecondary),
           ),
         ],
       ),

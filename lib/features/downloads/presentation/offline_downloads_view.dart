@@ -151,8 +151,6 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
     final metaParts = <String>[
       statusLabel,
       ?sizeText,
-      if (task.connections > 0 && task.status.isInFlight)
-        l10n.offlineConnections(task.connections),
       l10n.offlineSavedTarget(task.targetPath),
     ];
 
@@ -180,7 +178,7 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
               const SizedBox(height: 14),
               Text(
                 task.displayName,
-                maxLines: 3,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 15,
@@ -363,6 +361,7 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: _EngineStatusBar(
             engine: state.engine,
+            taskCount: state.tasks.length,
             initialized: state.initialized,
             busy: state.engineBusy,
             onToggle: () => _toggleEngine(state.engine),
@@ -572,13 +571,18 @@ enum _OfflineTaskMenuAction { pause, resume, retry, copyLink, delete }
 class _EngineStatusBar extends StatelessWidget {
   const _EngineStatusBar({
     required this.engine,
+    required this.taskCount,
     required this.initialized,
     required this.busy,
     required this.onToggle,
     required this.onNewTask,
   });
 
+  /// Matches `service.MaxDownloadTasks` on the Zdir5 server.
+  static const int maxTasks = 50;
+
   final DownloadEngineStatus engine;
+  final int taskCount;
   final bool initialized;
   final bool busy;
   final VoidCallback onToggle;
@@ -597,14 +601,13 @@ class _EngineStatusBar extends StatelessWidget {
                 ? tokens.warning
                 : tokens.danger;
 
+    final nearQuotaLimit = initialized && engine.installed && taskCount >= 45;
     final statusText = !initialized
         ? l10n.offlineEngineChecking
         : engine.running
-            ? (engine.version.isNotEmpty
-                ? l10n.offlineEngineRunningVersion(engine.version)
-                : l10n.offlineEngineRunning)
+            ? l10n.offlineEngineRunningQuota(taskCount, maxTasks)
             : engine.installed
-                ? l10n.offlineEngineStoppedStatus
+                ? l10n.offlineEngineStoppedQuota(taskCount, maxTasks)
                 : l10n.offlineEngineNotInstalled;
 
     return CloudAirCard(
@@ -637,7 +640,12 @@ class _EngineStatusBar extends StatelessWidget {
                   statusText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: tokens.inkSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: nearQuotaLimit
+                        ? tokens.warning
+                        : tokens.inkSecondary,
+                  ),
                 ),
               ],
             ),
@@ -645,21 +653,27 @@ class _EngineStatusBar extends StatelessWidget {
           if (initialized && engine.installed) ...[
             if (onNewTask != null) ...[
               _SquareIconButton(
+                size: 30,
+                iconSize: 15,
+                radius: 9,
                 icon: LucideIcons.plus,
                 tooltip: l10n.offlineNewTaskAction,
-                backgroundColor: tokens.brand,
-                iconColor: Colors.white,
+                backgroundColor: tokens.brandSoft,
+                iconColor: tokens.brandText,
                 onTap: onNewTask,
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
             ],
             _SquareIconButton(
+              size: 30,
+              iconSize: 14,
+              radius: 9,
               icon: engine.running ? LucideIcons.square : LucideIcons.play,
               tooltip: engine.running
                   ? l10n.offlineEngineStopAction
                   : l10n.offlineEngineStartAction,
               backgroundColor: engine.running
-                  ? tokens.danger.withValues(alpha: 0.12)
+                  ? tokens.danger.withValues(alpha: 0.10)
                   : tokens.success.withValues(alpha: 0.12),
               iconColor: engine.running ? tokens.danger : tokens.success,
               loading: busy,
@@ -718,16 +732,12 @@ class _OfflineTaskCard extends StatelessWidget {
       if (task.totalBytes > 0)
         '${Formatters.fileSize(task.completedBytes)} / ${Formatters.fileSize(task.totalBytes)}'
       else if (task.completedBytes > 0)
-        Formatters.fileSize(task.completedBytes)
+        Formatters.fileSize(task.completedBytes),
+      if (task.downloadSpeed > 0)
+        '${Formatters.fileSize(task.downloadSpeed)}/s'
       else
         statusLabel,
-      if (task.downloadSpeed > 0) '${Formatters.fileSize(task.downloadSpeed)}/s'
-      else if (task.status == OfflineDownloadStatus.paused ||
-          task.status == OfflineDownloadStatus.waiting ||
-          task.status == OfflineDownloadStatus.pending)
-        statusLabel
-      else if (task.connections > 0)
-        l10n.offlineConnections(task.connections),
+      if (task.totalBytes > 0) '${(task.progress * 100).round()}%',
     ];
 
     final IconData? primaryIcon = task.canPause
@@ -745,6 +755,30 @@ class _OfflineTaskCard extends StatelessWidget {
                 ? l10n.transfersActionRetry
                 : null;
 
+    Widget buildTrailingActions() {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (primaryIcon != null && onPrimaryAction != null) ...[
+            _FooterIconButton(
+              icon: primaryIcon,
+              tooltip: primaryTooltip ?? '',
+              color: task.canPause ? tokens.inkSecondary : tokens.brandText,
+              loading: busy,
+              onTap: busy ? null : onPrimaryAction,
+            ),
+            const SizedBox(width: 2),
+          ],
+          _FooterIconButton(
+            icon: LucideIcons.ellipsis,
+            tooltip: l10n.filesMoreActionsTooltip,
+            color: tokens.inkSecondary,
+            onTap: busy ? null : onOpenMenu,
+          ),
+        ],
+      );
+    }
+
     return CloudAirCard(
       padding: EdgeInsets.zero,
       child: Material(
@@ -755,10 +789,11 @@ class _OfflineTaskCard extends StatelessWidget {
           onTap: onOpenMenu,
           onLongPress: onOpenMenu,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 11),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Top row: icon centered strictly against the 2 full-width text lines.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -802,141 +837,98 @@ class _OfflineTaskCard extends StatelessWidget {
                               color: tokens.inkSecondary,
                             ),
                           ),
-                          if (!showProgress) ...[
-                            const SizedBox(height: 6),
-                            Row(
-                              children: [
-                                _MiniChip(
-                                  label: statusLabel,
-                                  color: accent,
-                                  background: accent.withValues(alpha: 0.12),
-                                ),
-                                if (totalSizeText != null) ...[
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      totalSizeText,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: tokens.inkSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (primaryIcon != null && onPrimaryAction != null) ...[
-                          _SquareIconButton(
-                            size: 32,
-                            iconSize: 15,
-                            icon: primaryIcon,
-                            tooltip: primaryTooltip ?? '',
-                            backgroundColor: task.canPause
-                                ? tokens.surfaceVariant
-                                : tokens.brandSoft,
-                            iconColor: task.canPause
-                                ? tokens.ink
-                                : tokens.brandText,
-                            loading: busy,
-                            onTap: busy ? null : onPrimaryAction,
-                          ),
-                          const SizedBox(width: 2),
-                        ],
-                        IconButton(
-                          onPressed: busy ? null : onOpenMenu,
-                          icon: Icon(
-                            LucideIcons.ellipsis,
-                            size: 18,
-                            color: tokens.inkSecondary,
-                          ),
-                          tooltip: l10n.filesMoreActionsTooltip,
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 32,
-                            minHeight: 32,
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
-                if (showProgress) ...[
-                  const SizedBox(height: 11),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: task.totalBytes > 0 ? task.progress : null,
-                        minHeight: 4,
-                        color: accent,
-                        backgroundColor: tokens.surfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            progressLeftParts.join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: tokens.inkSecondary,
-                            ),
-                          ),
-                        ),
-                        if (task.totalBytes > 0) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            '${(task.progress * 100).round()}%',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: accent,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
+
+                // Optional failure reason banner.
                 if (task.status == OfflineDownloadStatus.failed &&
                     task.errorKey.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.danger.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        BackendErrorMapper.translate(task.errorKey, locale),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: tokens.danger),
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
                     ),
+                    decoration: BoxDecoration(
+                      color: tokens.danger.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      BackendErrorMapper.translate(task.errorKey, locale),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: tokens.danger),
+                    ),
+                  ),
+                ],
+
+                // Bottom row: progress or status/size on the left, lightweight icons on the right.
+                if (showProgress) ...[
+                  const SizedBox(height: 11),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: task.totalBytes > 0 ? task.progress : null,
+                      minHeight: 4,
+                      color: accent,
+                      backgroundColor: tokens.surfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          progressLeftParts.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: tokens.inkSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      buildTrailingActions(),
+                    ],
+                  ),
+                ] else ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            _MiniChip(
+                              label: statusLabel,
+                              color: accent,
+                              background: accent.withValues(alpha: 0.12),
+                            ),
+                            if (totalSizeText != null) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  totalSizeText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: tokens.inkSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      buildTrailingActions(),
+                    ],
                   ),
                 ],
               ],
@@ -955,8 +947,9 @@ class _SquareIconButton extends StatelessWidget {
     required this.backgroundColor,
     required this.iconColor,
     required this.onTap,
-    this.size = 36,
-    this.iconSize = 17,
+    this.size = 30,
+    this.iconSize = 15,
+    this.radius = 9,
     this.loading = false,
   });
 
@@ -967,6 +960,7 @@ class _SquareIconButton extends StatelessWidget {
   final VoidCallback? onTap;
   final double size;
   final double iconSize;
+  final double radius;
   final bool loading;
 
   @override
@@ -975,9 +969,9 @@ class _SquareIconButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(radius),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(radius),
           onTap: onTap,
           child: SizedBox(
             width: size,
@@ -993,6 +987,53 @@ class _SquareIconButton extends StatelessWidget {
                       ),
                     )
                   : Icon(icon, size: iconSize, color: iconColor),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FooterIconButton extends StatelessWidget {
+  const _FooterIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onTap,
+    this.loading = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback? onTap;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: loading
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    )
+                  : Icon(icon, size: 17, color: color),
             ),
           ),
         ),

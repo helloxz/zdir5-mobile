@@ -14,7 +14,8 @@ import '../../features/shares/presentation/shares_page.dart';
 import '../../features/transfers/presentation/transfer_queue_controller.dart';
 import '../../features/transfers/presentation/transfers_page.dart';
 import '../../features/trash/presentation/trash_page.dart';
-import '../../features/vault/presentation/vault_placeholder_page.dart';
+import '../../features/vault/presentation/vault_controller.dart';
+import '../../features/vault/presentation/vault_page.dart';
 import '../../shared/models/auth_models.dart';
 import '../../shared/widgets/adaptive_shell.dart';
 import '../../shared/widgets/brand_mark.dart';
@@ -120,7 +121,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: AppDestination.vault.routePath,
             pageBuilder: (_, _) => const NoTransitionPage(
-              child: VaultPlaceholderPage(),
+              child: VaultPage(),
             ),
           ),
           GoRoute(
@@ -173,6 +174,9 @@ class _RouterShellHost extends ConsumerWidget {
             offlineDownloadsControllerProvider.select((s) => s.activeCount),
           )
         : 0;
+    final vaultUnlocked = authState.isAdmin
+        ? ref.watch(vaultControllerProvider.select((s) => s.isUnlocked))
+        : false;
     final role = authState.user?.role ?? UserRole.user;
     final currentDest = AppDestination.fromPath(location);
 
@@ -183,6 +187,7 @@ class _RouterShellHost extends ConsumerWidget {
       serverName: authState.server?.name ?? '',
       transferBadgeCount: transferBadgeCount,
       offlineBadgeCount: offlineBadgeCount,
+      vaultUnlocked: vaultUnlocked,
       onSelectDestination: (dest) {
         if (dest.routePath != location) {
           context.go(dest.routePath);
