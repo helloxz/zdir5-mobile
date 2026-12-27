@@ -543,17 +543,24 @@
   "sharesEmptySubtitle": "Open any file or folder details in Files to create a share link.",
   "sharesProNotice": "Creating share links requires a Zdir Pro license configured on your server.",
   "trashTitle": "Trash",
-  "trashRetentionHint": "{count} item(s) · Auto-purged after {days} days",
-  "@trashRetentionHint": {
+  "trashTotalCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@trashTotalCount": {
     "placeholders": {
       "count": {
         "type": "int"
-      },
+      }
+    }
+  },
+  "trashSelectAction": "Select",
+  "trashAutoPurgeInDays": "{days, plural, =1{Auto-purge in 1 day} other{Auto-purge in {days} days}}",
+  "@trashAutoPurgeInDays": {
+    "placeholders": {
       "days": {
         "type": "int"
       }
     }
   },
+  "trashAutoPurgeSoon": "Auto-purge soon",
   "trashRestoreAction": "Restore",
   "trashPurgeAction": "Delete Permanently",
   "trashEmptyAction": "Empty Trash",
@@ -622,7 +629,14 @@
     }
   },
   "trashEmptyTitle": "Trash is empty",
-  "trashEmptySubtitle": "Deleted items from local storages will appear here until auto-purged.",
+  "trashEmptySubtitle": "Deleted items from local storages are kept here and auto-purged after {days} days.",
+  "@trashEmptySubtitle": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "webdavTitle": "Personal WebDAV",
   "webdavSubtitle": "Connect WebDAV clients directly to your personal folder using a dedicated password.",
   "webdavEndpointLabel": "WebDAV Server URL",

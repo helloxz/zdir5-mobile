@@ -1916,11 +1916,29 @@ abstract class AppLocalizations {
   /// **'Trash'**
   String get trashTitle;
 
-  /// No description provided for @trashRetentionHint.
+  /// No description provided for @trashTotalCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} item(s) · Auto-purged after {days} days'**
-  String trashRetentionHint(int count, int days);
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String trashTotalCount(int count);
+
+  /// No description provided for @trashSelectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get trashSelectAction;
+
+  /// No description provided for @trashAutoPurgeInDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Auto-purge in 1 day} other{Auto-purge in {days} days}}'**
+  String trashAutoPurgeInDays(int days);
+
+  /// No description provided for @trashAutoPurgeSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-purge soon'**
+  String get trashAutoPurgeSoon;
 
   /// No description provided for @trashRestoreAction.
   ///
@@ -2021,8 +2039,8 @@ abstract class AppLocalizations {
   /// No description provided for @trashEmptySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Deleted items from local storages will appear here until auto-purged.'**
-  String get trashEmptySubtitle;
+  /// **'Deleted items from local storages are kept here and auto-purged after {days} days.'**
+  String trashEmptySubtitle(int days);
 
   /// No description provided for @webdavTitle.
   ///

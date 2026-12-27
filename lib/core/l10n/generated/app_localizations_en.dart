@@ -1018,9 +1018,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trashTitle => 'Trash';
 
   @override
-  String trashRetentionHint(int count, int days) {
-    return '$count item(s) · Auto-purged after $days days';
+  String trashTotalCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String get trashSelectAction => 'Select';
+
+  @override
+  String trashAutoPurgeInDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Auto-purge in $days days',
+      one: 'Auto-purge in 1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get trashAutoPurgeSoon => 'Auto-purge soon';
 
   @override
   String get trashRestoreAction => 'Restore';
@@ -1085,8 +1108,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trashEmptyTitle => 'Trash is empty';
 
   @override
-  String get trashEmptySubtitle =>
-      'Deleted items from local storages will appear here until auto-purged.';
+  String trashEmptySubtitle(int days) {
+    return 'Deleted items from local storages are kept here and auto-purged after $days days.';
+  }
 
   @override
   String get webdavTitle => 'Personal WebDAV';

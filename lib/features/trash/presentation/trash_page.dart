@@ -312,51 +312,101 @@ class _TrashPageState extends ConsumerState<TrashPage> {
                               const SizedBox(width: 4),
                             ],
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    l10n.trashTitle,
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.4,
-                                      color: tokens.ink,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    l10n.trashRetentionHint(
-                                      state.total,
-                                      state.retentionDays,
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: tokens.inkSecondary,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                l10n.trashTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.4,
+                                  color: tokens.ink,
+                                ),
                               ),
                             ),
                             if (state.items.isNotEmpty) ...[
-                              IconButton(
-                                tooltip: l10n.filesActionSelect,
-                                onPressed: controller.enterSelectionMode,
-                                icon: Icon(
-                                  LucideIcons.listChecks,
-                                  size: 20,
+                              const SizedBox(width: 6),
+                              Text(
+                                l10n.trashTotalCount(state.total),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
                                   color: tokens.inkSecondary,
                                 ),
                               ),
-                              TextButton.icon(
+                              const SizedBox(width: 2),
+                              TextButton(
                                 style: TextButton.styleFrom(
-                                  foregroundColor: tokens.danger,
+                                  foregroundColor: tokens.inkSecondary,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  minimumSize: const Size(0, 36),
+                                  visualDensity: VisualDensity.compact,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
                                 onPressed: state.operating
                                     ? null
-                                    : () => _confirmEmpty(state.total),
-                                icon: const Icon(LucideIcons.trash2, size: 15),
-                                label: Text(l10n.trashEmptyAction),
+                                    : () => controller.enterSelectionMode(),
+                                child: Text(
+                                  l10n.trashSelectAction,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 0,
+                                  ),
+                                ),
+                              ),
+                              PopupMenuButton<VoidCallback>(
+                                key: const ValueKey('trash_header_more'),
+                                tooltip: l10n.filesMoreActionsTooltip,
+                                position: PopupMenuPosition.under,
+                                padding: EdgeInsets.zero,
+                                color: tokens.surface,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                onSelected: (action) => action(),
+                                itemBuilder: (menuContext) => [
+                                  PopupMenuItem<VoidCallback>(
+                                    value: () =>
+                                        _confirmEmpty(state.total),
+                                    enabled: !state.operating,
+                                    height: 44,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          LucideIcons.trash2,
+                                          size: 16,
+                                          color: tokens.danger,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          l10n.trashEmptyAction,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: tokens.danger,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                child: SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Icon(
+                                    LucideIcons.ellipsis,
+                                    size: 20,
+                                    color: tokens.inkSecondary,
+                                  ),
+                                ),
                               ),
                             ],
                           ],
@@ -496,7 +546,7 @@ class _TrashPageState extends ConsumerState<TrashPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            l10n.trashEmptySubtitle,
+            l10n.trashEmptySubtitle(state.retentionDays),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -569,6 +619,15 @@ class _TrashItemCard extends StatelessWidget {
   final VoidCallback onRestore;
   final VoidCallback onPurge;
 
+  String _autoPurgeLabel(AppLocalizations l10n) {
+    final remaining = item.expiresAt.difference(DateTime.now());
+    if (remaining < const Duration(days: 1)) {
+      return l10n.trashAutoPurgeSoon;
+    }
+    final days = (remaining.inMinutes / Duration.minutesPerDay).ceil();
+    return l10n.trashAutoPurgeInDays(days);
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
@@ -632,7 +691,9 @@ class _TrashItemCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '${item.isDir ? l10n.filesDetailTypeFolder : Formatters.fileSize(item.size)} · ${l10n.trashDeletedBy(item.deletedByName.isNotEmpty ? item.deletedByName : item.deletedByRole, Formatters.fullDateTime(item.deletedAt))}',
+                          '${item.isDir ? l10n.filesDetailTypeFolder : Formatters.fileSize(item.size)} · ${l10n.trashDeletedBy(item.deletedByName.isNotEmpty ? item.deletedByName : item.deletedByRole, Formatters.minuteDateTime(item.deletedAt))}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
                             color: tokens.inkSecondary,
@@ -652,84 +713,62 @@ class _TrashItemCard extends StatelessWidget {
               ),
               if (!selectionMode) ...[
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.end,
+                Row(
                   children: [
-                    _TrashActionButton(
-                      icon: LucideIcons.rotateCcw,
-                      label: l10n.trashRestoreAction,
-                      primary: true,
-                      onTap: onRestore,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.clock,
+                            size: 13,
+                            color: tokens.inkTertiary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              _autoPurgeLabel(l10n),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: tokens.inkSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    _TrashActionButton(
-                      icon: LucideIcons.trash2,
-                      label: l10n.trashPurgeAction,
-                      danger: true,
-                      onTap: onPurge,
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: ValueKey('trash_card_restore_${item.id}'),
+                      tooltip: l10n.trashRestoreAction,
+                      onPressed: onRestore,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      icon: Icon(LucideIcons.rotateCcw, color: tokens.brand),
+                    ),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      key: ValueKey('trash_card_delete_${item.id}'),
+                      tooltip: l10n.trashPurgeAction,
+                      onPressed: onPurge,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 18,
+                      icon: Icon(LucideIcons.trash2, color: tokens.danger),
                     ),
                   ],
                 ),
               ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TrashActionButton extends StatelessWidget {
-  const _TrashActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.primary = false,
-    this.danger = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool primary;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.cloudAir;
-    final bg = primary
-        ? tokens.brand
-        : danger
-            ? tokens.danger.withValues(alpha: 0.10)
-            : tokens.surfaceVariant;
-    final fg = primary
-        ? Colors.white
-        : danger
-            ? tokens.danger
-            : tokens.ink;
-
-    return Material(
-      color: bg,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: fg),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
             ],
           ),
         ),

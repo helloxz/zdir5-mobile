@@ -988,9 +988,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get trashTitle => '回收站';
 
   @override
-  String trashRetentionHint(int count, int days) {
-    return '共 $count 项 · 自动保留 $days 天';
+  String trashTotalCount(int count) {
+    return '共 $count 项';
   }
+
+  @override
+  String get trashSelectAction => '选择';
+
+  @override
+  String trashAutoPurgeInDays(int days) {
+    return '$days 天后自动清理';
+  }
+
+  @override
+  String get trashAutoPurgeSoon => '即将自动清理';
 
   @override
   String get trashRestoreAction => '还原';
@@ -1055,7 +1066,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get trashEmptyTitle => '回收站为空';
 
   @override
-  String get trashEmptySubtitle => '本地存储中被删除的文件与目录会暂存于此，超期后自动清理。';
+  String trashEmptySubtitle(int days) {
+    return '本地存储中被删除的文件与目录会暂存于此，$days 天后自动清理。';
+  }
 
   @override
   String get webdavTitle => '个人 WebDAV';
