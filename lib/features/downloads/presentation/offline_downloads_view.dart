@@ -15,6 +15,7 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/offline_download_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
+import '../../../shared/widgets/cloud_air_error_state.dart';
 import '../../../shared/widgets/pro_feature_notice.dart';
 import '../../files/presentation/files_controller.dart';
 import 'create_offline_download_sheet.dart';
@@ -440,31 +441,13 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
     }
 
     if (state.errorKey != null && state.tasks.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.circleAlert, size: 36, color: tokens.danger),
-              const SizedBox(height: 12),
-              Text(
-                BackendErrorMapper.translate(
-                  state.errorKey!,
-                  Localizations.localeOf(context),
-                ),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: tokens.inkSecondary),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.tonalIcon(
-                onPressed: _downloadsController.refresh,
-                icon: const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(l10n.retryAction),
-              ),
-            ],
-          ),
+      return CloudAirErrorState(
+        message: BackendErrorMapper.translate(
+          state.errorKey!,
+          Localizations.localeOf(context),
         ),
+        retryLabel: l10n.retryAction,
+        onRetry: _downloadsController.refresh,
       );
     }
 

@@ -23,6 +23,7 @@ import '../../../shared/models/file_operations_models.dart';
 import '../../../shared/models/storage_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
+import '../../../shared/widgets/cloud_air_error_state.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../preview/domain/preview_classifier.dart';
 import '../../preview/presentation/preview_launcher.dart';
@@ -1616,53 +1617,11 @@ class _FilesPageState extends ConsumerState<FilesPage> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 380),
-                child: CloudAirCard(
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.circleAlert,
-                        size: 34,
-                        color: tokens.danger,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.filesLoadFailed,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: tokens.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        BackendErrorMapper.translate(
-                          filesState.errorKey!,
-                          locale,
-                        ),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: tokens.inkSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: () =>
-                            ref.read(filesControllerProvider.notifier).refresh(),
-                        child: Text(l10n.retryAction),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          child: CloudAirErrorState(
+            title: l10n.filesLoadFailed,
+            message: BackendErrorMapper.translate(filesState.errorKey!, locale),
+            retryLabel: l10n.retryAction,
+            onRetry: () => ref.read(filesControllerProvider.notifier).refresh(),
           ),
         ),
       ];

@@ -11,7 +11,7 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/file_models.dart';
 import '../../../shared/models/storage_models.dart';
 import '../../../shared/utils/formatters.dart';
-import '../../../shared/widgets/cloud_air_card.dart';
+import '../../../shared/widgets/cloud_air_error_state.dart';
 import '../../preview/domain/preview_classifier.dart';
 import '../../preview/presentation/preview_launcher.dart';
 import 'widgets/file_detail_panel.dart';
@@ -313,32 +313,11 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
   }
 
   Widget _buildErrorView(BuildContext context, Locale locale) {
-    final tokens = context.cloudAir;
     final l10n = AppLocalizations.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: CloudAirCard(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.circleAlert, size: 30, color: tokens.danger),
-              const SizedBox(height: 10),
-              Text(
-                BackendErrorMapper.translate(_errorKey!, locale),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: tokens.ink),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: () => _executeSearch(_activeQuery),
-                child: Text(l10n.retryAction),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return CloudAirErrorState(
+      message: BackendErrorMapper.translate(_errorKey!, locale),
+      retryLabel: l10n.retryAction,
+      onRetry: () => _executeSearch(_activeQuery),
     );
   }
 

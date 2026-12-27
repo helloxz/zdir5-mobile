@@ -16,6 +16,7 @@ import '../../../shared/models/file_models.dart';
 import '../../../shared/models/vault_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
+import '../../../shared/widgets/cloud_air_error_state.dart';
 import '../../../shared/widgets/pro_feature_notice.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../files/presentation/widgets/file_operation_dialogs.dart';
@@ -622,35 +623,13 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           children: [
             _buildSimpleHeader(tokens, l10n.navVault),
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        LucideIcons.circleAlert,
-                        size: 36,
-                        color: tokens.danger,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        BackendErrorMapper.translate(
-                          vaultState.errorKey!,
-                          Localizations.localeOf(context),
-                        ),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: tokens.inkSecondary),
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.tonalIcon(
-                        onPressed: controller.refreshStatus,
-                        icon: const Icon(LucideIcons.refreshCw, size: 15),
-                        label: Text(l10n.retryAction),
-                      ),
-                    ],
-                  ),
+              child: CloudAirErrorState(
+                message: BackendErrorMapper.translate(
+                  vaultState.errorKey!,
+                  Localizations.localeOf(context),
                 ),
+                retryLabel: l10n.retryAction,
+                onRetry: controller.refreshStatus,
               ),
             ),
           ],

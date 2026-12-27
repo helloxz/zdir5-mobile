@@ -13,6 +13,7 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/system_status_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
+import '../../../shared/widgets/cloud_air_error_state.dart';
 import 'system_status_controller.dart';
 
 /// Administrator-only live server telemetry screen backed by
@@ -281,28 +282,10 @@ class _SystemStatusPageState extends ConsumerState<SystemStatusPage>
     }
 
     if (!state.hasData && state.errorKey != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.circleAlert, size: 36, color: tokens.danger),
-              const SizedBox(height: 12),
-              Text(
-                BackendErrorMapper.translate(state.errorKey!, locale),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: tokens.inkSecondary),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.tonalIcon(
-                onPressed: () => _controller.refresh(),
-                icon: const Icon(LucideIcons.refreshCw, size: 15),
-                label: Text(l10n.retryAction),
-              ),
-            ],
-          ),
-        ),
+      return CloudAirErrorState(
+        message: BackendErrorMapper.translate(state.errorKey!, locale),
+        retryLabel: l10n.retryAction,
+        onRetry: () => _controller.refresh(),
       );
     }
 

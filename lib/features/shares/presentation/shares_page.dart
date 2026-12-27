@@ -14,6 +14,7 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/share_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
+import '../../../shared/widgets/cloud_air_error_state.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'share_form_sheet.dart';
 import 'shares_controller.dart';
@@ -330,27 +331,11 @@ class _SharesPageState extends ConsumerState<SharesPage> {
     }
 
     if (state.errorKey != null && state.items.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(28),
-        children: [
-          const SizedBox(height: 60),
-          Icon(LucideIcons.circleAlert, size: 38, color: tokens.danger),
-          const SizedBox(height: 12),
-          Text(
-            BackendErrorMapper.translate(state.errorKey!, locale),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: tokens.inkSecondary),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: FilledButton(
-              onPressed: () =>
-                  ref.read(sharesControllerProvider.notifier).refresh(),
-              child: Text(l10n.retryAction),
-            ),
-          ),
-        ],
+      return CloudAirErrorState(
+        scrollable: true,
+        message: BackendErrorMapper.translate(state.errorKey!, locale),
+        retryLabel: l10n.retryAction,
+        onRetry: () => ref.read(sharesControllerProvider.notifier).refresh(),
       );
     }
 
