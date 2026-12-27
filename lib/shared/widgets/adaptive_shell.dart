@@ -501,31 +501,6 @@ class _TabletLandscapeShell extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            flex: 0,
-                            child: Container(
-                              constraints: const BoxConstraints(maxWidth: 96),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tokens.brandSoft,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                role.isAdmin ? l10n.roleAdmin : l10n.roleUser,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: tokens.brandText,
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                     ),
