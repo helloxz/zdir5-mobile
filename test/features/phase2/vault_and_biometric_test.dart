@@ -1,9 +1,13 @@
 import 'dart:io';
-import 'dart:ui';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:dio/dio.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zdir5_mobile/core/auth/auth_strategy.dart';
 import 'package:zdir5_mobile/core/config/app_constants.dart';
@@ -17,10 +21,12 @@ import 'package:zdir5_mobile/core/security/app_lock_controller.dart';
 import 'package:zdir5_mobile/core/security/biometric_auth_service.dart';
 import 'package:zdir5_mobile/core/storage/preferences_service.dart';
 import 'package:zdir5_mobile/core/storage/secure_storage_service.dart';
+import 'package:zdir5_mobile/core/theme/cloud_air_theme.dart';
 import 'package:zdir5_mobile/features/auth/presentation/auth_controller.dart';
 import 'package:zdir5_mobile/features/vault/data/vault_cache_service.dart';
 import 'package:zdir5_mobile/features/vault/data/vault_repository.dart';
 import 'package:zdir5_mobile/features/vault/presentation/vault_controller.dart';
+import 'package:zdir5_mobile/features/vault/presentation/vault_page.dart';
 import 'package:zdir5_mobile/features/vault/presentation/vault_preview_pages.dart';
 import 'package:zdir5_mobile/shared/models/auth_models.dart';
 import 'package:zdir5_mobile/shared/models/file_models.dart';
@@ -37,6 +43,11 @@ class _InMemorySecureStore implements SecureKeyValueStore {
 
   @override
   Future<void> write(String key, String value) async => values[key] = value;
+}
+
+class _NoopVaultCache extends VaultCacheService {
+  @override
+  Future<void> clearAll() async {}
 }
 
 class _FakeBiometricService implements BiometricAuthService {
@@ -323,7 +334,8 @@ void main() {
       expect(container.read(appLockControllerProvider).appLocked, isFalse);
     });
 
-    test('vaultOnly mode resets gate on lock and background timeout', () async {
+    test('vaultOnly gate passes after unlock and re-arms on background timeout',
+        () async {
       SharedPreferences.setMockInitialValues({
         'pref_biometric_lock_mode': 'vaultOnly',
       });
@@ -338,19 +350,46 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      final ctrl = container.read(appLockControllerProvider.notifier);
       expect(
         container.read(appLockControllerProvider).requiresVaultBiometricGate,
         isTrue,
       );
-      await container
-          .read(appLockControllerProvider.notifier)
-          .passVaultGate(messages: _testMessages('Open Vault'));
+      await ctrl.passVaultGate(messages: _testMessages('Open Vault'));
       expect(
         container.read(appLockControllerProvider).requiresVaultBiometricGate,
         isFalse,
       );
 
-      container.read(appLockControllerProvider.notifier).resetVaultGate();
+      // Long background re-arms the gate; short background does not.
+      final t0 = DateTime(2026, 12, 27, 10, 0, 0);
+      ctrl.onAppPaused(now: t0);
+      ctrl.onAppResumed(now: t0.add(const Duration(seconds: 5)));
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
+      ctrl.onAppPaused(now: t0);
+      ctrl.onAppResumed(now: t0.add(const Duration(seconds: 20)));
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isTrue,
+      );
+
+      // Explicit unlock success clears the gate without another prompt.
+      ctrl.markVaultGatePassed();
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
+
+      // Explicit reset only re-arms when currently passed.
+      ctrl.resetVaultGate();
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isTrue,
+      );
+      ctrl.resetVaultGate();
       expect(
         container.read(appLockControllerProvider).requiresVaultBiometricGate,
         isTrue,
@@ -435,6 +474,95 @@ void main() {
         throwsA(isA<ApiException>()),
       );
       expect(await secure.readVaultPassword(7), isNull);
+    });
+
+    test('vaultOnly manual lock never re-triggers the biometric gate', () async {
+      SharedPreferences.setMockInitialValues({
+        'pref_biometric_lock_mode': 'vaultOnly',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final sandbox = await Directory.systemTemp.createTemp('zdir5_vgate_');
+      addTearDown(() async {
+        if (await sandbox.exists()) await sandbox.delete(recursive: true);
+      });
+
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = VaultCacheService(tempDirProvider: () async => sandbox);
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService(supported: true, shouldSucceed: true);
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          secureStorageServiceProvider.overrideWithValue(secure),
+          vaultCacheServiceProvider.overrideWithValue(cache),
+          vaultRepositoryProvider.overrideWithValue(repo),
+          biometricAuthServiceProvider.overrideWithValue(bio),
+          authControllerProvider.overrideWith(
+            () => _FixedAuthController(
+              AuthState(
+                status: AuthStatus.authenticated,
+                server: _adminServer(),
+                user: const AuthUser(username: 'admin', role: UserRole.admin),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(vaultControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      final appLock = container.read(appLockControllerProvider.notifier);
+      final vault = container.read(vaultControllerProvider.notifier);
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isTrue,
+      );
+
+      // Master-password unlock marks the gate passed without biometrics.
+      await vault.unlock(password: 'my-secret-pass', saveForBiometric: true);
+      expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
+      expect(bio.authCalls, 0);
+
+      // Manual lock must not re-arm a biometric prompt.
+      await vault.lock();
+      expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
+      expect(bio.authCalls, 0);
+
+      // Background timeout re-arms the gate; biometric quick unlock then asks
+      // for biometrics only once with no follow-up gate prompt.
+      final t0 = DateTime(2026, 12, 27, 10, 0, 0);
+      appLock.onAppPaused(now: t0);
+      appLock.onAppResumed(now: t0.add(const Duration(seconds: 20)));
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isTrue,
+      );
+      final bioOk = await vault.unlockWithBiometrics(
+        messages: _testMessages('Vault'),
+      );
+      expect(bioOk, isTrue);
+      expect(bio.authCalls, 1);
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
+
+      await vault.lock();
+      expect(bio.authCalls, 1);
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
     });
 
     test('regular user never calls Vault endpoints', () async {
@@ -534,6 +662,113 @@ void main() {
       );
       expect(fallback.images.map((e) => e.path).toList(), ['a.webp']);
       expect(fallback.initialIndex, 0);
+    });
+  });
+
+  group('VaultPage biometric gate UX', () {
+    testWidgets('vaultOnly locks directly without re-prompting biometrics', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'pref_biometric_lock_mode': 'vaultOnly',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final secure = SecureStorageService(_InMemorySecureStore());
+      final cache = _NoopVaultCache();
+      final repo = _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+      final bio = _FakeBiometricService(supported: true, shouldSucceed: true);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            secureStorageServiceProvider.overrideWithValue(secure),
+            vaultCacheServiceProvider.overrideWithValue(cache),
+            vaultRepositoryProvider.overrideWithValue(repo),
+            biometricAuthServiceProvider.overrideWithValue(bio),
+            authControllerProvider.overrideWith(
+              () => _FixedAuthController(
+                AuthState(
+                  status: AuthStatus.authenticated,
+                  server: _adminServer(),
+                  user: const AuthUser(
+                    username: 'admin',
+                    role: UserRole.admin,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: CloudAirTheme.light(),
+            locale: const Locale('en'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: VaultPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Locked Vault renders directly with no biometric gate prompt.
+      expect(find.text(_enL10n.vaultLockedTitle), findsOneWidget);
+      expect(find.text(_enL10n.vaultBiometricGateTitle), findsNothing);
+      expect(bio.authCalls, 0);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(VaultPage)),
+        listen: false,
+      );
+
+      await container
+          .read(vaultControllerProvider.notifier)
+          .unlock(password: 'my-secret-pass');
+      await tester.pump();
+      expect(find.text('Passport.pdf'), findsOneWidget);
+      expect(bio.authCalls, 0);
+
+      await tester.tap(find.byTooltip(_enL10n.vaultLockNowAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(_enL10n.vaultLockedTitle), findsOneWidget);
+      expect(find.text(_enL10n.vaultBiometricGateTitle), findsNothing);
+      expect(
+        container.read(appLockControllerProvider).requiresVaultBiometricGate,
+        isFalse,
+      );
+      expect(bio.authCalls, 0);
+
+      // Background timeout while unlocked still gates content; when the
+      // biometric prompt is cancelled, the gate card offers a lock fallback.
+      await container
+          .read(vaultControllerProvider.notifier)
+          .unlock(password: 'my-secret-pass');
+      await tester.pump();
+      bio.shouldSucceed = false;
+      final appLock = container.read(appLockControllerProvider.notifier);
+      final t0 = DateTime(2026, 12, 27, 10, 0, 0);
+      appLock.onAppPaused(now: t0);
+      appLock.onAppResumed(now: t0.add(const Duration(seconds: 20)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(_enL10n.vaultBiometricGateTitle), findsOneWidget);
+      expect(bio.authCalls, 1);
+
+      await tester.tap(find.text(_enL10n.vaultLockNowAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text(_enL10n.vaultLockedTitle), findsOneWidget);
+      expect(container.read(vaultControllerProvider).isUnlocked, isFalse);
+
+      // Let the lock success SnackBar expire before the test ends.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
     });
   });
 }

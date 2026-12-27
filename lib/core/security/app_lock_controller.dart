@@ -19,14 +19,16 @@ class AppLockState {
   /// Whether the full-app lock overlay is currently blocking the UI.
   final bool appLocked;
 
-  /// Whether the user has passed the biometric check for Vault access in the
-  /// current active session (relevant when [mode] is [BiometricLockMode.vaultOnly]).
+  /// Whether the user has passed the biometric check for viewing unlocked
+  /// Vault content in the current active session (relevant when [mode] is
+  /// [BiometricLockMode.vaultOnly]).
   final bool vaultGatePassed;
 
   /// Whether a native biometric authentication dialog is currently in flight.
   final bool authenticating;
 
-  /// Whether entering the Vault currently requires a biometric check first.
+  /// Whether viewing unlocked Vault content currently requires a biometric
+  /// check first. The locked Vault auth screen is never gated by this check.
   bool get requiresVaultBiometricGate =>
       mode == BiometricLockMode.vaultOnly && !vaultGatePassed;
 
@@ -117,7 +119,7 @@ class AppLockController extends Notifier<AppLockState> {
     return ok;
   }
 
-  /// Prompts biometric auth before allowing access into the Vault when
+  /// Prompts biometric auth before revealing unlocked Vault content when
   /// [BiometricLockMode.vaultOnly] is enabled.
   Future<bool> passVaultGate({required BiometricPromptMessages messages}) async {
     if (!state.requiresVaultBiometricGate || state.authenticating) {
@@ -134,9 +136,19 @@ class AppLockController extends Notifier<AppLockState> {
     return ok;
   }
 
-  /// Resets the Vault biometric gate (e.g. when the user manually locks Vault).
+  /// Marks the Vault biometric gate as passed after a successful explicit
+  /// Vault unlock (master password or biometric quick unlock).
+  void markVaultGatePassed() {
+    if (state.mode == BiometricLockMode.vaultOnly && !state.vaultGatePassed) {
+      state = state.copyWith(vaultGatePassed: true);
+    }
+  }
+
+  /// Re-arms the Vault biometric gate so the next view of unlocked Vault
+  /// content requires biometric verification again. Never triggers a prompt on
+  /// its own and never gates the locked Vault screen or the lock action.
   void resetVaultGate() {
-    if (state.mode == BiometricLockMode.vaultOnly) {
+    if (state.mode == BiometricLockMode.vaultOnly && state.vaultGatePassed) {
       state = state.copyWith(vaultGatePassed: false);
     }
   }

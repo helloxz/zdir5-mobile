@@ -528,8 +528,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final vaultState = ref.watch(vaultControllerProvider);
     final controller = ref.read(vaultControllerProvider.notifier);
 
-    // 1. Optional biometric gate for Vault-only lock mode
-    if (appLock.requiresVaultBiometricGate) {
+    // 1. Optional biometric gate protecting unlocked Vault content only.
+    // Locked Vault screens and the lock action never go through this gate.
+    if (vaultState.isUnlocked && appLock.requiresVaultBiometricGate) {
       if (!_autoGateTriggered && !appLock.authenticating) {
         _autoGateTriggered = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -604,6 +605,17 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                         icon: const Icon(LucideIcons.fingerprint, size: 18),
                         label: Text(l10n.biometricUnlockButton),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: appLock.authenticating
+                          ? null
+                          : () async {
+                              await controller.lock();
+                              _showSnack(l10n.vaultLockedSuccess);
+                            },
+                      icon: const Icon(LucideIcons.lock, size: 16),
+                      label: Text(l10n.vaultLockNowAction),
                     ),
                   ],
                 ),

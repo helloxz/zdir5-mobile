@@ -362,6 +362,7 @@ class VaultController extends Notifier<VaultState> {
       loadRootIfUnlocked: true,
       expectedGen: gen,
     );
+    _markVaultGatePassedAfterUnlock();
   }
 
   /// Unlocks the Vault with [password] and optionally saves/updates biometric
@@ -391,6 +392,15 @@ class VaultController extends Notifier<VaultState> {
       loadRootIfUnlocked: true,
       expectedGen: gen,
     );
+    _markVaultGatePassedAfterUnlock();
+  }
+
+  /// Marks the Vault-only biometric gate as passed after an explicit unlock
+  /// succeeds, so users are not prompted for biometrics a second time right
+  /// after authenticating with the master password or biometric quick unlock.
+  void _markVaultGatePassedAfterUnlock() {
+    if (!state.isUnlocked) return;
+    ref.read(appLockControllerProvider.notifier).markVaultGatePassed();
   }
 
   /// Authenticates using device biometrics and automatically unlocks the Vault
@@ -433,8 +443,12 @@ class VaultController extends Notifier<VaultState> {
     state = state.copyWith(hasSavedBiometricPassword: false);
   }
 
-  /// Locks the Vault on the server, clears local session cookies, wipes all
-  /// decrypted temporary files, and resets the biometric vault gate.
+  /// Locks the Vault on the server, clears local session cookies, and wipes
+  /// all decrypted temporary files.
+  ///
+  /// Locking is a privilege-reducing action and intentionally never resets or
+  /// triggers the Vault-only biometric gate; the locked screen is protected by
+  /// the Vault master password and optional biometric quick unlock.
   Future<void> lock() async {
     final server = _requireAdminServer();
     ++_generation;
@@ -448,7 +462,6 @@ class VaultController extends Notifier<VaultState> {
     } else {
       await ref.read(vaultCacheServiceProvider).clearAll();
     }
-    ref.read(appLockControllerProvider.notifier).resetVaultGate();
     await _handleLockedLocally();
   }
 
