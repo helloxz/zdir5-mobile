@@ -1346,6 +1346,30 @@ abstract class AppLocalizations {
   /// **'Open this file with a system app to view or edit it.'**
   String get previewTextTooLargeSubtitle;
 
+  /// No description provided for @previewImageTooLargeBySizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Image exceeds the 20 MiB preview limit'**
+  String get previewImageTooLargeBySizeTitle;
+
+  /// No description provided for @previewImageTooLargeByDimensionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Image is too large to preview ({width} × {height})'**
+  String previewImageTooLargeByDimensionsTitle(int width, int height);
+
+  /// No description provided for @previewImageTooLargeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview is unavailable in the app. Return to the file list to open it with another app or share it.'**
+  String get previewImageTooLargeSubtitle;
+
+  /// No description provided for @vaultImageTooLargeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault image cannot be previewed in the app.'**
+  String get vaultImageTooLargeSubtitle;
+
   /// No description provided for @previewEditTooLargeWarning.
   ///
   /// In en, this message translates to:

@@ -13,13 +13,16 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/preview_download_too_large_exception.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/vault_models.dart';
 import '../../../shared/utils/formatters.dart';
+import '../../preview/domain/image_preview_limits.dart';
 import '../../preview/domain/preview_classifier.dart';
+import '../../preview/presentation/widgets/image_preview_blocked_view.dart';
 import 'vault_controller.dart';
 
 /// Dispatches 100% native in-app Vault previews using isolated
@@ -417,6 +420,7 @@ class _VaultImageGalleryPageState
   final Map<int, File> _downloadedFiles = {};
   final Map<int, Future<File?>> _preloadFutures = {};
   final Map<int, CancelToken> _preloadTokens = {};
+  final Map<int, ImagePreviewBlockReason> _blockedImages = {};
 
   @override
   void initState() {
@@ -428,11 +432,19 @@ class _VaultImageGalleryPageState
 
   /// Silently decrypts and caches adjacent Vault images (`index - 1` and
   /// `index + 1`) exclusively inside [VaultCacheService].
+  ///
+  /// Entries over the preview byte limit or already known to exceed preview
+  /// limits are never preloaded, avoiding unnecessary decryption work.
   void _preloadAround(int index) {
     for (final neighbor in [index - 1, index + 1]) {
       if (neighbor < 0 || neighbor >= widget.images.length) continue;
-      if (_downloadedFiles.containsKey(neighbor) ||
+      if (_blockedImages.containsKey(neighbor) ||
+          _downloadedFiles.containsKey(neighbor) ||
           _preloadFutures.containsKey(neighbor)) {
+        continue;
+      }
+      final entry = widget.images[neighbor];
+      if (ImagePreviewLimits.exceedsSourceSize(entry.size)) {
         continue;
       }
       final token = CancelToken();
@@ -441,8 +453,9 @@ class _VaultImageGalleryPageState
       final future = repository
           .downloadToVaultCache(
             server: widget.server,
-            entry: widget.images[neighbor],
+            entry: entry,
             cancelToken: token,
+            maxBytes: ImagePreviewLimits.maxSourceBytes,
           )
           .then<File?>((file) {
             if (!mounted) return file;
@@ -463,6 +476,16 @@ class _VaultImageGalleryPageState
           });
       _preloadFutures[neighbor] = future;
     }
+  }
+
+  /// Caches the over-limit verdict for [index] and forgets any preloaded file
+  /// reference so revisiting the slide does not decrypt or probe it again.
+  void _recordBlocked(int index, ImagePreviewBlockReason reason) {
+    if (!mounted) return;
+    setState(() {
+      _blockedImages[index] = reason;
+      _downloadedFiles.remove(index);
+    });
   }
 
   void _handleVaultLocked() {
@@ -521,6 +544,7 @@ class _VaultImageGalleryPageState
                   entry: widget.images[index],
                   initialFile: _downloadedFiles[index],
                   preloadFuture: _preloadFutures[index],
+                  initialBlocked: _blockedImages[index],
                   onTapCanvas: () =>
                       setState(() => _chromeVisible = !_chromeVisible),
                   onZoomChanged: (zoomed) {
@@ -534,6 +558,7 @@ class _VaultImageGalleryPageState
                       setState(() => _downloadedFiles[index] = file);
                     }
                   },
+                  onFileBlocked: (reason) => _recordBlocked(index, reason),
                 );
               },
             ),
@@ -612,18 +637,22 @@ class _VaultZoomableImageSlide extends ConsumerStatefulWidget {
     required this.onZoomChanged,
     required this.onVaultLocked,
     required this.onFileReady,
+    required this.onFileBlocked,
     this.initialFile,
     this.preloadFuture,
+    this.initialBlocked,
   });
 
   final Server server;
   final VaultEntry entry;
   final File? initialFile;
   final Future<File?>? preloadFuture;
+  final ImagePreviewBlockReason? initialBlocked;
   final VoidCallback onTapCanvas;
   final ValueChanged<bool> onZoomChanged;
   final VoidCallback onVaultLocked;
   final ValueChanged<File> onFileReady;
+  final ValueChanged<ImagePreviewBlockReason> onFileBlocked;
 
   @override
   ConsumerState<_VaultZoomableImageSlide> createState() =>
@@ -636,6 +665,8 @@ class _VaultZoomableImageSlideState
   final _cancelToken = CancelToken();
 
   File? _file;
+  ImagePixelSize? _pixelSize;
+  ImagePreviewBlockReason? _blocked;
   double? _progress;
   int _lastProgressPct = -1;
   String? _errorKey;
@@ -648,10 +679,18 @@ class _VaultZoomableImageSlideState
   void initState() {
     super.initState();
     _transformController.addListener(_handleTransformChanged);
+    final blocked = widget.initialBlocked ??
+        (ImagePreviewLimits.exceedsSourceSize(widget.entry.size)
+            ? const ImageSourceTooLarge()
+            : null);
+    if (blocked != null) {
+      _blocked = blocked;
+      _loading = false;
+      return;
+    }
     final cached = widget.initialFile;
     if (cached != null) {
-      _file = cached;
-      _loading = false;
+      _prepareFile(cached);
     } else {
       _load();
     }
@@ -676,9 +715,78 @@ class _VaultZoomableImageSlideState
     }
   }
 
+  /// Probes only the decrypted image header to enforce pixel limits before
+  /// decoding, then either marks the slide ready (with a bounded decode target)
+  /// or removes the oversized decrypted cache file immediately.
+  Future<void> _prepareFile(File file) async {
+    final size = await ImagePreviewLimits.probeDimensions(file);
+    if (!mounted || _cancelToken.isCancelled) return;
+
+    if (size == null) {
+      setState(() {
+        _file = null;
+        _pixelSize = null;
+        _loading = false;
+        _errorKey = null;
+      });
+      return;
+    }
+
+    if (ImagePreviewLimits.exceedsDimensions(size.width, size.height)) {
+      final reason = ImageDimensionsTooLarge(
+        width: size.width,
+        height: size.height,
+      );
+      setState(() {
+        _file = null;
+        _pixelSize = null;
+        _loading = false;
+        _errorKey = null;
+        _blocked = reason;
+      });
+      widget.onFileBlocked(reason);
+      await _deleteDecryptedFileQuietly(file);
+      return;
+    }
+
+    ref.read(vaultControllerProvider.notifier).touchActivity();
+    setState(() {
+      _file = file;
+      _pixelSize = size;
+      _blocked = null;
+      _errorKey = null;
+      _loading = false;
+    });
+    widget.onFileReady(file);
+  }
+
+  Future<void> _deleteDecryptedFileQuietly(File file) async {
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // Best-effort cleanup; oversized decrypted files never reach decoding.
+    }
+  }
+
   Future<void> _load() async {
+    if (ImagePreviewLimits.exceedsSourceSize(widget.entry.size)) {
+      const reason = ImageSourceTooLarge();
+      setState(() {
+        _blocked = reason;
+        _file = null;
+        _pixelSize = null;
+        _loading = false;
+        _errorKey = null;
+      });
+      widget.onFileBlocked(reason);
+      return;
+    }
+
     setState(() {
       _loading = true;
+      _blocked = null;
       _errorKey = null;
       _progress = null;
       _lastProgressPct = -1;
@@ -696,11 +804,7 @@ class _VaultZoomableImageSlideState
         }
         if (!mounted || _cancelToken.isCancelled) return;
         if (preloaded != null) {
-          setState(() {
-            _file = preloaded;
-            _loading = false;
-          });
-          widget.onFileReady(preloaded);
+          await _prepareFile(preloaded);
           return;
         }
       }
@@ -709,6 +813,7 @@ class _VaultZoomableImageSlideState
             server: widget.server,
             entry: widget.entry,
             cancelToken: _cancelToken,
+            maxBytes: ImagePreviewLimits.maxSourceBytes,
             onProgress: (received, total) {
               if (!mounted || total <= 0) return;
               final ratio = (received / total).clamp(0.0, 1.0);
@@ -718,13 +823,19 @@ class _VaultZoomableImageSlideState
               setState(() => _progress = ratio);
             },
           );
-      if (!mounted) return;
-      ref.read(vaultControllerProvider.notifier).touchActivity();
+      if (!mounted || _cancelToken.isCancelled) return;
+      await _prepareFile(file);
+    } on PreviewDownloadTooLargeException {
+      if (!mounted || _cancelToken.isCancelled) return;
+      const reason = ImageSourceTooLarge();
       setState(() {
-        _file = file;
+        _blocked = reason;
+        _file = null;
+        _pixelSize = null;
         _loading = false;
+        _errorKey = null;
       });
-      widget.onFileReady(file);
+      widget.onFileBlocked(reason);
     } on ApiException catch (err) {
       if (!mounted || _cancelToken.isCancelled) return;
       if (err.errorKey == 'vault.locked') {
@@ -794,7 +905,18 @@ class _VaultZoomableImageSlideState
       );
     }
 
-    if (_errorKey != null || _file == null) {
+    final blocked = _blocked;
+    if (blocked != null) {
+      return ImagePreviewBlockedView(
+        reason: blocked,
+        onTapCanvas: widget.onTapCanvas,
+        isVault: true,
+      );
+    }
+
+    final file = _file;
+    final pixelSize = _pixelSize;
+    if (_errorKey != null || file == null || pixelSize == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -825,6 +947,11 @@ class _VaultZoomableImageSlideState
       );
     }
 
+    final decodeTarget = ImagePreviewLimits.decodeTarget(
+      pixelSize.width,
+      pixelSize.height,
+    );
+
     return GestureDetector(
       onTap: widget.onTapCanvas,
       onDoubleTapDown: (details) => _doubleTapPosition = details.localPosition,
@@ -835,8 +962,10 @@ class _VaultZoomableImageSlideState
         maxScale: 5.0,
         child: Center(
           child: Image.file(
-            _file!,
+            file,
             fit: BoxFit.contain,
+            cacheWidth: decodeTarget.cacheWidth,
+            cacheHeight: decodeTarget.cacheHeight,
             errorBuilder: (_, _, _) => Column(
               mainAxisSize: MainAxisSize.min,
               children: [

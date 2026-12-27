@@ -702,6 +702,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Open this file with a system app to view or edit it.';
 
   @override
+  String get previewImageTooLargeBySizeTitle =>
+      'Image exceeds the 20 MiB preview limit';
+
+  @override
+  String previewImageTooLargeByDimensionsTitle(int width, int height) {
+    return 'Image is too large to preview ($width × $height)';
+  }
+
+  @override
+  String get previewImageTooLargeSubtitle =>
+      'Preview is unavailable in the app. Return to the file list to open it with another app or share it.';
+
+  @override
+  String get vaultImageTooLargeSubtitle =>
+      'This vault image cannot be previewed in the app.';
+
+  @override
   String get previewEditTooLargeWarning =>
       'Content exceeds the 100 KiB edit limit. Trim text before saving.';
 

@@ -680,6 +680,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewTextTooLargeSubtitle => '该文本文件较大，请使用系统应用打开查看。';
 
   @override
+  String get previewImageTooLargeBySizeTitle => '图片超过 20 MiB 预览上限';
+
+  @override
+  String previewImageTooLargeByDimensionsTitle(int width, int height) {
+    return '图片尺寸过大（$width × $height）';
+  }
+
+  @override
+  String get previewImageTooLargeSubtitle => '无法在应用内预览。可返回文件列表，用其他应用打开或分享。';
+
+  @override
+  String get vaultImageTooLargeSubtitle => '无法在应用内预览该保险库图片。';
+
+  @override
   String get previewEditTooLargeWarning => '内容已超过 100 KiB 编辑上限，请精简后再保存。';
 
   @override

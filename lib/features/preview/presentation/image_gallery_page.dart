@@ -9,11 +9,14 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/preview_download_too_large_exception.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../shared/models/file_models.dart';
 import '../../../shared/utils/formatters.dart';
+import '../domain/image_preview_limits.dart';
+import 'widgets/image_preview_blocked_view.dart';
 
 /// Full-screen native image gallery supporting pinch-to-zoom, double-tap zoom,
 /// horizontal swiping across sibling images, and disk-streamed caching.
@@ -41,6 +44,7 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
   bool _chromeVisible = true;
   final Map<int, File> _downloadedFiles = {};
   final Map<int, Future<File?>> _preloadFutures = {};
+  final Map<int, ImagePreviewBlockReason> _blockedImages = {};
 
   @override
   void initState() {
@@ -52,12 +56,18 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
 
   /// Starts silent background downloads for the adjacent slides so swiping to
   /// them is near-instant. Preloaded files land in the shared preview cache;
+  /// files known to exceed the preview byte limit are skipped entirely, and
   /// failures are swallowed and retried on demand when the slide is opened.
   void _preloadAround(int index) {
     for (final neighbor in [index - 1, index + 1]) {
       if (neighbor < 0 || neighbor >= widget.images.length) continue;
-      if (_downloadedFiles.containsKey(neighbor) ||
+      if (_blockedImages.containsKey(neighbor) ||
+          _downloadedFiles.containsKey(neighbor) ||
           _preloadFutures.containsKey(neighbor)) {
+        continue;
+      }
+      final entry = widget.images[neighbor];
+      if (ImagePreviewLimits.exceedsSourceSize(entry.size)) {
         continue;
       }
       final repository = ref.read(previewRepositoryProvider);
@@ -65,7 +75,8 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
           .downloadToTempFile(
             server: widget.server,
             storageId: widget.storageId,
-            entry: widget.images[neighbor],
+            entry: entry,
+            maxBytes: ImagePreviewLimits.maxSourceBytes,
           )
           .then<File?>((file) {
             if (mounted && _downloadedFiles[neighbor]?.path != file.path) {
@@ -78,6 +89,16 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
           });
       _preloadFutures[neighbor] = future;
     }
+  }
+
+  /// Caches the over-limit verdict for [index] so revisiting the slide neither
+  /// downloads again nor exposes share/open actions for a removed cache file.
+  void _recordBlocked(int index, ImagePreviewBlockReason reason) {
+    if (!mounted) return;
+    setState(() {
+      _blockedImages[index] = reason;
+      _downloadedFiles.remove(index);
+    });
   }
 
   @override
@@ -151,6 +172,7 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
                 entry: widget.images[index],
                 initialFile: _downloadedFiles[index],
                 preloadFuture: _preloadFutures[index],
+                initialBlocked: _blockedImages[index],
                 onTapCanvas: () =>
                     setState(() => _chromeVisible = !_chromeVisible),
                 onFileReady: (file) {
@@ -159,6 +181,7 @@ class _ImageGalleryPageState extends ConsumerState<ImageGalleryPage> {
                     setState(() => _downloadedFiles[index] = file);
                   }
                 },
+                onFileBlocked: (reason) => _recordBlocked(index, reason),
               );
             },
           ),
@@ -275,8 +298,10 @@ class _ZoomableImageSlide extends ConsumerStatefulWidget {
     required this.entry,
     required this.onTapCanvas,
     required this.onFileReady,
+    required this.onFileBlocked,
     this.initialFile,
     this.preloadFuture,
+    this.initialBlocked,
   });
 
   final Server server;
@@ -284,8 +309,10 @@ class _ZoomableImageSlide extends ConsumerStatefulWidget {
   final FileEntry entry;
   final File? initialFile;
   final Future<File?>? preloadFuture;
+  final ImagePreviewBlockReason? initialBlocked;
   final VoidCallback onTapCanvas;
   final ValueChanged<File> onFileReady;
+  final ValueChanged<ImagePreviewBlockReason> onFileBlocked;
 
   @override
   ConsumerState<_ZoomableImageSlide> createState() =>
@@ -293,13 +320,15 @@ class _ZoomableImageSlide extends ConsumerStatefulWidget {
 }
 
 /// Renders a single zoomable image slide without pinning off-screen pages in
-/// memory, so Flutter's [ImageCache] can evict full-resolution bitmaps as the
+/// memory, so Flutter's [ImageCache] can evict downsampled bitmaps as the
 /// user swipes through large photo folders.
 class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
   final _transformController = TransformationController();
   final _cancelToken = CancelToken();
 
   File? _file;
+  ImagePixelSize? _pixelSize;
+  ImagePreviewBlockReason? _blocked;
   double? _progress;
   int _lastProgressPct = -1;
   String? _errorKey;
@@ -310,10 +339,18 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
   @override
   void initState() {
     super.initState();
+    final blocked = widget.initialBlocked ??
+        (ImagePreviewLimits.exceedsSourceSize(widget.entry.size)
+            ? const ImageSourceTooLarge()
+            : null);
+    if (blocked != null) {
+      _blocked = blocked;
+      _loading = false;
+      return;
+    }
     final cached = widget.initialFile;
     if (cached != null) {
-      _file = cached;
-      _loading = false;
+      _prepareFile(cached);
     } else {
       _load();
     }
@@ -328,9 +365,76 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
     super.dispose();
   }
 
+  /// Probes only the image header to enforce pixel limits before decoding, then
+  /// either marks the slide ready (with a bounded decode target) or blocks it.
+  Future<void> _prepareFile(File file) async {
+    final size = await ImagePreviewLimits.probeDimensions(file);
+    if (!mounted || _cancelToken.isCancelled) return;
+
+    if (size == null) {
+      setState(() {
+        _file = null;
+        _pixelSize = null;
+        _loading = false;
+        _errorKey = null;
+      });
+      return;
+    }
+
+    if (ImagePreviewLimits.exceedsDimensions(size.width, size.height)) {
+      final reason = ImageDimensionsTooLarge(
+        width: size.width,
+        height: size.height,
+      );
+      setState(() {
+        _file = null;
+        _pixelSize = null;
+        _loading = false;
+        _errorKey = null;
+        _blocked = reason;
+      });
+      widget.onFileBlocked(reason);
+      await _deleteCachedFileQuietly(file);
+      return;
+    }
+
+    setState(() {
+      _file = file;
+      _pixelSize = size;
+      _blocked = null;
+      _errorKey = null;
+      _loading = false;
+    });
+    widget.onFileReady(file);
+  }
+
+  Future<void> _deleteCachedFileQuietly(File file) async {
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // Best-effort cleanup; oversized files never reach the image decoder.
+    }
+  }
+
   Future<void> _load() async {
+    if (ImagePreviewLimits.exceedsSourceSize(widget.entry.size)) {
+      const reason = ImageSourceTooLarge();
+      setState(() {
+        _blocked = reason;
+        _file = null;
+        _pixelSize = null;
+        _loading = false;
+        _errorKey = null;
+      });
+      widget.onFileBlocked(reason);
+      return;
+    }
+
     setState(() {
       _loading = true;
+      _blocked = null;
       _errorKey = null;
       _progress = null;
       _lastProgressPct = -1;
@@ -350,11 +454,7 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
         }
         if (!mounted || _cancelToken.isCancelled) return;
         if (preloaded != null) {
-          setState(() {
-            _file = preloaded;
-            _loading = false;
-          });
-          widget.onFileReady(preloaded);
+          await _prepareFile(preloaded);
           return;
         }
       }
@@ -364,6 +464,7 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
             storageId: widget.storageId,
             entry: widget.entry,
             cancelToken: _cancelToken,
+            maxBytes: ImagePreviewLimits.maxSourceBytes,
             onProgress: (received, total) {
               if (!mounted || total <= 0) return;
               final ratio = (received / total).clamp(0.0, 1.0);
@@ -373,12 +474,19 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
               setState(() => _progress = ratio);
             },
           );
-      if (!mounted) return;
+      if (!mounted || _cancelToken.isCancelled) return;
+      await _prepareFile(file);
+    } on PreviewDownloadTooLargeException {
+      if (!mounted || _cancelToken.isCancelled) return;
+      const reason = ImageSourceTooLarge();
       setState(() {
-        _file = file;
+        _blocked = reason;
+        _file = null;
+        _pixelSize = null;
         _loading = false;
+        _errorKey = null;
       });
-      widget.onFileReady(file);
+      widget.onFileBlocked(reason);
     } on ApiException catch (err) {
       if (!mounted || _cancelToken.isCancelled) return;
       setState(() {
@@ -441,7 +549,17 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
       );
     }
 
-    if (_errorKey != null || _file == null) {
+    final blocked = _blocked;
+    if (blocked != null) {
+      return ImagePreviewBlockedView(
+        reason: blocked,
+        onTapCanvas: widget.onTapCanvas,
+      );
+    }
+
+    final file = _file;
+    final pixelSize = _pixelSize;
+    if (_errorKey != null || file == null || pixelSize == null) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -472,6 +590,11 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
       );
     }
 
+    final decodeTarget = ImagePreviewLimits.decodeTarget(
+      pixelSize.width,
+      pixelSize.height,
+    );
+
     return GestureDetector(
       onTap: widget.onTapCanvas,
       onDoubleTapDown: (details) => _doubleTapPosition = details.localPosition,
@@ -482,8 +605,10 @@ class _ZoomableImageSlideState extends ConsumerState<_ZoomableImageSlide> {
         maxScale: 5.0,
         child: Center(
           child: Image.file(
-            _file!,
+            file,
             fit: BoxFit.contain,
+            cacheWidth: decodeTarget.cacheWidth,
+            cacheHeight: decodeTarget.cacheHeight,
             errorBuilder: (_, _, _) => Column(
               mainAxisSize: MainAxisSize.min,
               children: [

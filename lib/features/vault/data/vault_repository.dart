@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../../core/config/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/preview_download_too_large_exception.dart';
 import '../../../core/network/zdir_api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../shared/models/file_models.dart';
@@ -272,17 +273,30 @@ class VaultRepository {
 
   /// Streams decrypted bytes from `GET /vault/content` into an isolated
   /// [VaultCacheService] file (never buffered whole in memory).
+  ///
+  /// When [maxBytes] is supplied, oversized entries are rejected before any
+  /// request or file allocation, and in-flight downloads are cancelled once
+  /// the received byte count or `Content-Length` exceeds the cap, throwing
+  /// [PreviewDownloadTooLargeException].
   Future<File> downloadToVaultCache({
     required Server server,
     required VaultEntry entry,
     CancelToken? cancelToken,
     void Function(int received, int total)? onProgress,
+    int? maxBytes,
   }) async {
+    final byteCap = (maxBytes != null && maxBytes > 0) ? maxBytes : null;
+    if (byteCap != null && entry.size > byteCap) {
+      throw PreviewDownloadTooLargeException(byteCap);
+    }
+
     final target = await _vaultCache.allocateTempFile(
       serverId: server.id,
       vaultPath: entry.path,
       fileName: entry.name,
     );
+    final effectiveCancelToken = cancelToken ?? CancelToken();
+    var exceededMaxBytes = false;
     final client = _clientFor(server);
     try {
       await client.dio.download(
@@ -292,8 +306,20 @@ class VaultRepository {
           'path': entry.path,
           'disposition': 'inline',
         },
-        cancelToken: cancelToken,
-        onReceiveProgress: onProgress,
+        cancelToken: effectiveCancelToken,
+        onReceiveProgress: (received, total) {
+          if (byteCap != null &&
+              (received > byteCap || (total > 0 && total > byteCap))) {
+            if (!exceededMaxBytes) {
+              exceededMaxBytes = true;
+              if (!effectiveCancelToken.isCancelled) {
+                effectiveCancelToken.cancel('preview_download_too_large');
+              }
+            }
+            return;
+          }
+          onProgress?.call(received, total);
+        },
         options: Options(receiveTimeout: const Duration(minutes: 10)),
       );
       return target;
@@ -302,6 +328,9 @@ class VaultRepository {
         try {
           await target.delete();
         } catch (_) {}
+      }
+      if (exceededMaxBytes && byteCap != null) {
+        throw PreviewDownloadTooLargeException(byteCap);
       }
       throw _mapRawDioError(err);
     }

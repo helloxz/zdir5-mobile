@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/config/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/errors/api_exception.dart';
+import '../../../core/errors/preview_download_too_large_exception.dart';
 import '../../../core/network/zdir_api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
 import '../../../shared/models/file_models.dart';
@@ -235,19 +236,41 @@ class PreviewRepository {
   ///
   /// Reuses an existing cached file when size matches the versioned filename,
   /// and enforces [maxPreviewCacheBytes] LRU eviction after new writes.
+  ///
+  /// When [maxBytes] is supplied, files known to exceed it are rejected before
+  /// any network request and in-flight downloads are cancelled as soon as the
+  /// received byte count or `Content-Length` exceeds the cap, throwing
+  /// [PreviewDownloadTooLargeException].
   Future<File> downloadToTempFile({
     required Server server,
     required int storageId,
     required FileEntry entry,
     void Function(int received, int total)? onProgress,
     CancelToken? cancelToken,
+    int? maxBytes,
   }) async {
+    final byteCap = (maxBytes != null && maxBytes > 0) ? maxBytes : null;
+    if (byteCap != null && entry.size > byteCap) {
+      throw PreviewDownloadTooLargeException(byteCap);
+    }
+
     final cached = await findCachedTempFile(
       serverId: server.id,
       storageId: storageId,
       entry: entry,
     );
-    if (cached != null) return cached;
+    if (cached != null) {
+      if (byteCap != null) {
+        final cachedSize = await cached.length();
+        if (cachedSize > byteCap) {
+          try {
+            await cached.delete();
+          } catch (_) {}
+          throw PreviewDownloadTooLargeException(byteCap);
+        }
+      }
+      return cached;
+    }
 
     final target = await _previewCacheFile(
       serverId: server.id,
@@ -261,6 +284,8 @@ class PreviewRepository {
       await tempPart.delete();
     }
 
+    final effectiveCancelToken = cancelToken ?? CancelToken();
+    var exceededMaxBytes = false;
     final client = _clientFor(server);
     try {
       await client.dio.download(
@@ -270,8 +295,20 @@ class PreviewRepository {
           'path': entry.path,
           'disposition': 'attachment',
         },
-        cancelToken: cancelToken,
-        onReceiveProgress: onProgress,
+        cancelToken: effectiveCancelToken,
+        onReceiveProgress: (received, total) {
+          if (byteCap != null &&
+              (received > byteCap || (total > 0 && total > byteCap))) {
+            if (!exceededMaxBytes) {
+              exceededMaxBytes = true;
+              if (!effectiveCancelToken.isCancelled) {
+                effectiveCancelToken.cancel('preview_download_too_large');
+              }
+            }
+            return;
+          }
+          onProgress?.call(received, total);
+        },
       );
       if (await target.exists()) {
         await target.delete();
@@ -285,6 +322,9 @@ class PreviewRepository {
         try {
           await tempPart.delete();
         } catch (_) {}
+      }
+      if (exceededMaxBytes && byteCap != null) {
+        throw PreviewDownloadTooLargeException(byteCap);
       }
       throw _mapPlainDioError(error);
     }

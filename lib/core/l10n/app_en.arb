@@ -368,6 +368,20 @@
   "previewEditSaved": "Saved successfully",
   "previewTextTooLargeTitle": "File exceeds 100 KiB limit",
   "previewTextTooLargeSubtitle": "Open this file with a system app to view or edit it.",
+  "previewImageTooLargeBySizeTitle": "Image exceeds the 20 MiB preview limit",
+  "previewImageTooLargeByDimensionsTitle": "Image is too large to preview ({width} × {height})",
+  "@previewImageTooLargeByDimensionsTitle": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "previewImageTooLargeSubtitle": "Preview is unavailable in the app. Return to the file list to open it with another app or share it.",
+  "vaultImageTooLargeSubtitle": "This vault image cannot be previewed in the app.",
   "previewEditTooLargeWarning": "Content exceeds the 100 KiB edit limit. Trim text before saving.",
   "previewConflictTitle": "File Modified on Server",
   "previewConflictMessage": "This file was updated elsewhere since you opened it. Reload the latest version or force overwrite with your changes.",
