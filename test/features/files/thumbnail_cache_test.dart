@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -38,6 +39,62 @@ class _CountingFilesRepo extends FilesRepository {
   }) async {
     fetchCount++;
     return Uint8List.fromList([0xFF, 0xD8, 0xFF, fetchCount]);
+  }
+}
+
+class _BlockingFilesRepo extends FilesRepository {
+  _BlockingFilesRepo()
+      : super(
+          clientFactory: ZdirApiClientFactory(
+            SecureStorageService(_NullSecureStore()),
+          ),
+        );
+
+  int active = 0;
+  int peakActive = 0;
+  int fetchCount = 0;
+  final List<Completer<Uint8List?>> pending = [];
+
+  @override
+  Future<Uint8List?> fetchThumbnailBytes({
+    required Server server,
+    required int storageId,
+    required FileEntry entry,
+  }) async {
+    fetchCount++;
+    active++;
+    if (active > peakActive) peakActive = active;
+    final completer = Completer<Uint8List?>();
+    pending.add(completer);
+    try {
+      return await completer.future;
+    } finally {
+      active--;
+    }
+  }
+}
+
+class _FlakyFilesRepo extends FilesRepository {
+  _FlakyFilesRepo()
+      : super(
+          clientFactory: ZdirApiClientFactory(
+            SecureStorageService(_NullSecureStore()),
+          ),
+        );
+
+  int fetchCount = 0;
+
+  @override
+  Future<Uint8List?> fetchThumbnailBytes({
+    required Server server,
+    required int storageId,
+    required FileEntry entry,
+  }) async {
+    fetchCount++;
+    if (fetchCount == 1) {
+      throw StateError('simulated thumbnail failure');
+    }
+    return Uint8List.fromList([0xFF, 0xD8, 0xFF]);
   }
 }
 
@@ -194,6 +251,76 @@ void main() {
       await cache.calculateDiskBytes();
 
       expect(dirLookups, 1);
+    });
+
+    FileEntry photoAt(int index) => FileEntry(
+          name: 'photo_$index.jpg',
+          path: 'photos/photo_$index.jpg',
+          isDir: false,
+          size: 100 + index,
+          modifiedAt: DateTime(2026, 1, index + 1),
+          modifiedAtRaw: '2026-01-0${index + 1}T00:00:00Z',
+        );
+
+    test('caps concurrent remote thumbnail fetches at maxConcurrentFetches',
+        () async {
+      final blockingRepo = _BlockingFilesRepo();
+      final cache = ThumbnailCacheService(
+        filesRepository: blockingRepo,
+        cacheDirectoryProvider: () async => tempDir,
+        maxConcurrentFetches: 2,
+      );
+
+      final futures = [
+        for (var i = 0; i < 4; i++)
+          cache.getOrFetch(
+            server: server,
+            storageId: 1,
+            entry: photoAt(i),
+          ),
+      ];
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(blockingRepo.active, 2);
+      expect(blockingRepo.fetchCount, 2);
+
+      // Finishing the first fetch lets the third queued entry start.
+      blockingRepo.pending[0].complete(Uint8List.fromList([1]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(blockingRepo.active, 2);
+      expect(blockingRepo.fetchCount, 3);
+
+      blockingRepo.pending[1].complete(Uint8List.fromList([2]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(blockingRepo.fetchCount, 4);
+
+      blockingRepo.pending[2].complete(Uint8List.fromList([3]));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      blockingRepo.pending[3].complete(Uint8List.fromList([4]));
+
+      final results = await Future.wait(futures);
+      expect(results.every((bytes) => bytes != null), isTrue);
+      expect(blockingRepo.peakActive, 2);
+      expect(blockingRepo.fetchCount, 4);
+    });
+
+    test('releases the concurrency slot when a remote fetch throws', () async {
+      final flakyRepo = _FlakyFilesRepo();
+      final cache = ThumbnailCacheService(
+        filesRepository: flakyRepo,
+        cacheDirectoryProvider: () async => tempDir,
+        maxConcurrentFetches: 1,
+      );
+
+      await expectLater(
+        cache.getOrFetch(server: server, storageId: 1, entry: photoAt(0)),
+        throwsA(isA<StateError>()),
+      );
+
+      final bytes = await cache
+          .getOrFetch(server: server, storageId: 1, entry: photoAt(1))
+          .timeout(const Duration(seconds: 2));
+      expect(bytes, isNotNull);
+      expect(flakyRepo.fetchCount, 2);
     });
   });
 }

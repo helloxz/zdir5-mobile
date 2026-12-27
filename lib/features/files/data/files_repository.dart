@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../../core/config/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/zdir_api_client.dart';
 import '../../../shared/models/file_models.dart';
@@ -84,12 +85,17 @@ class FilesRepository {
   }
 
   /// Recursively searches [storageId] (optionally scoped to [path]) for [query].
+  ///
+  /// Recursive searches may scan large trees, so they use a longer receive
+  /// timeout than regular JSON requests. Pass [cancelToken] to abort stale
+  /// searches when the query changes or the search page closes.
   Future<FileSearchResult> searchEntries({
     required Server server,
     required int storageId,
     required String query,
     String path = '',
     int limit = 100,
+    CancelToken? cancelToken,
   }) async {
     final client = _clientFor(server);
     return client.getJson(
@@ -99,6 +105,8 @@ class FilesRepository {
         if (path.isNotEmpty) 'path': path,
         'limit': limit,
       },
+      cancelToken: cancelToken,
+      options: Options(receiveTimeout: AppConstants.searchReceiveTimeout),
       parseData: (raw) =>
           FileSearchResult.fromJson(raw as Map<String, dynamic>),
     );
@@ -201,6 +209,8 @@ class FilesRepository {
         options: Options(
           responseType: ResponseType.bytes,
           headers: const {'Accept': 'image/jpeg, image/*'},
+          connectTimeout: AppConstants.thumbnailConnectTimeout,
+          receiveTimeout: AppConstants.thumbnailReceiveTimeout,
         ),
       );
       final data = response.data;

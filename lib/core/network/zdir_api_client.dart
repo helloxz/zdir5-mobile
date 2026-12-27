@@ -28,6 +28,7 @@ class ZdirApiClient {
               BaseOptions(
                 baseUrl: _apiBaseUrl(baseUrl),
                 connectTimeout: AppConstants.connectTimeout,
+                sendTimeout: AppConstants.sendTimeout,
                 receiveTimeout: AppConstants.receiveTimeout,
                 headers: const {
                   HttpHeaders.acceptHeader: 'application/json',
@@ -74,10 +75,14 @@ class ZdirApiClient {
   }
 
   /// Sends a `GET` request and decodes the Zdir5 `{code, msg, data}` envelope.
+  ///
+  /// Pass [options] to override per-request timeouts or headers without
+  /// affecting the client-wide defaults.
   Future<T> getJson<T>(
     String path, {
     Map<String, dynamic>? queryParameters,
     CancelToken? cancelToken,
+    Options? options,
     required T Function(dynamic raw) parseData,
   }) async {
     final Response<dynamic> response;
@@ -86,6 +91,7 @@ class ZdirApiClient {
         path,
         queryParameters: queryParameters,
         cancelToken: cancelToken,
+        options: options,
       );
     } on DioException catch (error) {
       throw _mapDioError(error);
@@ -195,6 +201,9 @@ class ZdirApiClient {
   }
 
   ApiException _mapDioError(DioException error) {
+    if (CancelToken.isCancel(error)) {
+      return const ApiException(errorKey: 'ui.errors.aborted');
+    }
     final response = error.response;
     if (response != null) {
       final status = response.statusCode;

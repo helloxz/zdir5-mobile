@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
@@ -17,21 +18,31 @@ class ThumbnailCacheService {
   /// Default maximum disk budget for `zdir5_thumbnails/` (100 MiB).
   static const int defaultMaxDiskBytes = 100 * 1024 * 1024;
 
+  /// Default maximum number of concurrent remote thumbnail fetches.
+  static const int defaultMaxConcurrentFetches = 4;
+
   ThumbnailCacheService({
     required this._filesRepository,
     Future<Directory> Function()? cacheDirectoryProvider,
     this.maxMemoryEntries = 150,
     this.maxDiskBytes = defaultMaxDiskBytes,
-  }) : _cacheDirProvider = cacheDirectoryProvider ?? getTemporaryDirectory;
+    this.maxConcurrentFetches = defaultMaxConcurrentFetches,
+  })  : assert(maxConcurrentFetches > 0),
+        _cacheDirProvider = cacheDirectoryProvider ?? getTemporaryDirectory;
 
   final FilesRepository _filesRepository;
   final Future<Directory> Function() _cacheDirProvider;
   final int maxMemoryEntries;
   final int maxDiskBytes;
 
+  /// Maximum number of remote thumbnail downloads allowed in flight at once.
+  final int maxConcurrentFetches;
+
   final LinkedHashMap<String, Uint8List> _memoryCache =
       LinkedHashMap<String, Uint8List>();
   final Map<String, Future<Uint8List?>> _inFlight = {};
+  late final _ThumbnailFetchLimiter _fetchLimiter =
+      _ThumbnailFetchLimiter(maxConcurrentFetches);
   Future<Directory>? _rootDirFuture;
   Future<void>? _trimFuture;
 
@@ -110,7 +121,7 @@ class ThumbnailCacheService {
       }
     }
 
-    final remoteBytes = await _filesRepository.fetchThumbnailBytes(
+    final remoteBytes = await _fetchRemoteThumbnail(
       server: server,
       storageId: storageId,
       entry: entry,
@@ -127,6 +138,27 @@ class ThumbnailCacheService {
       // Disk write errors are non-fatal; thumbnail remains in memory.
     }
     return remoteBytes;
+  }
+
+  /// Fetches a thumbnail from the server while respecting [maxConcurrentFetches].
+  ///
+  /// The concurrency slot is always released in `finally`, even when the
+  /// underlying request throws, so queued thumbnails never stall.
+  Future<Uint8List?> _fetchRemoteThumbnail({
+    required Server server,
+    required int storageId,
+    required FileEntry entry,
+  }) async {
+    await _fetchLimiter.acquire();
+    try {
+      return await _filesRepository.fetchThumbnailBytes(
+        server: server,
+        storageId: storageId,
+        entry: entry,
+      );
+    } finally {
+      _fetchLimiter.release();
+    }
   }
 
   /// Evicts least-recently-used cached thumbnails on disk when total size
@@ -250,5 +282,36 @@ class ThumbnailCacheService {
       hash = (hash * 0x100000001b3) & 0x7fffffffffffffff;
     }
     return hash.toRadixString(16).padLeft(16, '0');
+  }
+}
+
+/// FIFO concurrency limiter for remote thumbnail downloads.
+///
+/// Grants slots immediately while below [maxConcurrent] and queues waiters in
+/// submission order. Releasing a slot hands it directly to the next waiter so
+/// the active count stays accurate.
+class _ThumbnailFetchLimiter {
+  _ThumbnailFetchLimiter(this.maxConcurrent);
+
+  final int maxConcurrent;
+  int _active = 0;
+  final Queue<Completer<void>> _waiters = Queue<Completer<void>>();
+
+  Future<void> acquire() {
+    if (_active < maxConcurrent) {
+      _active++;
+      return Future<void>.value();
+    }
+    final waiter = Completer<void>();
+    _waiters.add(waiter);
+    return waiter.future;
+  }
+
+  void release() {
+    if (_waiters.isNotEmpty) {
+      _waiters.removeFirst().complete();
+      return;
+    }
+    if (_active > 0) _active--;
   }
 }

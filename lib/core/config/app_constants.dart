@@ -24,9 +24,27 @@ abstract final class AppConstants {
   /// Maximum single-request multipart upload size (5 MiB). Larger files use chunked uploads.
   static const int singleUploadLimitBytes = 5 * 1024 * 1024;
 
-  /// Default network connect timeout.
-  static const Duration connectTimeout = Duration(seconds: 15);
+  /// Default network connect timeout for JSON API requests.
+  static const Duration connectTimeout = Duration(seconds: 10);
 
-  /// Default network receive timeout.
+  /// Default network send timeout for JSON API request bodies.
+  static const Duration sendTimeout = Duration(seconds: 30);
+
+  /// Default network receive timeout for JSON API requests.
   static const Duration receiveTimeout = Duration(seconds: 30);
+
+  /// Connect timeout for the lightweight server probe (`/auth/session`).
+  static const Duration probeConnectTimeout = Duration(seconds: 5);
+
+  /// Receive timeout for the lightweight server probe (`/auth/session`).
+  static const Duration probeReceiveTimeout = Duration(seconds: 10);
+
+  /// Receive timeout for recursive storage search, which may scan large trees.
+  static const Duration searchReceiveTimeout = Duration(seconds: 60);
+
+  /// Connect timeout for thumbnail requests.
+  static const Duration thumbnailConnectTimeout = Duration(seconds: 10);
+
+  /// Receive timeout for thumbnail requests; failures fall back to file badges.
+  static const Duration thumbnailReceiveTimeout = Duration(seconds: 15);
 }

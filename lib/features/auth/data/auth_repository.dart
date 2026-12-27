@@ -1,3 +1,6 @@
+import 'package:dio/dio.dart';
+
+import '../../../core/config/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/zdir_api_client.dart';
 import '../../../core/storage/secure_storage_service.dart';
@@ -18,10 +21,17 @@ class AuthRepository {
 
   /// Probes whether [baseUrl] is a reachable Zdir5 instance and whether initial
   /// setup has been completed.
+  ///
+  /// Uses shorter connect/receive timeouts than regular API calls so the
+  /// interactive "test connection" action fails fast on unreachable servers.
   Future<SessionPayload> probeServer(String baseUrl) async {
     final client = _clientFactory.createProbeClient(baseUrl);
     return client.getJson(
       '/auth/session',
+      options: Options(
+        connectTimeout: AppConstants.probeConnectTimeout,
+        receiveTimeout: AppConstants.probeReceiveTimeout,
+      ),
       parseData: (raw) => SessionPayload.fromJson(raw as Map<String, dynamic>),
     );
   }

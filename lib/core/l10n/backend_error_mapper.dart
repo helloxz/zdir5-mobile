@@ -127,6 +127,7 @@ abstract final class BackendErrorMapper {
     'ui.errors.timeout': '连接服务器超时，请检查地址与网络状态。',
     'ui.errors.tls': 'HTTPS 证书校验失败，请确认服务器证书有效。',
     'ui.errors.invalid_response': '服务器返回了无效响应，请确认这是 Zdir5 服务地址。',
+    'ui.errors.aborted': '操作已取消。',
     'ui.errors.unknown': '发生未知错误，请稍后重试。',
   };
 
@@ -254,6 +255,7 @@ abstract final class BackendErrorMapper {
     'ui.errors.timeout': 'Connection timed out. Please verify the server is reachable.',
     'ui.errors.tls': 'HTTPS certificate verification failed. Please ensure the server uses a valid certificate.',
     'ui.errors.invalid_response': 'Invalid response from server. Please confirm this is a Zdir5 instance.',
+    'ui.errors.aborted': 'Operation cancelled.',
     'ui.errors.unknown': 'Something went wrong. Please try again.',
   };
 

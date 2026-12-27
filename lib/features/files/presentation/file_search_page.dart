@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,6 +51,7 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
   FileSearchResult? _result;
   String? _errorKey;
   int _searchGen = 0;
+  CancelToken? _searchCancelToken;
 
   @override
   void initState() {
@@ -60,9 +62,18 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
 
   @override
   void dispose() {
+    _cancelActiveSearch();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _cancelActiveSearch() {
+    final token = _searchCancelToken;
+    _searchCancelToken = null;
+    if (token != null && !token.isCancelled) {
+      token.cancel('search_superseded');
+    }
   }
 
   Future<void> _executeSearch(String rawQuery) async {
@@ -74,6 +85,9 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
     _focusNode.unfocus();
 
     final gen = ++_searchGen;
+    _cancelActiveSearch();
+    final cancelToken = CancelToken();
+    _searchCancelToken = cancelToken;
     setState(() {
       _searching = true;
       _hasSearched = true;
@@ -85,6 +99,7 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
           widget.server.id,
           query,
         );
+    if (!mounted || gen != _searchGen || cancelToken.isCancelled) return;
 
     try {
       final res = await ref.read(filesRepositoryProvider).searchEntries(
@@ -92,32 +107,40 @@ class _FileSearchPageState extends ConsumerState<FileSearchPage> {
             storageId: widget.storage.id,
             query: query,
             path: widget.initialScopePath,
+            cancelToken: cancelToken,
           );
-      if (!mounted || gen != _searchGen) return;
+      if (!mounted || gen != _searchGen || cancelToken.isCancelled) return;
       setState(() {
         _result = res;
         _searching = false;
       });
     } on ApiException catch (err) {
-      if (!mounted || gen != _searchGen) return;
+      if (!mounted || gen != _searchGen || cancelToken.isCancelled) return;
       setState(() {
         _result = null;
         _errorKey = err.errorKey;
         _searching = false;
       });
     } catch (_) {
-      if (!mounted || gen != _searchGen) return;
+      if (!mounted || gen != _searchGen || cancelToken.isCancelled) return;
       setState(() {
         _result = null;
         _errorKey = 'ui.errors.network';
         _searching = false;
       });
+    } finally {
+      if (identical(_searchCancelToken, cancelToken)) {
+        _searchCancelToken = null;
+      }
     }
   }
 
   void _clearSearch() {
+    _searchGen++;
+    _cancelActiveSearch();
     _controller.clear();
     setState(() {
+      _searching = false;
       _hasSearched = false;
       _activeQuery = '';
       _result = null;
