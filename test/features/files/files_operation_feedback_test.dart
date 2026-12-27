@@ -45,9 +45,12 @@ class _ControlledFilesRepository extends FilesRepository {
         );
 
   Completer<FileEntry>? moveCompleter;
+  Completer<FileEntry>? createCompleter;
+  Completer<BatchOperationResult>? transferCompleter;
   Completer<void>? deleteCompleter;
   Completer<FileEntryList>? refreshCompleter;
   BatchOperationResult? batchDeleteResult;
+  int refreshCalls = 0;
 
   static const _storage = StorageInfo(
     id: 1,
@@ -130,12 +133,56 @@ class _ControlledFilesRepository extends FilesRepository {
     String? cursor,
     bool refresh = false,
   }) async {
-    if (refresh && refreshCompleter != null) {
-      return refreshCompleter!.future;
+    if (refresh) {
+      refreshCalls++;
+      if (refreshCompleter != null) {
+        return refreshCompleter!.future;
+      }
     }
     return FileEntryList(
       total: initialEntries().length,
       entries: initialEntries(),
+    );
+  }
+
+  @override
+  Future<FileEntry> createDirectory({
+    required Server server,
+    required int storageId,
+    required String path,
+  }) async {
+    if (createCompleter != null) return createCompleter!.future;
+    return FileEntry(
+      name: path.split('/').last,
+      path: path,
+      isDir: true,
+      size: 0,
+      modifiedAt: DateTime(2026, 12, 26),
+      modifiedAtRaw: '2026-12-26T10:00:00Z',
+    );
+  }
+
+  @override
+  Future<BatchOperationResult> batchTransfer({
+    required Server server,
+    required int storageId,
+    required BatchTransferOperation operation,
+    required List<String> sources,
+    required String destination,
+    bool confirmUnpublish = false,
+  }) async {
+    if (transferCompleter != null) return transferCompleter!.future;
+    return BatchOperationResult(
+      succeeded: sources.length,
+      failed: 0,
+      results: [
+        for (final source in sources)
+          BatchItemOutcome(
+            source: source,
+            destination: destination,
+            success: true,
+          ),
+      ],
     );
   }
 
@@ -357,6 +404,180 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
       state = container.read(filesControllerProvider);
       expect(state.entries.map((e) => e.name), ['other.txt']);
+      expect(state.errorKey, isNull);
+    });
+
+    test('rename timeout clears loading and reconciles with silent refresh',
+        () async {
+      final repo = _ControlledFilesRepository();
+      final container = await createContainer(repo);
+      addTearDown(container.dispose);
+
+      final notifier = container.read(filesControllerProvider.notifier);
+      final note = container
+          .read(filesControllerProvider)
+          .entries
+          .firstWhere((e) => e.name == 'note.txt');
+      repo.moveCompleter = Completer<FileEntry>();
+      repo.refreshCompleter = Completer<FileEntryList>();
+
+      final future = notifier.renameEntry(note, 'renamed.txt');
+      repo.moveCompleter!.completeError(
+        const ApiException(errorKey: 'ui.errors.timeout'),
+      );
+      await expectLater(future, throwsA(isA<ApiException>()));
+      await Future<void>.delayed(Duration.zero);
+
+      var state = container.read(filesControllerProvider);
+      expect(state.operating, isFalse);
+      expect(state.activeOperation, isNull);
+      expect(repo.refreshCalls, 1);
+      // The server may have applied the rename despite the client timeout.
+      expect(state.entries.any((e) => e.name == 'renamed.txt'), isFalse);
+
+      repo.refreshCompleter!.complete(
+        FileEntryList(
+          total: 3,
+          entries: [
+            for (final entry in _ControlledFilesRepository.initialEntries())
+              if (entry.name == 'note.txt')
+                FileEntry(
+                  name: 'renamed.txt',
+                  path: 'renamed.txt',
+                  isDir: false,
+                  size: entry.size,
+                  modifiedAt: entry.modifiedAt,
+                  modifiedAtRaw: entry.modifiedAtRaw,
+                )
+              else
+                entry,
+          ],
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      state = container.read(filesControllerProvider);
+      expect(state.entries.any((e) => e.name == 'renamed.txt'), isTrue);
+      expect(state.entries.any((e) => e.name == 'note.txt'), isFalse);
+      expect(state.errorKey, isNull);
+    });
+
+    test('unpublish confirmation error does not trigger reconcile refresh',
+        () async {
+      final repo = _ControlledFilesRepository();
+      final container = await createContainer(repo);
+      addTearDown(container.dispose);
+
+      final notifier = container.read(filesControllerProvider.notifier);
+      final entry = container
+          .read(filesControllerProvider)
+          .entries
+          .firstWhere((e) => e.name == 'note.txt');
+      repo.moveCompleter = Completer<FileEntry>();
+
+      final future = notifier.renameEntry(entry, 'renamed.txt');
+      repo.moveCompleter!.completeError(
+        const ApiException(
+          errorKey: 'validation.public_unpublish_required',
+        ),
+      );
+      await expectLater(future, throwsA(isA<ApiException>()));
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.refreshCalls, 0);
+      expect(container.read(filesControllerProvider).activeOperation, isNull);
+    });
+
+    test('create updates list immediately and does not wait for refresh',
+        () async {
+      final repo = _ControlledFilesRepository();
+      final container = await createContainer(repo);
+      addTearDown(container.dispose);
+
+      final notifier = container.read(filesControllerProvider.notifier);
+      repo.createCompleter = Completer<FileEntry>();
+      repo.refreshCompleter = Completer<FileEntryList>();
+
+      final future = notifier.createDirectory('new_folder');
+      var state = container.read(filesControllerProvider);
+      expect(state.operating, isTrue);
+      expect(state.activeOperation, FileOperationKind.create);
+
+      repo.createCompleter!.complete(
+        FileEntry(
+          name: 'new_folder',
+          path: 'new_folder',
+          isDir: true,
+          size: 0,
+          modifiedAt: DateTime(2026, 12, 26),
+          modifiedAtRaw: '2026-12-26T10:00:00Z',
+        ),
+      );
+      await future;
+
+      state = container.read(filesControllerProvider);
+      expect(state.operating, isFalse);
+      expect(state.activeOperation, isNull);
+      expect(state.loadingEntries, isFalse);
+      expect(state.entries.any((e) => e.name == 'new_folder'), isTrue);
+      expect(state.total, 4);
+      expect(repo.refreshCalls, 1);
+
+      repo.refreshCompleter!.completeError(
+        const ApiException(errorKey: 'ui.errors.network'),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      state = container.read(filesControllerProvider);
+      expect(state.entries.any((e) => e.name == 'new_folder'), isTrue);
+      expect(state.errorKey, isNull);
+    });
+
+    test('paste returns before background refresh completes', () async {
+      final repo = _ControlledFilesRepository();
+      final container = await createContainer(repo);
+      addTearDown(container.dispose);
+
+      final notifier = container.read(filesControllerProvider.notifier);
+      final note = container
+          .read(filesControllerProvider)
+          .entries
+          .firstWhere((e) => e.name == 'note.txt');
+      notifier.stageClipboard(BatchTransferOperation.copy, [note]);
+      expect(container.read(filesControllerProvider).canPasteHere, isTrue);
+
+      repo.transferCompleter = Completer<BatchOperationResult>();
+      repo.refreshCompleter = Completer<FileEntryList>();
+      final future = notifier.pasteClipboard();
+      expect(
+        container.read(filesControllerProvider).activeOperation,
+        FileOperationKind.paste,
+      );
+
+      repo.transferCompleter!.complete(
+        const BatchOperationResult(
+          succeeded: 1,
+          failed: 0,
+          results: [
+            BatchItemOutcome(
+              source: 'note.txt',
+              destination: 'note copy.txt',
+              success: true,
+            ),
+          ],
+        ),
+      );
+      await future;
+
+      var state = container.read(filesControllerProvider);
+      expect(state.operating, isFalse);
+      expect(state.activeOperation, isNull);
+      expect(state.clipboard, isNull);
+      expect(state.loadingEntries, isFalse);
+      expect(repo.refreshCalls, 1);
+
+      repo.refreshCompleter!.completeError(
+        const ApiException(errorKey: 'ui.errors.network'),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      state = container.read(filesControllerProvider);
       expect(state.errorKey, isNull);
     });
   });

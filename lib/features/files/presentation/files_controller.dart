@@ -681,6 +681,7 @@ class FilesController extends Notifier<FilesState> {
   Future<FileEntry> createDirectory(String name) async {
     final (server, storage) = _requireServerAndStorage();
     final targetPath = _joinPath(state.currentPath, name.trim());
+    final listPath = state.currentPath;
     _beginOperation(FileOperationKind.create);
     try {
       final created = await ref.read(filesRepositoryProvider).createDirectory(
@@ -688,14 +689,13 @@ class FilesController extends Notifier<FilesState> {
             storageId: storage.id,
             path: targetPath,
           );
-      invalidateDirectoryCache(storageId: storage.id, path: state.currentPath);
-      await _loadEntries(
-        storage: storage,
-        path: state.currentPath,
-        refresh: true,
-        useCache: false,
-      );
+      invalidateDirectoryCache(storageId: storage.id, path: listPath);
+      _applyLocalCreate(created);
+      _revalidateDirectorySilently(storage: storage, path: listPath);
       return created;
+    } catch (err) {
+      _revalidateDirectorySilently(storage: storage, path: listPath);
+      rethrow;
     } finally {
       _endOperation();
     }
@@ -705,6 +705,7 @@ class FilesController extends Notifier<FilesState> {
   Future<FileEntry> createFile(String name) async {
     final (server, storage) = _requireServerAndStorage();
     final targetPath = _joinPath(state.currentPath, name.trim());
+    final listPath = state.currentPath;
     _beginOperation(FileOperationKind.create);
     try {
       final created = await ref.read(filesRepositoryProvider).createFile(
@@ -712,14 +713,13 @@ class FilesController extends Notifier<FilesState> {
             storageId: storage.id,
             path: targetPath,
           );
-      invalidateDirectoryCache(storageId: storage.id, path: state.currentPath);
-      await _loadEntries(
-        storage: storage,
-        path: state.currentPath,
-        refresh: true,
-        useCache: false,
-      );
+      invalidateDirectoryCache(storageId: storage.id, path: listPath);
+      _applyLocalCreate(created);
+      _revalidateDirectorySilently(storage: storage, path: listPath);
       return created;
+    } catch (err) {
+      _revalidateDirectorySilently(storage: storage, path: listPath);
+      rethrow;
     } finally {
       _endOperation();
     }
@@ -752,6 +752,11 @@ class FilesController extends Notifier<FilesState> {
       _applyLocalRename(entry, renamed);
       _revalidateDirectorySilently(storage: storage, path: listPath);
       return renamed;
+    } catch (err) {
+      if (!_isUnpublishConfirmationError(err)) {
+        _revalidateDirectorySilently(storage: storage, path: listPath);
+      }
+      rethrow;
     } finally {
       _endOperation();
     }
@@ -777,6 +782,9 @@ class FilesController extends Notifier<FilesState> {
       _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
       _applyLocalDelete({entry.path});
       _revalidateDirectorySilently(storage: storage, path: listPath);
+    } catch (err) {
+      _revalidateDirectorySilently(storage: storage, path: listPath);
+      rethrow;
     } finally {
       _endOperation();
     }
@@ -830,6 +838,7 @@ class FilesController extends Notifier<FilesState> {
       throw const ApiException(errorKey: 'files.invalid_move');
     }
 
+    final listPath = state.currentPath;
     _beginOperation(FileOperationKind.paste);
     try {
       final result = await ref.read(filesRepositoryProvider).batchTransfer(
@@ -837,7 +846,7 @@ class FilesController extends Notifier<FilesState> {
             storageId: storage.id,
             operation: clip.operation,
             sources: clip.entries.map((e) => e.path).toList(growable: false),
-            destination: state.currentPath,
+            destination: listPath,
             confirmUnpublish: confirmUnpublish,
           );
       if (result.succeeded > 0 || !result.hasFailures) {
@@ -852,17 +861,16 @@ class FilesController extends Notifier<FilesState> {
       );
       invalidateDirectoryCache(
         storageId: storage.id,
-        path: state.currentPath,
+        path: listPath,
       );
       _invalidateAdminStatusCache(serverId: server.id, storageId: storage.id);
-      await _loadEntries(
-        storage: storage,
-        path: state.currentPath,
-        refresh: true,
-        reloadAdminStatus: true,
-        useCache: false,
-      );
+      _revalidateDirectorySilently(storage: storage, path: listPath);
       return result;
+    } catch (err) {
+      if (!_isUnpublishConfirmationError(err)) {
+        _revalidateDirectorySilently(storage: storage, path: listPath);
+      }
+      rethrow;
     } finally {
       _endOperation();
     }
@@ -913,6 +921,9 @@ class FilesController extends Notifier<FilesState> {
       _applyLocalDelete(deletedPaths);
       _revalidateDirectorySilently(storage: storage, path: listPath);
       return result;
+    } catch (err) {
+      _revalidateDirectorySilently(storage: storage, path: listPath);
+      rethrow;
     } finally {
       _endOperation();
     }
@@ -1055,6 +1066,24 @@ class FilesController extends Notifier<FilesState> {
       entries: List<FileEntry>.unmodifiable(updatedEntries),
       statusByPath: Map<String, EntryStatusBadge>.unmodifiable(updatedStatus),
       selectedEntry: state.selectedEntry?.path == source.path ? renamed : null,
+    );
+  }
+
+  bool _isUnpublishConfirmationError(Object error) {
+    return error is ApiException &&
+        error.errorKey == 'validation.public_unpublish_required';
+  }
+
+  /// Appends a confirmed created entry to the loaded list immediately.
+  void _applyLocalCreate(FileEntry created) {
+    final normalizedPath = _cleanPath(created.path);
+    final exists = state.entries.any(
+      (entry) => _cleanPath(entry.path) == normalizedPath,
+    );
+    if (exists) return;
+    state = state.copyWith(
+      entries: List<FileEntry>.unmodifiable([...state.entries, created]),
+      total: state.total + 1,
     );
   }
 
