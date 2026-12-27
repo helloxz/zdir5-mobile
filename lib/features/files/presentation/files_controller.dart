@@ -15,6 +15,45 @@ import '../../auth/presentation/auth_controller.dart';
 /// Mutating file operation currently in progress, surfaced as a loading state.
 enum FileOperationKind { create, rename, delete, paste }
 
+/// Result of a "Show in Files" locate request initiated from another feature.
+enum FileRevealResult {
+  /// The target entry was found, scrolled into view, and highlighted.
+  found,
+
+  /// The target folder opened successfully without a specific entry to select.
+  openedDirectory,
+
+  /// The folder opened but the requested entry was not among the fetched pages.
+  notFound,
+
+  /// The storage is missing, removed, or inaccessible to the current role.
+  storageUnavailable,
+
+  /// Loading the target folder failed.
+  directoryUnavailable,
+
+  /// A newer navigation or locate request superseded this one.
+  cancelled,
+}
+
+/// Outcome kind for user-visible feedback after a locate request fails.
+enum FileRevealOutcome { notFound, storageUnavailable, directoryUnavailable }
+
+/// One-shot feedback payload emitted when a locate request cannot highlight
+/// its target, consumed by [FilesPage] to show a SnackBar.
+@immutable
+class FileRevealFeedback {
+  const FileRevealFeedback({
+    required this.id,
+    required this.outcome,
+    required this.entryName,
+  });
+
+  final int id;
+  final FileRevealOutcome outcome;
+  final String entryName;
+}
+
 /// Immutable UI state for the Cloud Air file browser and file operations.
 @immutable
 class FilesState {
@@ -41,6 +80,9 @@ class FilesState {
     this.selectedPaths = const {},
     this.clipboard,
     this.activeArchiveTask,
+    this.revealedEntryPath,
+    this.revealScrollToken = 0,
+    this.revealFeedback,
   });
 
   final List<StorageInfo> storages;
@@ -79,6 +121,16 @@ class FilesState {
 
   /// Latest server-side archive extract/compress task being tracked.
   final ArchiveTask? activeArchiveTask;
+
+  /// Entry path temporarily highlighted after a cross-feature locate request.
+  final String? revealedEntryPath;
+
+  /// Monotonic token incremented whenever a locate request finds its target so
+  /// [FilesPage] scrolls to it even when the same path is located repeatedly.
+  final int revealScrollToken;
+
+  /// Pending one-shot feedback for the next [FilesPage] listener or mount.
+  final FileRevealFeedback? revealFeedback;
 
   bool get hasMore => nextCursor != null && nextCursor!.isNotEmpty;
 
@@ -140,6 +192,11 @@ class FilesState {
     bool clearClipboard = false,
     ArchiveTask? activeArchiveTask,
     bool clearArchiveTask = false,
+    String? revealedEntryPath,
+    bool clearRevealedEntryPath = false,
+    int? revealScrollToken,
+    FileRevealFeedback? revealFeedback,
+    bool clearRevealFeedback = false,
   }) {
     return FilesState(
       storages: storages ?? this.storages,
@@ -170,6 +227,13 @@ class FilesState {
       activeArchiveTask: clearArchiveTask
           ? null
           : (activeArchiveTask ?? this.activeArchiveTask),
+      revealedEntryPath: clearRevealedEntryPath
+          ? null
+          : (revealedEntryPath ?? this.revealedEntryPath),
+      revealScrollToken: revealScrollToken ?? this.revealScrollToken,
+      revealFeedback: clearRevealFeedback
+          ? null
+          : (revealFeedback ?? this.revealFeedback),
     );
   }
 }
@@ -216,15 +280,27 @@ class FilesController extends Notifier<FilesState> {
   static const int _maxCachedDirectories = 50;
   static const Duration _archivePollInterval = Duration(milliseconds: 1200);
 
+  /// Maximum number of cursor pages fetched while locating a remote entry
+  /// (20 pages * 50 entries = up to 1000 entries), matching the web admin.
+  static const int maxRevealPages = 20;
+
   /// Time-to-live for cached directory listings before background revalidation.
   static const Duration directoryCacheTtl = Duration(minutes: 10);
+
+  /// Duration the located entry remains highlighted before fading back.
+  @visibleForTesting
+  static Duration revealHighlightDuration = const Duration(seconds: 3);
 
   /// Overridable clock hook used by unit tests to verify cache expiry/SWR.
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
 
   int _requestGeneration = 0;
+  int _revealToken = 0;
+  int _revealFeedbackSerial = 0;
   Timer? _archivePollTimer;
+  Timer? _revealHighlightTimer;
+  Future<void>? _initialLoadFuture;
   final LinkedHashMap<String, _DirectoryCacheEntry> _dirCache =
       LinkedHashMap<String, _DirectoryCacheEntry>();
   final Map<String, _AdminStatusCacheEntry> _adminStatusCache = {};
@@ -232,8 +308,12 @@ class FilesController extends Notifier<FilesState> {
   @override
   FilesState build() {
     ref.onDispose(_stopArchivePolling);
+    ref.onDispose(_cancelRevealHighlightTimer);
     _stopArchivePolling();
+    _cancelRevealHighlightTimer();
     _clearAllCaches();
+    _initialLoadFuture = null;
+    _revealToken++;
 
     final prefs = ref.read(preferencesServiceProvider);
     final auth = ref.watch(authControllerProvider);
@@ -250,6 +330,40 @@ class FilesController extends Notifier<FilesState> {
     }
 
     return initial;
+  }
+
+  void _cancelRevealHighlightTimer() {
+    _revealHighlightTimer?.cancel();
+    _revealHighlightTimer = null;
+  }
+
+  /// Cancels any in-flight locate request and clears transient highlight state.
+  void _cancelActiveReveal() {
+    _revealToken++;
+    _cancelRevealHighlightTimer();
+    if (state.revealedEntryPath != null) {
+      state = state.copyWith(clearRevealedEntryPath: true);
+    }
+  }
+
+  /// Clears the pending one-shot locate feedback after the UI has shown it.
+  void consumeRevealFeedback() {
+    if (state.revealFeedback == null) return;
+    state = state.copyWith(clearRevealFeedback: true);
+  }
+
+  void _publishRevealFeedback(
+    FileRevealOutcome outcome, {
+    required String entryName,
+  }) {
+    state = state.copyWith(
+      revealFeedback: FileRevealFeedback(
+        id: ++_revealFeedbackSerial,
+        outcome: outcome,
+        entryName: entryName,
+      ),
+      clearRevealedEntryPath: true,
+    );
   }
 
   void _clearAllCaches() {
@@ -322,11 +436,29 @@ class FilesController extends Notifier<FilesState> {
     _archivePollTimer = null;
   }
 
+  /// Single-flight wrapper around [_loadInitialForSessionImpl] so concurrent
+  /// callers (e.g. a locate request racing the initial session load) share the
+  /// same storage discovery request.
+  Future<void> _loadInitialForSession() {
+    final inFlight = _initialLoadFuture;
+    if (inFlight != null) return inFlight;
+    final future = _loadInitialForSessionImpl();
+    _initialLoadFuture = future;
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_initialLoadFuture, future)) {
+          _initialLoadFuture = null;
+        }
+      }),
+    );
+    return future;
+  }
+
   /// Resolves accessible storages and loads the initial root directory.
   ///
   /// Strictly enforces role boundaries: regular users lock onto their bound
   /// storage and never invoke `/api/v1/entitlements`, `/public-entries`, or `/shares`.
-  Future<void> _loadInitialForSession() async {
+  Future<void> _loadInitialForSessionImpl() async {
     final auth = ref.read(authControllerProvider);
     final server = auth.server;
     final user = auth.user;
@@ -343,6 +475,8 @@ class FilesController extends Notifier<FilesState> {
       clearArchiveTask: true,
       clearError: true,
       clearSelectedEntry: true,
+      clearRevealedEntryPath: true,
+      clearRevealFeedback: true,
     );
 
     final repo = ref.read(filesRepositoryProvider);
@@ -434,6 +568,7 @@ class FilesController extends Notifier<FilesState> {
   Future<void> selectStorage(StorageInfo storage) async {
     final auth = ref.read(authControllerProvider);
     if (!auth.isAdmin) return;
+    _cancelActiveReveal();
     final server = auth.server;
     if (server != null) {
       unawaited(
@@ -469,6 +604,7 @@ class FilesController extends Notifier<FilesState> {
   Future<void> openDirectory(String path) async {
     final storage = state.selectedStorage;
     if (storage == null) return;
+    _cancelActiveReveal();
     final cleanPath = _cleanPath(path);
 
     state = state.copyWith(
@@ -514,6 +650,7 @@ class FilesController extends Notifier<FilesState> {
 
   /// Refreshes the active directory (bypassing and updating its client cache).
   Future<void> refresh() async {
+    _cancelActiveReveal();
     final storage = state.selectedStorage;
     if (storage == null) {
       await _loadInitialForSession();
@@ -550,7 +687,27 @@ class FilesController extends Notifier<FilesState> {
       return;
     }
 
-    final gen = _requestGeneration;
+    await _appendNextPage(gen: _requestGeneration);
+  }
+
+  /// Fetches and appends one cursor page for the active directory.
+  ///
+  /// Returns `true` when a page was appended, and `false` when no page is
+  /// available, another load is in flight, the request was superseded, or the
+  /// network call failed. Shared by scroll pagination and locate lookups.
+  Future<bool> _appendNextPage({required int gen}) async {
+    final storage = state.selectedStorage;
+    final cursor = state.nextCursor;
+    final server = ref.read(authControllerProvider).server;
+    if (storage == null ||
+        server == null ||
+        cursor == null ||
+        cursor.isEmpty ||
+        state.loadingEntries ||
+        state.loadingMore) {
+      return false;
+    }
+
     state = state.copyWith(loadingMore: true);
     try {
       final page = await ref.read(filesRepositoryProvider).listEntries(
@@ -562,7 +719,7 @@ class FilesController extends Notifier<FilesState> {
             limit: _pageSize,
             cursor: cursor,
           );
-      if (gen != _requestGeneration) return;
+      if (gen != _requestGeneration) return false;
       final merged = [...state.entries, ...page.entries];
       final key = _dirCacheKey(
         serverId: server.id,
@@ -588,10 +745,170 @@ class FilesController extends Notifier<FilesState> {
         clearNextCursor: !page.hasMore,
         loadingMore: false,
       );
+      return true;
     } catch (_) {
-      if (gen != _requestGeneration) return;
+      if (gen != _requestGeneration) return false;
       state = state.copyWith(loadingMore: false);
+      return false;
     }
+  }
+
+  /// Locates a remote entry inside the built-in file browser.
+  ///
+  /// Switches to [storageId], loads [directoryPath], and searches for
+  /// [entryName]. When the entry is not among the first loaded page, up to
+  /// [maxRevealPages] cursor pages are fetched. On success the entry path is
+  /// stored in [FilesState.revealedEntryPath] so the files page scrolls to and
+  /// highlights it. When [entryName] is null or empty, the target directory is
+  /// simply opened without highlighting a specific entry.
+  ///
+  /// Enforces role boundaries: regular users may only locate entries inside
+  /// their bound storage. Any manual navigation cancels an in-flight locate.
+  Future<FileRevealResult> revealEntry({
+    required int storageId,
+    required String directoryPath,
+    String? entryName,
+  }) async {
+    final cleanDir = _cleanPath(directoryPath);
+    final cleanName = entryName?.trim() ?? '';
+    final token = ++_revealToken;
+    _cancelRevealHighlightTimer();
+    if (state.revealedEntryPath != null) {
+      state = state.copyWith(clearRevealedEntryPath: true);
+    }
+
+    final auth = ref.read(authControllerProvider);
+    final server = auth.server;
+    final user = auth.user;
+    if (!auth.isAuthenticated || server == null || user == null) {
+      _publishRevealFeedback(
+        FileRevealOutcome.storageUnavailable,
+        entryName: cleanName,
+      );
+      return FileRevealResult.storageUnavailable;
+    }
+
+    if (state.storages.isEmpty) {
+      await _loadInitialForSession();
+      if (token != _revealToken) return FileRevealResult.cancelled;
+    }
+
+    StorageInfo? storage;
+    for (final candidate in state.storages) {
+      if (candidate.id == storageId) {
+        storage = candidate;
+        break;
+      }
+    }
+    if (user.role.isRegularUser &&
+        user.storageId != null &&
+        user.storageId != storageId) {
+      storage = null;
+    }
+    if (storage == null) {
+      _publishRevealFeedback(
+        FileRevealOutcome.storageUnavailable,
+        entryName: cleanName,
+      );
+      return FileRevealResult.storageUnavailable;
+    }
+
+    final switchingStorage = state.selectedStorage?.id != storage.id;
+    if (switchingStorage && user.role.isAdmin) {
+      unawaited(
+        ref
+            .read(preferencesServiceProvider)
+            .setLastStorageId(server.id, storage.id),
+      );
+    }
+
+    // Bypass the local directory cache so freshly completed server-side
+    // uploads/offline downloads are visible even if this folder was viewed
+    // within the cache TTL.
+    invalidateDirectoryCache(storageId: storage.id, path: cleanDir);
+
+    state = state.copyWith(
+      selectedStorage: storage,
+      currentPath: cleanDir,
+      selectionMode: false,
+      selectedPaths: const {},
+      clearSelectedEntry: true,
+      clearError: true,
+      loadingMore: false,
+      clearRevealFeedback: true,
+      clearRevealedEntryPath: true,
+      clearClipboard: switchingStorage,
+    );
+
+    await _loadEntries(
+      storage: storage,
+      path: cleanDir,
+      refresh: false,
+      reloadAdminStatus: switchingStorage,
+      useCache: true,
+    );
+    if (token != _revealToken) return FileRevealResult.cancelled;
+    if (state.selectedStorage?.id != storage.id ||
+        state.currentPath != cleanDir) {
+      return FileRevealResult.cancelled;
+    }
+    if (state.errorKey != null && state.entries.isEmpty) {
+      _publishRevealFeedback(
+        FileRevealOutcome.directoryUnavailable,
+        entryName: cleanName,
+      );
+      return FileRevealResult.directoryUnavailable;
+    }
+    if (cleanName.isEmpty) {
+      return FileRevealResult.openedDirectory;
+    }
+
+    final targetPath = _joinPath(cleanDir, cleanName);
+    FileEntry? findTarget() {
+      for (final entry in state.entries) {
+        if (entry.name == cleanName || _cleanPath(entry.path) == targetPath) {
+          return entry;
+        }
+      }
+      return null;
+    }
+
+    var match = findTarget();
+    var pagesLoaded = 1;
+    while (match == null && state.hasMore && pagesLoaded < maxRevealPages) {
+      if (token != _revealToken) return FileRevealResult.cancelled;
+      final gen = _requestGeneration;
+      final appended = await _appendNextPage(gen: gen);
+      if (token != _revealToken || gen != _requestGeneration) {
+        return FileRevealResult.cancelled;
+      }
+      if (!appended) break;
+      pagesLoaded++;
+      match = findTarget();
+    }
+    if (token != _revealToken) return FileRevealResult.cancelled;
+
+    if (match == null) {
+      _publishRevealFeedback(
+        FileRevealOutcome.notFound,
+        entryName: cleanName,
+      );
+      return FileRevealResult.notFound;
+    }
+
+    final foundPath = match.path;
+    state = state.copyWith(
+      revealedEntryPath: foundPath,
+      revealScrollToken: state.revealScrollToken + 1,
+      clearRevealFeedback: true,
+    );
+    _cancelRevealHighlightTimer();
+    _revealHighlightTimer = Timer(revealHighlightDuration, () {
+      if (state.revealedEntryPath == foundPath) {
+        state = state.copyWith(clearRevealedEntryPath: true);
+      }
+    });
+    return FileRevealResult.found;
   }
 
   /// Toggles between list and grid views and persists the preference.
@@ -606,6 +923,7 @@ class FilesController extends Notifier<FilesState> {
   /// Changes the server-side sort field and order, persists preferences, and reloads.
   Future<void> setSort(FileSortField field, SortOrder order) async {
     if (state.sortField == field && state.sortOrder == order) return;
+    _cancelActiveReveal();
     state = state.copyWith(sortField: field, sortOrder: order);
     final prefs = ref.read(preferencesServiceProvider);
     await Future.wait([

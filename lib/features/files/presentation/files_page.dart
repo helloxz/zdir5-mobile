@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -57,12 +58,130 @@ class _FilesPageState extends ConsumerState<FilesPage> {
   final _scrollController = ScrollController();
   final _swipeDxNotifier = ValueNotifier<double>(0);
   final _isScrolledNotifier = ValueNotifier<bool>(false);
+  final _scrollViewKey = GlobalKey();
+  final _revealEntryKey = GlobalKey();
   bool _swipeHapticFired = false;
+  int _handledRevealScrollToken = 0;
+  int _handledRevealFeedbackId = 0;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _handleRevealState(ref.read(filesControllerProvider));
+    });
+  }
+
+  /// Reacts to locate requests from the transfer center / offline downloads.
+  ///
+  /// Handles both state transitions while mounted and a pending locate result
+  /// present when this page is freshly mounted after tab navigation.
+  void _handleRevealState(FilesState filesState) {
+    final feedback = filesState.revealFeedback;
+    if (feedback != null && feedback.id != _handledRevealFeedbackId) {
+      _handledRevealFeedbackId = feedback.id;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _showRevealFeedback(feedback);
+        ref.read(filesControllerProvider.notifier).consumeRevealFeedback();
+      });
+    }
+
+    final revealedPath = filesState.revealedEntryPath;
+    if (revealedPath != null &&
+        filesState.revealScrollToken != _handledRevealScrollToken) {
+      _handledRevealScrollToken = filesState.revealScrollToken;
+      _scheduleRevealScroll(revealedPath);
+    }
+  }
+
+  void _showRevealFeedback(FileRevealFeedback feedback) {
+    final l10n = AppLocalizations.of(context);
+    final tokens = context.cloudAir;
+    final message = switch (feedback.outcome) {
+      FileRevealOutcome.notFound => l10n.filesRevealNotFound(feedback.entryName),
+      FileRevealOutcome.storageUnavailable =>
+        l10n.filesRevealStorageUnavailable,
+      FileRevealOutcome.directoryUnavailable =>
+        l10n.filesRevealDirectoryUnavailable,
+    };
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: feedback.outcome == FileRevealOutcome.notFound
+            ? null
+            : tokens.danger,
+      ),
+    );
+  }
+
+  void _scheduleRevealScroll(String entryPath) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final filesState = ref.read(filesControllerProvider);
+      if (filesState.revealedEntryPath != entryPath) return;
+      final index = filesState.entries.indexWhere((e) => e.path == entryPath);
+      if (index < 0 || !_scrollController.hasClients) return;
+      final targetOffset = _estimateRevealOffset(filesState, index);
+      unawaited(_animateToReveal(targetOffset));
+    });
+  }
+
+  double _estimateRevealOffset(FilesState filesState, int index) {
+    final position = _scrollController.position;
+    final viewportHeight = position.viewportDimension;
+    final fullWidth = MediaQuery.sizeOf(context).width;
+    final scrollWidth = _scrollViewKey.currentContext?.size?.width ?? fullWidth;
+    final showSortMetaRow = !filesState.loadingStorages &&
+        !filesState.loadingEntries &&
+        filesState.errorKey == null &&
+        filesState.selectedStorage != null;
+    var headerHeight = 4.0;
+    if (showSortMetaRow) headerHeight += 34;
+    if (filesState.activeArchiveTask != null) headerHeight += 72;
+
+    if (filesState.viewMode == FileViewMode.grid) {
+      final crossAxisCount = fullWidth >= 1150
+          ? 4
+          : (fullWidth >= AppConstants.phoneMaxWidth ? 3 : 2);
+      const horizontalPadding = 32.0;
+      const spacing = 12.0;
+      final usableWidth =
+          (scrollWidth - horizontalPadding - spacing * (crossAxisCount - 1))
+              .clamp(1.0, double.infinity);
+      final itemWidth = usableWidth / crossAxisCount;
+      final itemHeight = itemWidth / 0.98;
+      final rowIndex = index ~/ crossAxisCount;
+      return headerHeight +
+          rowIndex * (itemHeight + spacing) -
+          viewportHeight * 0.25;
+    }
+
+    const rowHeight = 64.0;
+    return headerHeight + index * rowHeight - viewportHeight * 0.3;
+  }
+
+  Future<void> _animateToReveal(double estimatedOffset) async {
+    if (!mounted || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final target = estimatedOffset.clamp(0.0, position.maxScrollExtent);
+    await _scrollController.animateTo(
+      target.toDouble(),
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+    if (!mounted) return;
+    final targetContext = _revealEntryKey.currentContext;
+    if (targetContext != null && targetContext.mounted) {
+      await Scrollable.ensureVisible(
+        targetContext,
+        alignment: 0.3,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   @override
@@ -880,6 +999,9 @@ class _FilesPageState extends ConsumerState<FilesPage> {
 
     final auth = ref.watch(authControllerProvider);
     final filesState = ref.watch(filesControllerProvider);
+    ref.listen<FilesState>(filesControllerProvider, (_, next) {
+      _handleRevealState(next);
+    });
     final server = auth.server;
     final isAdmin = auth.isAdmin;
     final selectedStorage = filesState.selectedStorage;
@@ -976,6 +1098,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                     onRefresh: () =>
                         ref.read(filesControllerProvider.notifier).refresh(),
                     child: CustomScrollView(
+                      key: _scrollViewKey,
                       controller: _scrollController,
                       physics: const BouncingScrollPhysics(
                         parent: AlwaysScrollableScrollPhysics(),
@@ -1644,11 +1767,14 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                   isAdmin ? filesState.statusByPath[entry.path] : null;
               final isBatchChecked =
                   filesState.selectedPaths.contains(entry.path);
+              final isRevealed =
+                  filesState.revealedEntryPath == entry.path;
               final isHighlighted = isBatchChecked ||
+                  isRevealed ||
                   (isTabletLandscape &&
                       filesState.selectedEntry?.path == entry.path);
 
-              return _FileGridCard(
+              final card = _FileGridCard(
                 entry: entry,
                 server: server,
                 storageId: storage.id,
@@ -1658,6 +1784,7 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                 selectionMode: filesState.selectionMode,
                 checked: isBatchChecked,
                 selected: isHighlighted,
+                revealed: isRevealed,
                 onTap: () => _handleEntryTap(
                   entry: entry,
                   filesState: filesState,
@@ -1680,6 +1807,10 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                   statusBadge: statusBadge,
                 ),
               );
+              return KeyedSubtree(
+                key: isRevealed ? _revealEntryKey : null,
+                child: card,
+              );
             },
           ),
         ),
@@ -1701,11 +1832,13 @@ class _FilesPageState extends ConsumerState<FilesPage> {
             final statusBadge =
                 isAdmin ? filesState.statusByPath[entry.path] : null;
             final isBatchChecked = filesState.selectedPaths.contains(entry.path);
+            final isRevealed = filesState.revealedEntryPath == entry.path;
             final isHighlighted = isBatchChecked ||
+                isRevealed ||
                 (isTabletLandscape &&
                     filesState.selectedEntry?.path == entry.path);
 
-            return _GroupedRowWrapper(
+            final row = _GroupedRowWrapper(
               isFirst: isFirst,
               isLast: isLast,
               highlighted: isHighlighted,
@@ -1808,6 +1941,10 @@ class _FilesPageState extends ConsumerState<FilesPage> {
                   ),
                 ),
               ),
+            );
+            return KeyedSubtree(
+              key: isRevealed ? _revealEntryKey : null,
+              child: row,
             );
           },
         ),
@@ -2555,6 +2692,7 @@ class _FileGridCard extends StatelessWidget {
     required this.selectionMode,
     required this.checked,
     required this.selected,
+    this.revealed = false,
     required this.onTap,
     required this.onLongPress,
     required this.onSecondaryAction,
@@ -2569,6 +2707,7 @@ class _FileGridCard extends StatelessWidget {
   final bool selectionMode;
   final bool checked;
   final bool selected;
+  final bool revealed;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onSecondaryAction;
@@ -2584,7 +2723,7 @@ class _FileGridCard extends StatelessWidget {
     return RepaintBoundary(
       child: Container(
         decoration: BoxDecoration(
-          color: checked ? tokens.brandSoft : tokens.surface,
+          color: (checked || revealed) ? tokens.brandSoft : tokens.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
@@ -10,6 +12,7 @@ import '../../../core/config/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/router/app_destinations.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/transfer_models.dart';
 import '../../../shared/utils/formatters.dart';
@@ -17,6 +20,7 @@ import '../../../shared/widgets/cloud_air_card.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../downloads/presentation/offline_downloads_controller.dart';
 import '../../downloads/presentation/offline_downloads_view.dart';
+import '../../files/presentation/files_controller.dart';
 import 'transfer_queue_controller.dart';
 
 /// Top-level segment tabs displayed inside the Transfer Center on compact
@@ -364,9 +368,23 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
         await _openLocalFile(context, task);
       case _LocalTransferMenuAction.shareLocal:
         await _shareLocalFile(context, task);
+      case _LocalTransferMenuAction.openLocation:
+        _openUploadLocation(task);
       case _LocalTransferMenuAction.remove:
         await _confirmRemove(context, controller, task);
     }
+  }
+
+  /// Opens the built-in file browser at the uploaded file's target location.
+  void _openUploadLocation(TransferTask task) {
+    unawaited(
+      ref.read(filesControllerProvider.notifier).revealEntry(
+            storageId: task.storageId,
+            directoryPath: task.remotePath,
+            entryName: task.fileName,
+          ),
+    );
+    context.go(AppDestination.files.routePath);
   }
 
   List<Widget> _buildMenuRows(
@@ -452,7 +470,18 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           ),
         );
       case TransferTaskStatus.completed:
-        if (!isUpload) {
+        if (isUpload) {
+          addRow(
+            _LocalSheetActionRow(
+              icon: LucideIcons.folderOpen,
+              label: l10n.filesOpenLocationAction,
+              primary: true,
+              onTap: () => Navigator.of(ctx).pop(
+                _LocalTransferMenuAction.openLocation,
+              ),
+            ),
+          );
+        } else {
           addRow(
             _LocalSheetActionRow(
               icon: LucideIcons.externalLink,
@@ -711,6 +740,7 @@ enum _LocalTransferMenuAction {
   cancel,
   openLocal,
   shareLocal,
+  openLocation,
   remove,
 }
 

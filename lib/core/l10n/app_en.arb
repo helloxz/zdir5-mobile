@@ -442,6 +442,17 @@
   "transfersActionRemove": "Remove",
   "transfersActionOpen": "Open",
   "transfersActionShare": "Share",
+  "filesOpenLocationAction": "Open location",
+  "filesRevealStorageUnavailable": "The storage is unavailable or has been removed, so the location could not be opened.",
+  "filesRevealDirectoryUnavailable": "Could not open the target folder. Please try again.",
+  "filesRevealNotFound": "Opened the folder, but \"{name}\" was not found. It may have been moved, deleted, or beyond the automatic search range.",
+  "@filesRevealNotFound": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "transfersConflictHint": "A file with this name already exists on the server. Overwrite it?",
   "transfersEnqueuedUploads": "Added {count} upload(s) to queue",
   "@transfersEnqueuedUploads": {

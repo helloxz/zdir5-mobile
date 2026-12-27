@@ -1628,6 +1628,30 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get transfersActionShare;
 
+  /// No description provided for @filesOpenLocationAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open location'**
+  String get filesOpenLocationAction;
+
+  /// No description provided for @filesRevealStorageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The storage is unavailable or has been removed, so the location could not be opened.'**
+  String get filesRevealStorageUnavailable;
+
+  /// No description provided for @filesRevealDirectoryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the target folder. Please try again.'**
+  String get filesRevealDirectoryUnavailable;
+
+  /// No description provided for @filesRevealNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened the folder, but \"{name}\" was not found. It may have been moved, deleted, or beyond the automatic search range.'**
+  String filesRevealNotFound(String name);
+
   /// No description provided for @transfersConflictHint.
   ///
   /// In en, this message translates to:

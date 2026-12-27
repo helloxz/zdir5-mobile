@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,11 +10,13 @@ import '../../../core/entitlements/entitlements_controller.dart';
 import '../../../core/errors/api_exception.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
+import '../../../core/router/app_destinations.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/offline_download_models.dart';
 import '../../../shared/utils/formatters.dart';
 import '../../../shared/widgets/cloud_air_card.dart';
 import '../../../shared/widgets/pro_feature_notice.dart';
+import '../../files/presentation/files_controller.dart';
 import 'create_offline_download_sheet.dart';
 import 'offline_downloads_controller.dart';
 
@@ -224,6 +229,17 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
                 ),
                 const SizedBox(height: 8),
               ],
+              if (task.status == OfflineDownloadStatus.completed &&
+                  task.storageId > 0) ...[
+                _SheetActionRow(
+                  icon: LucideIcons.folderOpen,
+                  label: l10n.filesOpenLocationAction,
+                  primary: true,
+                  onTap: () =>
+                      Navigator.of(ctx).pop(_OfflineTaskMenuAction.openLocation),
+                ),
+                const SizedBox(height: 8),
+              ],
               if (task.hasCopyableSource) ...[
                 _SheetActionRow(
                   icon: LucideIcons.copy,
@@ -256,9 +272,23 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
         await _runTaskAction(() => _downloadsController.retryTask(task.gid));
       case _OfflineTaskMenuAction.copyLink:
         await _copySourceUrl(task);
+      case _OfflineTaskMenuAction.openLocation:
+        _openTaskLocation(task);
       case _OfflineTaskMenuAction.delete:
         await _confirmDelete(task);
     }
+  }
+
+  /// Opens the built-in file browser at the completed task's saved location.
+  void _openTaskLocation(OfflineDownloadTask task) {
+    unawaited(
+      ref.read(filesControllerProvider.notifier).revealEntry(
+            storageId: task.storageId,
+            directoryPath: task.revealDirectory,
+            entryName: task.revealEntryName,
+          ),
+    );
+    context.go(AppDestination.files.routePath);
   }
 
   Future<void> _confirmDelete(OfflineDownloadTask task) async {
@@ -566,7 +596,14 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
   }
 }
 
-enum _OfflineTaskMenuAction { pause, resume, retry, copyLink, delete }
+enum _OfflineTaskMenuAction {
+  pause,
+  resume,
+  retry,
+  copyLink,
+  openLocation,
+  delete,
+}
 
 class _EngineStatusBar extends StatelessWidget {
   const _EngineStatusBar({

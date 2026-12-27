@@ -828,6 +828,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get transfersActionShare => '分享';
 
   @override
+  String get filesOpenLocationAction => '打开所在位置';
+
+  @override
+  String get filesRevealStorageUnavailable => '存储不可用或已被移除，无法定位。';
+
+  @override
+  String get filesRevealDirectoryUnavailable => '无法打开所在目录，请稍后重试。';
+
+  @override
+  String filesRevealNotFound(String name) {
+    return '已打开所在目录，但未找到「$name」，可能已被移动、删除或超出自动查找范围。';
+  }
+
+  @override
   String get transfersConflictHint => '目标目录已存在同名文件，是否覆盖原文件？';
 
   @override

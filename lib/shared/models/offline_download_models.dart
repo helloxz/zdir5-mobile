@@ -144,6 +144,31 @@ class OfflineDownloadTask {
 
   bool get hasCopyableSource => sourceUrl.trim().isNotEmpty;
 
+  /// Directory to open in the built-in file browser for "Open location".
+  ///
+  /// Completed tasks prefer the parent directory of the first saved path,
+  /// matching the web admin behavior; tasks without saved paths fall back to
+  /// [targetPath].
+  String get revealDirectory {
+    final first = _cleanRelativePath(
+      savedPaths.isEmpty ? '' : savedPaths.first,
+    );
+    if (first.isEmpty) return _cleanRelativePath(targetPath);
+    final slash = first.lastIndexOf('/');
+    return slash < 0 ? '' : first.substring(0, slash);
+  }
+
+  /// Entry name to highlight for "Open location", or `null` when only the
+  /// destination directory is known.
+  String? get revealEntryName {
+    if (savedPaths.isEmpty) return null;
+    final first = _cleanRelativePath(savedPaths.first);
+    if (first.isEmpty) return null;
+    final slash = first.lastIndexOf('/');
+    final name = slash < 0 ? first : first.substring(slash + 1);
+    return name.isEmpty ? null : name;
+  }
+
   factory OfflineDownloadTask.fromJson(Map<String, dynamic> json) {
     final finishedRaw = json['finished_at'] as String?;
     return OfflineDownloadTask(
@@ -222,4 +247,15 @@ abstract final class DownloadLinkDetector {
     if (trimmed.contains('/') || trimmed.contains('\\')) return false;
     return true;
   }
+}
+
+String _cleanRelativePath(String raw) {
+  var value = raw.trim();
+  while (value.startsWith('/')) {
+    value = value.substring(1);
+  }
+  while (value.endsWith('/')) {
+    value = value.substring(0, value.length - 1);
+  }
+  return value;
 }

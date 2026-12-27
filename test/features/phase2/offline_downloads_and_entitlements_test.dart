@@ -317,6 +317,55 @@ void main() {
       expect(adminContainer.read(entitlementsControllerProvider).isPro, isTrue);
     });
 
+    test('revealDirectory and revealEntryName derive saved path locations', () {
+      OfflineDownloadTask task({
+        required List<String> savedPaths,
+        String targetPath = 'downloads',
+      }) {
+        return OfflineDownloadTask(
+          gid: 'gid_reveal',
+          name: 'file.iso',
+          source: 'https://example.com/file.iso',
+          sourceUrl: 'https://example.com/file.iso',
+          sourceKind: 'uri',
+          status: OfflineDownloadStatus.completed,
+          storageId: 1,
+          targetPath: targetPath,
+          savedPaths: savedPaths,
+          totalBytes: 100,
+          completedBytes: 100,
+          downloadSpeed: 0,
+          uploadSpeed: 0,
+          connections: 0,
+          errorCode: '',
+          errorKey: '',
+          createdAt: DateTime(2026, 12, 27),
+        );
+      }
+
+      final nested = task(savedPaths: ['downloads/sub/file.iso']);
+      expect(nested.revealDirectory, 'downloads/sub');
+      expect(nested.revealEntryName, 'file.iso');
+
+      final topLevel = task(savedPaths: ['/downloads/archive.zip/']);
+      expect(topLevel.revealDirectory, 'downloads');
+      expect(topLevel.revealEntryName, 'archive.zip');
+
+      final rootLevel = task(savedPaths: ['single.mp4']);
+      expect(rootLevel.revealDirectory, '');
+      expect(rootLevel.revealEntryName, 'single.mp4');
+
+      final multiple = task(
+        savedPaths: ['downloads/first.bin', 'downloads/second.bin'],
+      );
+      expect(multiple.revealDirectory, 'downloads');
+      expect(multiple.revealEntryName, 'first.bin');
+
+      final noSaved = task(savedPaths: const [], targetPath: '/downloads/');
+      expect(noSaved.revealDirectory, 'downloads');
+      expect(noSaved.revealEntryName, isNull);
+    });
+
     test('BackendErrorMapper translates offline download error keys', () {
       const zh = Locale('zh');
       const en = Locale('en');

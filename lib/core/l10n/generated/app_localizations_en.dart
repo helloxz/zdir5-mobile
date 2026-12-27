@@ -857,6 +857,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get transfersActionShare => 'Share';
 
   @override
+  String get filesOpenLocationAction => 'Open location';
+
+  @override
+  String get filesRevealStorageUnavailable =>
+      'The storage is unavailable or has been removed, so the location could not be opened.';
+
+  @override
+  String get filesRevealDirectoryUnavailable =>
+      'Could not open the target folder. Please try again.';
+
+  @override
+  String filesRevealNotFound(String name) {
+    return 'Opened the folder, but \"$name\" was not found. It may have been moved, deleted, or beyond the automatic search range.';
+  }
+
+  @override
   String get transfersConflictHint =>
       'A file with this name already exists on the server. Overwrite it?';
 
