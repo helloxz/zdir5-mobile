@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @filesActionDirectLink.
   ///
   /// In en, this message translates to:
-  /// **'24h Direct Link'**
+  /// **'Temporary Link'**
   String get filesActionDirectLink;
 
   /// No description provided for @filesActionSelect.
@@ -1133,7 +1133,7 @@ abstract class AppLocalizations {
   /// No description provided for @filesDirectLinkTitle.
   ///
   /// In en, this message translates to:
-  /// **'24-Hour Temporary Link'**
+  /// **'Temporary Link'**
   String get filesDirectLinkTitle;
 
   /// No description provided for @filesDirectLinkExpires.
@@ -2756,10 +2756,22 @@ abstract class AppLocalizations {
   /// **'Save Folder'**
   String get offlineTargetDirLabel;
 
+  /// No description provided for @offlineTargetRootOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage root / (whole storage)'**
+  String get offlineTargetRootOption;
+
+  /// No description provided for @offlineRootUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This server version does not support saving to the storage root. Upgrade Zdir5 or choose a top-level folder.'**
+  String get offlineRootUnsupported;
+
   /// No description provided for @offlineNoTargetDir.
   ///
   /// In en, this message translates to:
-  /// **'No top-level folder is available in this local storage. Create a folder in Files first.'**
+  /// **'Invalid save folder. Choose a top-level folder or the storage root.'**
   String get offlineNoTargetDir;
 
   /// No description provided for @offlineNoTargetDirShort.

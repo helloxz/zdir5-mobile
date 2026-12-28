@@ -495,7 +495,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesActionCompress => 'Compress ZIP';
 
   @override
-  String get filesActionDirectLink => '24h Direct Link';
+  String get filesActionDirectLink => 'Temporary Link';
 
   @override
   String get filesActionSelect => 'Select';
@@ -582,7 +582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get filesDirectLinkTitle => '24-Hour Temporary Link';
+  String get filesDirectLinkTitle => 'Temporary Link';
 
   @override
   String filesDirectLinkExpires(String time) {
@@ -1510,8 +1510,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlineTargetDirLabel => 'Save Folder';
 
   @override
+  String get offlineTargetRootOption => 'Storage root / (whole storage)';
+
+  @override
+  String get offlineRootUnsupported =>
+      'This server version does not support saving to the storage root. Upgrade Zdir5 or choose a top-level folder.';
+
+  @override
   String get offlineNoTargetDir =>
-      'No top-level folder is available in this local storage. Create a folder in Files first.';
+      'Invalid save folder. Choose a top-level folder or the storage root.';
 
   @override
   String get offlineNoTargetDirShort => 'No folders';

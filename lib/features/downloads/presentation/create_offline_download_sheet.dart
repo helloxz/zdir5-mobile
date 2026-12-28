@@ -25,8 +25,8 @@ enum _DownloadSourceMode { uri, torrent }
 /// HTTP/HTTPS/FTP/Magnet link or a `.torrent` file (≤ 512 KiB).
 ///
 /// Presents a compact two-column dropdown row for choosing an enabled `local`
-/// storage and one of its existing top-level directories (always including
-/// `downloads` on the default local storage).
+/// storage and either its storage root or one of its existing top-level
+/// directories (always including `downloads` on the default local storage).
 class CreateOfflineDownloadSheet extends ConsumerStatefulWidget {
   const CreateOfflineDownloadSheet({
     super.key,
@@ -170,14 +170,15 @@ class _CreateOfflineDownloadSheetState
       }.toList()
         ..sort();
 
+      // Empty string is the storage root option; keep it first.
       final initialDir = names.isEmpty
-          ? null
+          ? ''
           : (storage.isDefault && names.contains('downloads')
               ? 'downloads'
               : names.first);
 
       setState(() {
-        _rootDirs = names;
+        _rootDirs = ['', ...names];
         _selectedDir = initialDir;
         _loadingDirs = false;
       });
@@ -185,8 +186,8 @@ class _CreateOfflineDownloadSheetState
       if (!mounted || token != _dirLoadToken) return;
       final fallback = storage.isDefault ? const ['downloads'] : const <String>[];
       setState(() {
-        _rootDirs = fallback;
-        _selectedDir = fallback.isNotEmpty ? fallback.first : null;
+        _rootDirs = ['', ...fallback];
+        _selectedDir = fallback.isNotEmpty ? fallback.first : '';
         _loadingDirs = false;
       });
     }
@@ -230,11 +231,13 @@ class _CreateOfflineDownloadSheetState
       return;
     }
 
-    final targetDir = _selectedDir?.trim() ?? '';
-    if (!DownloadLinkDetector.isValidTopLevelTarget(targetDir)) {
+    final selectedDir = _selectedDir;
+    if (selectedDir == null ||
+        !DownloadLinkDetector.isValidTarget(selectedDir)) {
       setState(() => _errorText = l10n.offlineNoTargetDir);
       return;
     }
+    final targetDir = selectedDir.trim();
 
     String source = '';
     String torrentBase64 = '';
@@ -271,10 +274,15 @@ class _CreateOfflineDownloadSheetState
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _errorText = BackendErrorMapper.translate(
-          err.errorKey,
-          Localizations.localeOf(context),
-        );
+        // Older Zdir5 servers reject an empty target_path with
+        // validation.download_target; show an actionable upgrade hint instead.
+        _errorText = targetDir.isEmpty &&
+                err.errorKey == 'validation.download_target'
+            ? l10n.offlineRootUnsupported
+            : BackendErrorMapper.translate(
+                err.errorKey,
+                Localizations.localeOf(context),
+              );
       });
     } catch (_) {
       if (!mounted) return;
@@ -499,7 +507,9 @@ class _CreateOfflineDownloadSheetState
                             DropdownMenuItem<String>(
                               value: dir,
                               child: Text(
-                                dir,
+                                dir.isEmpty
+                                    ? l10n.offlineTargetRootOption
+                                    : dir,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),

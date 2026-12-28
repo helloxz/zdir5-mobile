@@ -480,7 +480,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filesActionCompress => '压缩为 ZIP';
 
   @override
-  String get filesActionDirectLink => '24h 临时直链';
+  String get filesActionDirectLink => '临时直链';
 
   @override
   String get filesActionSelect => '多选';
@@ -563,7 +563,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get filesDirectLinkTitle => '24 小时临时直链';
+  String get filesDirectLinkTitle => '临时直链';
 
   @override
   String filesDirectLinkExpires(String time) {
@@ -574,7 +574,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filesDirectLinkCopy => '复制直链';
 
   @override
-  String get filesDirectLinkCopied => '已复制 24 小时临时直链';
+  String get filesDirectLinkCopied => '已复制临时直链';
 
   @override
   String get filesCompressBatchTitle => '批量压缩为 ZIP';
@@ -1448,7 +1448,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlineTargetDirLabel => '保存目录';
 
   @override
-  String get offlineNoTargetDir => '当前本地存储根目录下没有可选的一级目录，请先在文件管理中创建目录。';
+  String get offlineTargetRootOption => '根目录 /（整个存储）';
+
+  @override
+  String get offlineRootUnsupported => '当前服务端版本不支持保存到存储根目录，请升级 Zdir5 或选择一级目录。';
+
+  @override
+  String get offlineNoTargetDir => '保存目录无效，请选择本地存储的一级目录或根目录。';
 
   @override
   String get offlineNoTargetDirShort => '暂无目录';

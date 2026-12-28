@@ -42,7 +42,7 @@ import 'widgets/file_thumbnail_badge.dart';
 /// - Breadcrumb navigation with auto-scroll and right-swipe back-to-parent
 /// - Cursor-paginated Sliver list & grid views with lazy disk-cached thumbnails
 /// - Full M3 file operations (create, rename, copy/move clipboard, batch ops,
-///   archive extract/compress with live task polling, and 24h direct links)
+///   archive extract/compress with live task polling, and temporary direct links)
 /// - Tablet landscape Master-Detail dual-pane layout
 class FilesPage extends ConsumerStatefulWidget {
   const FilesPage({super.key});

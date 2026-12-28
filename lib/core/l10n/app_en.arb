@@ -216,7 +216,7 @@
   "filesActionDelete": "Delete",
   "filesActionExtract": "Extract Here",
   "filesActionCompress": "Compress ZIP",
-  "filesActionDirectLink": "24h Direct Link",
+  "filesActionDirectLink": "Temporary Link",
   "filesActionSelect": "Select",
   "filesRenameTitle": "Rename",
   "filesRenamedSuccess": "Renamed to \"{name}\"",
@@ -297,7 +297,7 @@
       }
     }
   },
-  "filesDirectLinkTitle": "24-Hour Temporary Link",
+  "filesDirectLinkTitle": "Temporary Link",
   "filesDirectLinkExpires": "Expires at {time}",
   "@filesDirectLinkExpires": {
     "placeholders": {
@@ -821,7 +821,9 @@
   "offlineNoLocalStorage": "No enabled local storage found. Offline downloads require a local storage.",
   "offlineNoLocalStorageShort": "No storage",
   "offlineTargetDirLabel": "Save Folder",
-  "offlineNoTargetDir": "No top-level folder is available in this local storage. Create a folder in Files first.",
+  "offlineTargetRootOption": "Storage root / (whole storage)",
+  "offlineRootUnsupported": "This server version does not support saving to the storage root. Upgrade Zdir5 or choose a top-level folder.",
+  "offlineNoTargetDir": "Invalid save folder. Choose a top-level folder or the storage root.",
   "offlineNoTargetDirShort": "No folders",
   "settingsBiometricLockTitle": "Biometric App Lock",
   "biometricModeOff": "Off",

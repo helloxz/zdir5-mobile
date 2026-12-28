@@ -397,7 +397,7 @@ class FileDetailPanel extends StatelessWidget {
 
         SizedBox(height: compact ? 12 : 14),
 
-        // Primary CTA: Open Folder, Native Preview, or 24h Temporary Direct Link
+        // Primary CTA: Open Folder, Native Preview, or Temporary Direct Link
         if (entry.isDir && effectiveOpenFolder != null)
           FilledButton.icon(
             onPressed: effectiveOpenFolder,

@@ -68,7 +68,8 @@ class OfflineDownloadsRepository {
   /// Creates an offline download task from either a URI/magnet [source] or a
   /// Base64-encoded `.torrent` payload [torrentBase64].
   ///
-  /// [storageId] must refer to a local storage and [targetPath] must be a
+  /// [storageId] must refer to a local storage. [targetPath] may be an empty
+  /// string to target the storage root (`/`), otherwise it must be a
   /// single-segment top-level directory name.
   Future<OfflineDownloadTask> createTask({
     required Server server,

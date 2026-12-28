@@ -59,7 +59,7 @@
 - **可见权限**：仅管理员，受 Pro 权益约束。
 - **核心接口**：
   - 引擎状态与控制：`GET /api/v1/downloads/engine`、`POST /downloads/engine/start`、`POST /downloads/engine/stop`
-  - 任务管理：`GET /api/v1/downloads/tasks`、`POST /downloads/tasks`（支持 HTTP/HTTPS、磁力链接 Magnet、上传 `.torrent` 种子文件，支持选择目标存储与保存目录）、`POST /downloads/tasks/{gid}/pause|resume|retry`、`DELETE /downloads/tasks/{gid}`
+  - 任务管理：`GET /api/v1/downloads/tasks`、`POST /downloads/tasks`（支持 HTTP/HTTPS、磁力链接 Magnet、上传 `.torrent` 种子文件，支持选择本地存储与保存目录：存储根目录 `/` 或一级目录；旧版服务端不支持根目录时提示升级）、`POST /downloads/tasks/{gid}/pause|resume|retry`、`DELETE /downloads/tasks/{gid}`
 - **移动端交互优化**：
   - 页面活跃时按 3–5 秒静默轮询进行中任务进度，离开页面或切后台立即停止轮询以省电省流量。
   - 支持从剪贴板智能识别 `magnet:?` / 下载链接并一键填充新建任务。

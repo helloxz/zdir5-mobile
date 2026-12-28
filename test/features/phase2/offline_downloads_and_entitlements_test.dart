@@ -213,10 +213,11 @@ void main() {
       expect(DownloadLinkDetector.extractLink('just plain text'), isNull);
       expect(DownloadLinkDetector.extractLink(''), isNull);
 
-      expect(DownloadLinkDetector.isValidTopLevelTarget('downloads'), isTrue);
-      expect(DownloadLinkDetector.isValidTopLevelTarget('a/b'), isFalse);
-      expect(DownloadLinkDetector.isValidTopLevelTarget('..'), isFalse);
-      expect(DownloadLinkDetector.isValidTopLevelTarget(''), isFalse);
+      expect(DownloadLinkDetector.isValidTarget('downloads'), isTrue);
+      expect(DownloadLinkDetector.isValidTarget(''), isTrue);
+      expect(DownloadLinkDetector.isValidTarget('a/b'), isFalse);
+      expect(DownloadLinkDetector.isValidTarget('/'), isFalse);
+      expect(DownloadLinkDetector.isValidTarget('..'), isFalse);
     });
 
     test('admin can poll, toggle engine, create, pause, and delete tasks',

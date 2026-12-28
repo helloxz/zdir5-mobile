@@ -238,11 +238,13 @@ abstract final class DownloadLinkDetector {
     return null;
   }
 
-  /// Validates a top-level local target folder name (non-empty, no slashes,
-  /// no parent traversal).
-  static bool isValidTopLevelTarget(String raw) {
+  /// Validates an offline download target on a local storage.
+  ///
+  /// An empty string targets the storage root (`/`). Any non-empty value must
+  /// be a single top-level folder name (no slashes, no parent traversal).
+  static bool isValidTarget(String raw) {
     final trimmed = raw.trim();
-    if (trimmed.isEmpty) return false;
+    if (trimmed.isEmpty) return true;
     if (trimmed == '.' || trimmed == '..') return false;
     if (trimmed.contains('/') || trimmed.contains('\\')) return false;
     return true;
