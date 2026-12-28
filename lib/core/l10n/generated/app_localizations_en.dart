@@ -212,6 +212,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsServers => 'Server Connections';
 
   @override
+  String get settingsPrivacy => 'Privacy';
+
+  @override
+  String get settingsTelemetryTitle => 'Anonymous usage statistics';
+
+  @override
+  String get settingsTelemetrySubtitle =>
+      'Reports app version, OS version, and a random install ID at most once per day. No account, server, or file data is included.';
+
+  @override
   String get settingsCurrentServer => 'Current Server';
 
   @override

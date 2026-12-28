@@ -198,6 +198,7 @@ lib/
 - **管理员 — 回收站**：`GET /api/v1/trash`、`POST /trash/{id}/restore`、`DELETE /trash/{id}`、`POST /trash/batch-restore`、`POST /trash/batch-delete`、`POST /trash/empty`。
 - **普通用户 — 账号与 WebDAV**：`GET/PATCH /api/v1/account/webdav` + 密码修改 `POST /api/v1/auth/password`。
 - **通用设置**：修改密码、多站点切换与退出登录（`POST /api/v1/auth/logout`，退出前中止活跃传输并清理内存态）、主题与语言切换、缩略图与临时缓存统计及一键清理。
+- **匿名使用统计**：默认开启，设置页「隐私」区块提供开关（管理员与普通用户均可见）；仅 Release 构建生效，`SharedPreferences` 保存 `pref_telemetry_enabled`（默认开启）、`pref_telemetry_install_id`（UUID v4，首次真正上报生成）、`pref_telemetry_last_attempt_day`（Asia/Shanghai 自然日）与 `pref_telemetry_last_status`，不新增数据库迁移；冷启动与回前台时按自然日检查，发送前先持久化当天标记，每天最多一个上报周期，向固定地址 `https://stats.node.mba/v1/collect` 上报 `product_id=zdir5-mobile`、`app_version`、`os`（`ios`/`android`）、`os_version`（清洗为纯版本号）、`arch`（规范化）、`install_id` 与 `client_ts`（UTC RFC3339），不包含账号、站点、服务器或文件信息；独立 Dio 客户端不带 Cookie/CSRF 且禁止重定向，连接/发送/接收各 10 秒超时，仅网络错误/超时/5xx/非法响应时等待 10 秒重试一次（重试前复查开关），400/404/413/429 不重试，失败静默不写日志；关闭开关后停止后续上报并取消等待中的重试。
 
 ---
 

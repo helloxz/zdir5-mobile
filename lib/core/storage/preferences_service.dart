@@ -53,7 +53,8 @@ enum BiometricLockMode {
 /// Lightweight key-value preference store backed by [SharedPreferences].
 ///
 /// Only stores non-sensitive UI/navigation preferences (theme, language,
-/// active server ID, view mode, and sort defaults).
+/// active server ID, view mode, sort defaults) and anonymous telemetry state
+/// (opt-out flag, random install ID, last attempt day/status).
 class PreferencesService {
   PreferencesService(this._prefs);
 
@@ -75,6 +76,11 @@ class PreferencesService {
   static const String _lastShareStoragePrefix = 'pref_last_share_storage_';
   static const String _lastShareDirPrefix = 'pref_last_share_dir_';
   static const String _lastShareVaultDirPrefix = 'pref_last_share_vault_dir_';
+  static const String _telemetryEnabledKey = 'pref_telemetry_enabled';
+  static const String _telemetryInstallIdKey = 'pref_telemetry_install_id';
+  static const String _telemetryLastAttemptDayKey =
+      'pref_telemetry_last_attempt_day';
+  static const String _telemetryLastStatusKey = 'pref_telemetry_last_status';
   static const List<double> _supportedPlaybackSpeeds = [
     0.5,
     0.75,
@@ -255,4 +261,34 @@ class PreferencesService {
   /// Saves the last chosen Vault folder for Share-To-Zdir5 on [serverId].
   Future<void> setLastShareVaultDirectory(int serverId, String directory) =>
       _prefs.setString('$_lastShareVaultDirPrefix$serverId', directory);
+
+  /// Reads whether anonymous usage telemetry is enabled, defaulting to `true`.
+  bool getTelemetryEnabled() => _prefs.getBool(_telemetryEnabledKey) ?? true;
+
+  /// Persists the user's anonymous telemetry preference.
+  Future<bool> setTelemetryEnabled(bool enabled) =>
+      _prefs.setBool(_telemetryEnabledKey, enabled);
+
+  /// Reads the persisted anonymous install ID, or `null` before first report.
+  String? getTelemetryInstallId() => _prefs.getString(_telemetryInstallIdKey);
+
+  /// Persists the anonymous install ID generated on the first report.
+  Future<bool> setTelemetryInstallId(String value) =>
+      _prefs.setString(_telemetryInstallIdKey, value);
+
+  /// Reads the Asia/Shanghai natural day (`yyyy-MM-dd`) of the last attempt.
+  String? getTelemetryLastAttemptDay() =>
+      _prefs.getString(_telemetryLastAttemptDayKey);
+
+  /// Persists the natural day of the last telemetry report attempt.
+  Future<bool> setTelemetryLastAttemptDay(String day) =>
+      _prefs.setString(_telemetryLastAttemptDayKey, day);
+
+  /// Reads the outcome of the last telemetry attempt for diagnostics/tests.
+  String? getTelemetryLastStatus() =>
+      _prefs.getString(_telemetryLastStatusKey);
+
+  /// Persists the outcome of the last telemetry attempt.
+  Future<bool> setTelemetryLastStatus(String status) =>
+      _prefs.setString(_telemetryLastStatusKey, status);
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -25,6 +27,7 @@ import '../network/zdir_api_client.dart';
 import '../security/biometric_auth_service.dart';
 import '../storage/preferences_service.dart';
 import '../storage/secure_storage_service.dart';
+import '../telemetry/telemetry_service.dart';
 
 /// Must be overridden at application startup with an initialized [SharedPreferences].
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -40,6 +43,36 @@ final preferencesServiceProvider = Provider<PreferencesService>((ref) {
 final secureStorageServiceProvider = Provider<SecureStorageService>((ref) {
   return SecureStorageService(PlatformSecureKeyValueStore());
 });
+
+/// Anonymous, opt-out daily usage telemetry service.
+final telemetryServiceProvider = Provider<TelemetryService>((ref) {
+  final service = TelemetryService(ref.watch(preferencesServiceProvider));
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Manages and persists the anonymous usage telemetry preference.
+class TelemetryEnabledNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    return ref.watch(preferencesServiceProvider).getTelemetryEnabled();
+  }
+
+  /// Persists the opt-in/opt-out choice and checks for a due report when
+  /// re-enabled; disabling immediately prevents pending retries.
+  Future<void> setEnabled(bool enabled) async {
+    await ref.read(preferencesServiceProvider).setTelemetryEnabled(enabled);
+    state = enabled;
+    if (enabled) {
+      unawaited(ref.read(telemetryServiceProvider).checkAndReport());
+    }
+  }
+}
+
+final telemetryEnabledProvider =
+    NotifierProvider<TelemetryEnabledNotifier, bool>(
+  TelemetryEnabledNotifier.new,
+);
 
 /// Local Drift SQLite database provider.
 final appDatabaseProvider = Provider<AppDatabase>((ref) {

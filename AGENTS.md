@@ -36,7 +36,7 @@
 - **核心框架**：Flutter（Stable）+ `flutter_riverpod`（状态管理）+ `go_router`（路由与权限守卫）+ `dio` + `cookie_jar`（网络与会话）+ `flutter_localizations`（ARB 双语）
 - **本地存储三层架构**：
   1. `flutter_secure_storage`：按 `serverId` 隔离存储 `zdir_session` Cookie、CSRF 等敏感凭据。
-  2. `shared_preferences`：主题模式、语言、当前活跃站点 ID、列表/网格视图与排序偏好。
+  2. `shared_preferences`：主题模式、语言、当前活跃站点 ID、列表/网格视图与排序偏好，以及匿名使用统计开关、随机安装 ID 与最近上报日期/状态（不含敏感凭据）。
   3. `drift`（SQLite）：多服务器配置（`servers`）、上传/下载断点续传队列（`transfer_tasks`）、最近浏览与搜索历史。
 
 ---

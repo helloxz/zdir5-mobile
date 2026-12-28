@@ -244,6 +244,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final biometricMode = ref.watch(
       appLockControllerProvider.select((s) => s.mode),
     );
+    final telemetryEnabled = ref.watch(telemetryEnabledProvider);
     final rawVersion = ref.watch(appVersionProvider).valueOrNull?.trim();
 
     final user = authState.user;
@@ -492,6 +493,31 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
               ),
 
+              // Privacy
+              const SizedBox(height: 20),
+              Padding(
+                padding: const EdgeInsets.only(left: 6, bottom: 8),
+                child: Text(
+                  l10n.settingsPrivacy,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.inkSecondary,
+                  ),
+                ),
+              ),
+              CloudAirCard(
+                child: _SettingsSwitchRow(
+                  icon: LucideIcons.shield,
+                  title: l10n.settingsTelemetryTitle,
+                  subtitle: l10n.settingsTelemetrySubtitle,
+                  value: telemetryEnabled,
+                  onChanged: (enabled) => ref
+                      .read(telemetryEnabledProvider.notifier)
+                      .setEnabled(enabled),
+                ),
+              ),
+
               const SizedBox(height: 24),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -575,6 +601,65 @@ class _SettingsRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SettingsSwitchRow extends StatelessWidget {
+  const _SettingsSwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: tokens.inkSecondary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: tokens.ink,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.35,
+                    color: tokens.inkSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            value: value,
+            onChanged: onChanged,
+          ),
+        ],
       ),
     );
   }

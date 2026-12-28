@@ -488,6 +488,24 @@ abstract class AppLocalizations {
   /// **'Server Connections'**
   String get settingsServers;
 
+  /// No description provided for @settingsPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get settingsPrivacy;
+
+  /// No description provided for @settingsTelemetryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous usage statistics'**
+  String get settingsTelemetryTitle;
+
+  /// No description provided for @settingsTelemetrySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports app version, OS version, and a random install ID at most once per day. No account, server, or file data is included.'**
+  String get settingsTelemetrySubtitle;
+
   /// No description provided for @settingsCurrentServer.
   ///
   /// In en, this message translates to:

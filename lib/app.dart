@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart'
     show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -16,11 +18,43 @@ import 'shared/widgets/app_lock_gate.dart';
 
 /// Root Flutter widget configuring Cloud Air themes, bilingual localization,
 /// and the role-guarded [GoRouter].
-class Zdir5App extends ConsumerWidget {
+///
+/// Also triggers the daily anonymous telemetry check after the first frame and
+/// whenever the app returns to the foreground; no background scheduler is used.
+class Zdir5App extends ConsumerStatefulWidget {
   const Zdir5App({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<Zdir5App> createState() => _Zdir5AppState();
+}
+
+class _Zdir5AppState extends ConsumerState<Zdir5App>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(telemetryServiceProvider).checkAndReport());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(telemetryServiceProvider).checkAndReport());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
     final localePref = ref.watch(localePreferenceProvider);

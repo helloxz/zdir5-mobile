@@ -38,6 +38,31 @@ void main() {
     });
   });
 
+  group('PreferencesService telemetry preferences', () {
+    test('defaults telemetry to enabled and persists opt-out', () async {
+      SharedPreferences.setMockInitialValues({});
+      final first = PreferencesService(await SharedPreferences.getInstance());
+      expect(first.getTelemetryEnabled(), isTrue);
+      expect(first.getTelemetryInstallId(), isNull);
+      expect(first.getTelemetryLastAttemptDay(), isNull);
+      expect(first.getTelemetryLastStatus(), isNull);
+
+      await first.setTelemetryEnabled(false);
+      await first.setTelemetryInstallId('11111111-1111-4111-8111-111111111111');
+      await first.setTelemetryLastAttemptDay('2026-12-28');
+      await first.setTelemetryLastStatus('ok');
+
+      final second = PreferencesService(await SharedPreferences.getInstance());
+      expect(second.getTelemetryEnabled(), isFalse);
+      expect(
+        second.getTelemetryInstallId(),
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(second.getTelemetryLastAttemptDay(), '2026-12-28');
+      expect(second.getTelemetryLastStatus(), 'ok');
+    });
+  });
+
   group('PreferencesService audio playback preferences', () {
     test('defaults audio speed to 1.0 and volume to 100', () async {
       SharedPreferences.setMockInitialValues({});
