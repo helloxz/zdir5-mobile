@@ -1,6 +1,5 @@
 package pro.zdir.mobile
 
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -28,10 +27,9 @@ import java.util.concurrent.Executors
  * Because [AudioServiceFragmentActivity] supplies a cached [FlutterEngine] via
  * `getCachedEngineId()`, Flutter intentionally skips `configureFlutterEngine()`.
  * Therefore the share channel and engine-scoped readiness state are attached
- * when [AudioServiceFragmentActivity] resolves its cached engine during
- * [getCachedEngineId] / [provideFlutterEngine] (after `super.onCreate` switches
- * the launch theme cleanly, except when restoring a saved `FlutterFragment`
- * across process death).
+ * directly to [AudioServicePlugin.getFlutterEngine] right after
+ * `super.onCreate` (without touching `FlutterFragment.getFlutterEngine()`,
+ * whose delegate is still null until the async FragmentTransaction attaches).
  */
 class MainActivity : AudioServiceFragmentActivity() {
     companion object {
@@ -88,31 +86,16 @@ class MainActivity : AudioServiceFragmentActivity() {
         }
     }
 
-    override fun getCachedEngineId(): String? {
-        val engineId = super.getCachedEngineId()
-        ensureShareChannel(AudioServicePlugin.getFlutterEngine(this))
-        return engineId
-    }
-
-    override fun provideFlutterEngine(context: Context): FlutterEngine? {
-        val engine = super.provideFlutterEngine(context)
-        if (engine != null) {
-            ensureShareChannel(engine)
-        }
-        return engine
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        // When Android restores a saved FlutterFragment after process death,
-        // pre-warm the cached engine before FragmentActivity restores it so
-        // FlutterFragment never throws on a missing cached engine ID. On fresh
-        // launches, let super.onCreate switch LaunchTheme -> NormalTheme first
-        // and create/bind the engine via getCachedEngineId() in normal order.
-        if (savedInstanceState != null) {
-            ensureShareChannel(AudioServicePlugin.getFlutterEngine(applicationContext))
-        }
+        // AudioServiceFragmentActivity.onCreate() already provisions the cached
+        // engine before FlutterFragmentActivity.onCreate(). Attach the share
+        // MethodChannel via AudioServicePlugin.getFlutterEngine(this) right
+        // after super.onCreate — never via `flutterEngine` (`FlutterFragment`
+        // is committed asynchronously, so its delegate is still null here).
+        // Because Dart channel callbacks execute on the main Looper, binding
+        // here before onCreate returns is race-free.
         super.onCreate(savedInstanceState)
-        flutterEngine?.let { ensureShareChannel(it) }
+        ensureShareChannel(AudioServicePlugin.getFlutterEngine(this))
         handleIncomingIntent(intent)
     }
 
