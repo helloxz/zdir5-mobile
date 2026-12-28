@@ -219,7 +219,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsTelemetrySubtitle =>
-      'Reports app version, OS version, and a random install ID at most once per day. No account, server, or file data is included.';
+      'When enabled, reports app version, OS version, and a random install ID. No account, server, or file data is included.';
 
   @override
   String get settingsCurrentServer => 'Current Server';

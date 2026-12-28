@@ -21,6 +21,16 @@ abstract final class AppConstants {
   /// Header required on every state-changing request for cookie sessions.
   static const String csrfHeaderName = 'X-CSRF-Token';
 
+  /// Stable product token prefix for the app's custom `User-Agent` header.
+  ///
+  /// The Zdir5 backend matches this prefix (case-insensitive) to identify the
+  /// official mobile client and grant longer-lived sessions. Keep it in sync
+  /// with the server contract before changing it.
+  static const String userAgentPrefix = 'ZdirMobile/';
+
+  /// Fallback `User-Agent` used before startup resolution or in unit tests.
+  static const String fallbackUserAgent = '${userAgentPrefix}0 (unknown)';
+
   /// Maximum single-request multipart upload size (5 MiB). Larger files use chunked uploads.
   static const int singleUploadLimitBytes = 5 * 1024 * 1024;
 

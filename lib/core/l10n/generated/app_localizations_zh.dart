@@ -215,7 +215,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsTelemetrySubtitle =>
-      '每天最多上报一次应用版本、系统版本与随机安装标识，不包含账号、服务器或文件信息';
+      '启用后会上报应用版本、系统版本与随机安装标识，不包含账号、服务器或文件信息';
 
   @override
   String get settingsCurrentServer => '当前服务器';

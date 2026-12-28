@@ -503,7 +503,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTelemetrySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Reports app version, OS version, and a random install ID at most once per day. No account, server, or file data is included.'**
+  /// **'When enabled, reports app version, OS version, and a random install ID. No account, server, or file data is included.'**
   String get settingsTelemetrySubtitle;
 
   /// No description provided for @settingsCurrentServer.

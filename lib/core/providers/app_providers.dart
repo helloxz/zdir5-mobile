@@ -21,6 +21,7 @@ import '../../features/transfers/data/transfer_repository.dart';
 import '../../features/trash/data/trash_repository.dart';
 import '../../features/vault/data/vault_cache_service.dart';
 import '../../features/vault/data/vault_repository.dart';
+import '../config/app_constants.dart';
 import '../database/app_database.dart';
 import '../entitlements/entitlements_repository.dart';
 import '../network/zdir_api_client.dart';
@@ -81,9 +82,20 @@ final appDatabaseProvider = Provider<AppDatabase>((ref) {
   return db;
 });
 
+/// Custom `User-Agent` attached to every Zdir API request.
+///
+/// Overridden in `main()` with the value resolved from the installed package
+/// metadata; unit tests that do not override it receive a stable fallback.
+final appUserAgentProvider = Provider<String>((ref) {
+  return AppConstants.fallbackUserAgent;
+});
+
 /// Factory for creating server-scoped [ZdirApiClient] instances.
 final apiClientFactoryProvider = Provider<ZdirApiClientFactory>((ref) {
-  final factory = ZdirApiClientFactory(ref.watch(secureStorageServiceProvider));
+  final factory = ZdirApiClientFactory(
+    ref.watch(secureStorageServiceProvider),
+    userAgent: ref.watch(appUserAgentProvider),
+  );
   ref.onDispose(factory.close);
   return factory;
 });

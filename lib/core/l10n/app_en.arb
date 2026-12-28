@@ -74,7 +74,7 @@
   "settingsServers": "Server Connections",
   "settingsPrivacy": "Privacy",
   "settingsTelemetryTitle": "Anonymous usage statistics",
-  "settingsTelemetrySubtitle": "Reports app version, OS version, and a random install ID at most once per day. No account, server, or file data is included.",
+  "settingsTelemetrySubtitle": "When enabled, reports app version, OS version, and a random install ID. No account, server, or file data is included.",
   "settingsCurrentServer": "Current Server",
   "settingsSwitchServer": "Switch",
   "settingsAccountSection": "Account",

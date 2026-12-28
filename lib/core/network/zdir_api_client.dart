@@ -13,6 +13,7 @@ import '../storage/secure_storage_service.dart';
 ///
 /// Responsibilities:
 /// - Applies [AuthStrategy] (session cookies + CSRF or reserved Bearer token)
+/// - Sends the Zdir Mobile `User-Agent` on every request
 /// - Enforces strict system TLS certificate validation for HTTPS
 /// - Parses unified `{code, msg, data}` envelopes into typed models or [ApiException]
 /// - Never logs credentials, cookies, passwords, or CSRF tokens
@@ -22,23 +23,30 @@ class ZdirApiClient {
     required this.authStrategy,
     Dio? dio,
     HttpClientAdapter? httpClientAdapter,
+    String userAgent = AppConstants.fallbackUserAgent,
     this._onUnauthorized,
-  }) : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: _apiBaseUrl(baseUrl),
-                connectTimeout: AppConstants.connectTimeout,
-                sendTimeout: AppConstants.sendTimeout,
-                receiveTimeout: AppConstants.receiveTimeout,
-                headers: const {
-                  HttpHeaders.acceptHeader: 'application/json',
-                },
-                responseType: ResponseType.json,
-              ),
-            ) {
+  }) : _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: _apiBaseUrl(baseUrl),
+               connectTimeout: AppConstants.connectTimeout,
+               sendTimeout: AppConstants.sendTimeout,
+               receiveTimeout: AppConstants.receiveTimeout,
+               headers: {
+                 HttpHeaders.acceptHeader: 'application/json',
+                 HttpHeaders.userAgentHeader: userAgent,
+               },
+               responseType: ResponseType.json,
+             ),
+           ) {
     if (dio == null && httpClientAdapter != null) {
       _dio.httpClientAdapter = httpClientAdapter;
     }
+    _dio.options.headers.putIfAbsent(
+      HttpHeaders.userAgentHeader,
+      () => userAgent,
+    );
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -270,10 +278,14 @@ class ZdirApiClientFactory {
   ZdirApiClientFactory(
     this._secureStorage, {
     HttpClientAdapter? httpClientAdapter,
+    this.userAgent = AppConstants.fallbackUserAgent,
   }) : _sharedAdapter = httpClientAdapter ?? IOHttpClientAdapter();
 
   final SecureStorageService _secureStorage;
   final HttpClientAdapter _sharedAdapter;
+
+  /// Custom `User-Agent` applied to every client created by this factory.
+  final String userAgent;
 
   /// Creates an unauthenticated client for testing connectivity to [baseUrl].
   ZdirApiClient createProbeClient(String baseUrl) {
@@ -281,6 +293,7 @@ class ZdirApiClientFactory {
       baseUrl: baseUrl,
       authStrategy: const NoOpAuthStrategy(),
       httpClientAdapter: _sharedAdapter,
+      userAgent: userAgent,
     );
   }
 
@@ -297,6 +310,7 @@ class ZdirApiClientFactory {
         secureStorage: _secureStorage,
       ),
       httpClientAdapter: _sharedAdapter,
+      userAgent: userAgent,
       onUnauthorized: onUnauthorized,
     );
   }

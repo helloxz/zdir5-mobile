@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Optional version override for dry-run builds (e.g. 0.1.0-beta)'
+        description: 'Optional dry-run version override (defaults to pubspec.yaml version)'
         required: false
         type: string
 
@@ -33,9 +33,35 @@ jobs:
         run: |
           set -euo pipefail
 
+          # pubspec.yaml is the single version source for local and CI builds.
+          PUBSPEC_VERSION="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d '\r' | tr -d '[:space:]')"
+          if [[ -z "$PUBSPEC_VERSION" ]]; then
+            echo "::error::Could not read the version field from pubspec.yaml."
+            exit 1
+          fi
+
+          PUBSPEC_VERSION_NAME="${PUBSPEC_VERSION%%+*}"
+          if [[ -z "$PUBSPEC_VERSION_NAME" ]]; then
+            echo "::error::pubspec.yaml version '${PUBSPEC_VERSION}' has an empty version name."
+            exit 1
+          fi
+
+          PUBSPEC_BUILD_NUMBER="0"
+          if [[ "$PUBSPEC_VERSION" == *"+"* ]]; then
+            PUBSPEC_BUILD_NUMBER="${PUBSPEC_VERSION#*+}"
+          fi
+          if [[ ! "$PUBSPEC_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "::error::pubspec.yaml version '${PUBSPEC_VERSION}' has an invalid build number."
+            exit 1
+          fi
+
           if [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG_NAME="${GITHUB_REF_NAME}"
-            VERSION_NAME="${TAG_NAME#v}"
+            VERSION_NAME="${PUBSPEC_VERSION_NAME}"
+            if [[ "$TAG_NAME" != "v${VERSION_NAME}" ]]; then
+              echo "::error::Tag '${TAG_NAME}' does not match pubspec.yaml version 'v${VERSION_NAME}'."
+              exit 1
+            fi
             IS_RELEASE="true"
           else
             CUSTOM_VERSION="${{ inputs.version_name }}"
@@ -43,7 +69,7 @@ jobs:
               VERSION_NAME="${CUSTOM_VERSION#v}"
               TAG_NAME="v${VERSION_NAME}"
             else
-              VERSION_NAME="0.0.4-dev.${GITHUB_RUN_NUMBER}"
+              VERSION_NAME="${PUBSPEC_VERSION_NAME}-dev.${GITHUB_RUN_NUMBER}"
               TAG_NAME="dev-${GITHUB_SHA::7}"
             fi
             IS_RELEASE="false"
@@ -60,8 +86,13 @@ jobs:
             IS_PRERELEASE="false"
           fi
 
-          # Strictly monotonic Android versionCode always newer than local 0.0.4+4.
+          # Keep Android versionCode strictly monotonic: always newer than the
+          # local pubspec build number and any previous CI run number.
           BUILD_NUMBER="$((GITHUB_RUN_NUMBER + 1))"
+          MIN_BUILD_NUMBER="$((PUBSPEC_BUILD_NUMBER + 1))"
+          if (( BUILD_NUMBER < MIN_BUILD_NUMBER )); then
+            BUILD_NUMBER="${MIN_BUILD_NUMBER}"
+          fi
 
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"

@@ -67,7 +67,7 @@
   "settingsServers": "服务器连接",
   "settingsPrivacy": "隐私",
   "settingsTelemetryTitle": "匿名使用统计",
-  "settingsTelemetrySubtitle": "每天最多上报一次应用版本、系统版本与随机安装标识，不包含账号、服务器或文件信息",
+  "settingsTelemetrySubtitle": "启用后会上报应用版本、系统版本与随机安装标识，不包含账号、服务器或文件信息",
   "settingsCurrentServer": "当前服务器",
   "settingsSwitchServer": "切换",
   "settingsAccountSection": "账号",
