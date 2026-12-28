@@ -141,7 +141,9 @@ class LocalAuthBiometricService implements BiometricAuthService {
       return await _auth.authenticate(
         localizedReason: messages.reason,
         options: const AuthenticationOptions(
-          stickyAuth: true,
+          // Avoid stickyAuth holding a stale FragmentActivity callback across
+          // backgrounding or activity destruction on Android.
+          stickyAuth: false,
           biometricOnly: false,
           useErrorDialogs: true,
         ),

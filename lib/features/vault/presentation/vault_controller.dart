@@ -242,6 +242,7 @@ class VaultController extends Notifier<VaultState> {
     required Server server,
     required bool loadRootIfUnlocked,
     required int expectedGen,
+    bool markGatePassed = false,
   }) async {
     if (!status.unlocked) {
       _stopCountdown();
@@ -269,6 +270,12 @@ class VaultController extends Notifier<VaultState> {
     }
 
     if (expectedGen != _generation) return;
+    // Mark the Vault-only biometric gate passed *before* exposing the unlocked
+    // state or awaiting loadDirectory() so slow/offline networks never trigger
+    // a duplicate biometric prompt while entries are still loading.
+    if (markGatePassed) {
+      ref.read(appLockControllerProvider.notifier).markVaultGatePassed();
+    }
     state = state.copyWith(
       status: status,
       statusLoaded: true,
@@ -377,8 +384,8 @@ class VaultController extends Notifier<VaultState> {
       server: server,
       loadRootIfUnlocked: true,
       expectedGen: gen,
+      markGatePassed: true,
     );
-    _markVaultGatePassedAfterUnlock();
   }
 
   /// Unlocks the Vault with [password] and optionally saves/updates biometric
@@ -407,16 +414,8 @@ class VaultController extends Notifier<VaultState> {
       server: server,
       loadRootIfUnlocked: true,
       expectedGen: gen,
+      markGatePassed: true,
     );
-    _markVaultGatePassedAfterUnlock();
-  }
-
-  /// Marks the Vault-only biometric gate as passed after an explicit unlock
-  /// succeeds, so users are not prompted for biometrics a second time right
-  /// after authenticating with the master password or biometric quick unlock.
-  void _markVaultGatePassedAfterUnlock() {
-    if (!state.isUnlocked) return;
-    ref.read(appLockControllerProvider.notifier).markVaultGatePassed();
   }
 
   /// Authenticates using device biometrics and automatically unlocks the Vault
@@ -435,8 +434,8 @@ class VaultController extends Notifier<VaultState> {
     }
 
     final ok = await ref
-        .read(biometricAuthServiceProvider)
-        .authenticate(messages: messages);
+        .read(appLockControllerProvider.notifier)
+        .authenticateWithGuard(messages: messages);
     if (!ok) return false;
 
     try {

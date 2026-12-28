@@ -165,49 +165,70 @@ abstract final class VaultPreviewLauncher {
     final cancelToken = CancelToken();
     final progress = ValueNotifier<double?>(null);
     var dialogOpen = true;
+    BuildContext? dialogContext;
 
-    showDialog<void>(
+    void closeDialog() {
+      if (!dialogOpen) return;
+      dialogOpen = false;
+      final ctx = dialogContext;
+      if (ctx != null && ctx.mounted) {
+        Navigator.of(ctx).pop();
+      }
+    }
+
+    final dialogFuture = showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: ValueListenableBuilder<double?>(
-          valueListenable: progress,
-          builder: (_, value, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                entry.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: ctx.cloudAir.inkSecondary,
-                ),
+      builder: (ctx) {
+        dialogContext = ctx;
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            cancelToken.cancel();
+            closeDialog();
+          },
+          child: AlertDialog(
+            title: Text(title),
+            content: ValueListenableBuilder<double?>(
+              valueListenable: progress,
+              builder: (_, value, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    entry.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: ctx.cloudAir.inkSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  LinearProgressIndicator(
+                    value: value,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              LinearProgressIndicator(
-                value: value,
-                borderRadius: BorderRadius.circular(99),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  cancelToken.cancel();
+                  closeDialog();
+                },
+                child: Text(l10n.cancelAction),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              cancelToken.cancel();
-              if (dialogOpen) {
-                dialogOpen = false;
-                Navigator.of(ctx).pop();
-              }
-            },
-            child: Text(l10n.cancelAction),
-          ),
-        ],
-      ),
+        );
+      },
     );
+    dialogFuture.whenComplete(() {
+      dialogOpen = false;
+    });
 
     try {
       final file = await ref.read(vaultRepositoryProvider).downloadToVaultCache(
@@ -221,16 +242,10 @@ abstract final class VaultPreviewLauncher {
             },
           );
       ref.read(vaultControllerProvider.notifier).touchActivity();
-      if (dialogOpen && context.mounted) {
-        dialogOpen = false;
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+      closeDialog();
       return file;
     } on ApiException catch (err) {
-      if (dialogOpen && context.mounted) {
-        dialogOpen = false;
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+      closeDialog();
       if (err.errorKey == 'vault.locked') {
         await ref.read(vaultControllerProvider.notifier).refreshStatus();
       }
@@ -244,10 +259,7 @@ abstract final class VaultPreviewLauncher {
       }
       return null;
     } catch (_) {
-      if (dialogOpen && context.mounted) {
-        dialogOpen = false;
-        Navigator.of(context, rootNavigator: true).pop();
-      }
+      closeDialog();
       if (!cancelToken.isCancelled && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

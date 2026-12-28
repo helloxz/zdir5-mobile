@@ -103,6 +103,9 @@ class _FakeVaultRepository extends VaultRepository {
     remainingSeconds: 0,
   );
   bool rejectNextUnlock = false;
+  Completer<void>? listGate;
+  Completer<void>? unlockGate;
+  Completer<void>? downloadGate;
   final List<VaultEntry> entries = [
     VaultEntry(
       name: 'Passport.pdf',
@@ -127,6 +130,10 @@ class _FakeVaultRepository extends VaultRepository {
     required String password,
   }) async {
     calls.add('unlock');
+    final gate = unlockGate;
+    if (gate != null && !gate.isCompleted) {
+      await gate.future;
+    }
     if (rejectNextUnlock) {
       throw const ApiException(errorKey: 'vault.password_invalid', statusCode: 403);
     }
@@ -165,7 +172,37 @@ class _FakeVaultRepository extends VaultRepository {
     String? cursor,
   }) async {
     calls.add('list:$path');
+    final gate = listGate;
+    if (gate != null && !gate.isCompleted) {
+      await gate.future;
+    }
     return VaultListResult(path: path, entries: List.unmodifiable(entries));
+  }
+
+  @override
+  Future<File> downloadToVaultCache({
+    required Server server,
+    required VaultEntry entry,
+    CancelToken? cancelToken,
+    void Function(int received, int total)? onProgress,
+    int? maxBytes,
+  }) async {
+    calls.add('download:${entry.path}');
+    final gate = downloadGate;
+    if (gate != null && !gate.isCompleted) {
+      if (cancelToken != null) {
+        await Future.any<void>([
+          gate.future,
+          cancelToken.whenCancel.then((_) {}),
+        ]);
+      } else {
+        await gate.future;
+      }
+    }
+    if (cancelToken?.isCancelled ?? false) {
+      throw const ApiException(errorKey: 'ui.errors.aborted');
+    }
+    throw const ApiException(errorKey: 'ui.errors.network');
   }
 
   @override
@@ -1343,5 +1380,246 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+      'vaultOnly unlock marks gate passed before slow directory load finishes',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'pref_biometric_lock_mode': 'vaultOnly',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final secure = SecureStorageService(_InMemorySecureStore());
+        final cache = _NoopVaultCache();
+        final repo = _FakeVaultRepository(
+          secureStorage: secure,
+          vaultCache: cache,
+        );
+        final bio = _FakeBiometricService(supported: true, shouldSucceed: true);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              secureStorageServiceProvider.overrideWithValue(secure),
+              vaultCacheServiceProvider.overrideWithValue(cache),
+              vaultRepositoryProvider.overrideWithValue(repo),
+              biometricAuthServiceProvider.overrideWithValue(bio),
+              authControllerProvider.overrideWith(
+                () => _FixedAuthController(
+                  AuthState(
+                    status: AuthStatus.authenticated,
+                    server: _adminServer(),
+                    user: const AuthUser(
+                      username: 'admin',
+                      role: UserRole.admin,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: CloudAirTheme.light(),
+              locale: const Locale('en'),
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: VaultPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VaultPage)),
+          listen: false,
+        );
+        // Simulate a slow/offline directory fetch right after unlock succeeds.
+        repo.listGate = Completer<void>();
+        final unlockFuture = container
+            .read(vaultControllerProvider.notifier)
+            .unlock(password: 'my-secret-pass');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        // Gate must already be passed while entries are still loading so
+        // VaultPage does not fire a second biometric prompt.
+        expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
+        expect(container.read(vaultControllerProvider).entriesLoading, isTrue);
+        expect(
+          container.read(appLockControllerProvider).requiresVaultBiometricGate,
+          isFalse,
+        );
+        expect(find.text(_enL10n.vaultBiometricGateTitle), findsNothing);
+        expect(bio.authCalls, 0);
+
+        repo.listGate!.complete();
+        await unlockFuture;
+        await tester.pump();
+        expect(find.text('Passport.pdf'), findsOneWidget);
+        expect(bio.authCalls, 0);
+
+        await container.read(vaultControllerProvider.notifier).lock();
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'unlock form clears submitting state if superseded by refreshStatus',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final secure = SecureStorageService(_InMemorySecureStore());
+        final cache = _NoopVaultCache();
+        final repo = _FakeVaultRepository(
+          secureStorage: secure,
+          vaultCache: cache,
+        );
+        final bio = _FakeBiometricService(supported: false);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              secureStorageServiceProvider.overrideWithValue(secure),
+              vaultCacheServiceProvider.overrideWithValue(cache),
+              vaultRepositoryProvider.overrideWithValue(repo),
+              biometricAuthServiceProvider.overrideWithValue(bio),
+              authControllerProvider.overrideWith(
+                () => _FixedAuthController(
+                  AuthState(
+                    status: AuthStatus.authenticated,
+                    server: _adminServer(),
+                    user: const AuthUser(
+                      username: 'admin',
+                      role: UserRole.admin,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: CloudAirTheme.light(),
+              locale: const Locale('en'),
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: VaultPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VaultPage)),
+          listen: false,
+        );
+
+        repo.unlockGate = Completer<void>();
+        await tester.enterText(find.byType(TextField), 'my-secret-pass');
+        await tester.tap(find.text(_enL10n.vaultUnlockAction));
+        await tester.pump();
+
+        // Supersede the in-flight unlock generation before it completes.
+        await container.read(vaultControllerProvider.notifier).refreshStatus();
+        repo.unlockGate!.complete();
+        await tester.pumpAndSettle();
+
+        // Button must recover cleanly instead of staying stuck in a spinner.
+        expect(find.text(_enL10n.vaultUnlockAction), findsOneWidget);
+        final unlockButton = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, _enL10n.vaultUnlockAction),
+        );
+        expect(unlockButton.onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'preview download progress dialog cancels on back without popping root route',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final secure = SecureStorageService(_InMemorySecureStore());
+        final cache = _NoopVaultCache();
+        final repo = _FakeVaultRepository(
+          secureStorage: secure,
+          vaultCache: cache,
+        );
+        final bio = _FakeBiometricService(supported: false);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              secureStorageServiceProvider.overrideWithValue(secure),
+              vaultCacheServiceProvider.overrideWithValue(cache),
+              vaultRepositoryProvider.overrideWithValue(repo),
+              biometricAuthServiceProvider.overrideWithValue(bio),
+              authControllerProvider.overrideWith(
+                () => _FixedAuthController(
+                  AuthState(
+                    status: AuthStatus.authenticated,
+                    server: _adminServer(),
+                    user: const AuthUser(
+                      username: 'admin',
+                      role: UserRole.admin,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: CloudAirTheme.light(),
+              locale: const Locale('en'),
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: VaultPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VaultPage)),
+          listen: false,
+        );
+        await container
+            .read(vaultControllerProvider.notifier)
+            .unlock(password: 'my-secret-pass');
+        await tester.pump();
+        expect(find.text('Passport.pdf'), findsOneWidget);
+
+        repo.downloadGate = Completer<void>();
+        await tester.tap(find.text('Passport.pdf'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(AlertDialog), findsOneWidget);
+
+        // Simulate Android system back while the download dialog is visible.
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Only the dialog closes; VaultPage stays mounted (root route intact).
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(VaultPage), findsOneWidget);
+        expect(find.text('Passport.pdf'), findsOneWidget);
+
+        await container.read(vaultControllerProvider.notifier).lock();
+        await tester.pump();
+      },
+    );
   });
 }

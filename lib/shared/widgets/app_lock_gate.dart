@@ -45,6 +45,9 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       controller.onAppPaused();
     } else if (state == AppLifecycleState.resumed) {
       controller.onAppResumed();
+      // Force a fresh frame when an Android Activity re-attaches to a
+      // surviving cached FlutterEngine so the new surface never stays blank.
+      WidgetsBinding.instance.scheduleForcedFrame();
     }
   }
 

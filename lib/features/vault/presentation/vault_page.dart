@@ -1407,7 +1407,6 @@ class _VaultAuthCardState extends ConsumerState<_VaultAuthCard> {
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
-        _submitting = false;
         _errorText = BackendErrorMapper.translate(
           err.errorKey,
           Localizations.localeOf(context),
@@ -1417,9 +1416,12 @@ class _VaultAuthCardState extends ConsumerState<_VaultAuthCard> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _submitting = false;
         _errorText = l10n.networkError;
       });
+    } finally {
+      if (mounted && _submitting) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -1431,22 +1433,15 @@ class _VaultAuthCardState extends ConsumerState<_VaultAuthCard> {
       _errorText = null;
     });
     try {
-      final ok = await ref
-          .read(vaultControllerProvider.notifier)
-          .unlockWithBiometrics(
+      await ref.read(vaultControllerProvider.notifier).unlockWithBiometrics(
             messages: BiometricPromptMessages.fromL10n(
               l10n,
               reason: l10n.biometricPromptVault,
             ),
           );
-      if (!mounted) return;
-      if (!ok) {
-        setState(() => _submitting = false);
-      }
     } on ApiException catch (err) {
       if (!mounted) return;
       setState(() {
-        _submitting = false;
         _errorText = BackendErrorMapper.translate(
           err.errorKey,
           Localizations.localeOf(context),
@@ -1456,9 +1451,12 @@ class _VaultAuthCardState extends ConsumerState<_VaultAuthCard> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _submitting = false;
         _errorText = l10n.networkError;
       });
+    } finally {
+      if (mounted && _submitting) {
+        setState(() => _submitting = false);
+      }
     }
   }
 

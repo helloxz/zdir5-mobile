@@ -1,5 +1,6 @@
 package pro.zdir.mobile
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -27,7 +28,10 @@ import java.util.concurrent.Executors
  * Because [AudioServiceFragmentActivity] supplies a cached [FlutterEngine] via
  * `getCachedEngineId()`, Flutter intentionally skips `configureFlutterEngine()`.
  * Therefore the share channel and engine-scoped readiness state are attached
- * directly to [AudioServicePlugin.getFlutterEngine] during [onCreate].
+ * when [AudioServiceFragmentActivity] resolves its cached engine during
+ * [getCachedEngineId] / [provideFlutterEngine] (after `super.onCreate` switches
+ * the launch theme cleanly, except when restoring a saved `FlutterFragment`
+ * across process death).
  */
 class MainActivity : AudioServiceFragmentActivity() {
     companion object {
@@ -84,13 +88,42 @@ class MainActivity : AudioServiceFragmentActivity() {
         }
     }
 
+    override fun getCachedEngineId(): String? {
+        val engineId = super.getCachedEngineId()
+        ensureShareChannel(AudioServicePlugin.getFlutterEngine(this))
+        return engineId
+    }
+
+    override fun provideFlutterEngine(context: Context): FlutterEngine? {
+        val engine = super.provideFlutterEngine(context)
+        if (engine != null) {
+            ensureShareChannel(engine)
+        }
+        return engine
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Attach the share MethodChannel to the cached audio_service engine
-        // before super.onCreate so Dart's startup call never hits a race.
-        val engine = AudioServicePlugin.getFlutterEngine(this)
-        ensureShareChannel(engine)
+        // When Android restores a saved FlutterFragment after process death,
+        // pre-warm the cached engine before FragmentActivity restores it so
+        // FlutterFragment never throws on a missing cached engine ID. On fresh
+        // launches, let super.onCreate switch LaunchTheme -> NormalTheme first
+        // and create/bind the engine via getCachedEngineId() in normal order.
+        if (savedInstanceState != null) {
+            ensureShareChannel(AudioServicePlugin.getFlutterEngine(applicationContext))
+        }
         super.onCreate(savedInstanceState)
+        flutterEngine?.let { ensureShareChannel(it) }
         handleIncomingIntent(intent)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        // Trigger a layout pass after resuming so a recreated Activity
+        // re-attaching to a surviving cached FlutterEngine refreshes its
+        // surface instead of lingering on the blank NormalTheme background.
+        window?.decorView?.post {
+            window?.decorView?.requestLayout()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

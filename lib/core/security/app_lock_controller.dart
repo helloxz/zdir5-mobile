@@ -89,8 +89,12 @@ class AppLockController extends Notifier<AppLockState> {
       }
       if (supported) {
         state = state.copyWith(authenticating: true);
-        final ok = await auth.authenticate(messages: messages);
-        state = state.copyWith(authenticating: false);
+        final bool ok;
+        try {
+          ok = await auth.authenticate(messages: messages);
+        } finally {
+          state = state.copyWith(authenticating: false);
+        }
         if (!ok) return false;
       }
     }
@@ -108,14 +112,18 @@ class AppLockController extends Notifier<AppLockState> {
   Future<bool> unlockApp({required BiometricPromptMessages messages}) async {
     if (!state.appLocked || state.authenticating) return !state.appLocked;
     state = state.copyWith(authenticating: true);
-    final ok = await ref
-        .read(biometricAuthServiceProvider)
-        .authenticate(messages: messages);
-    state = state.copyWith(
-      authenticating: false,
-      appLocked: !ok,
-      vaultGatePassed: ok ? true : state.vaultGatePassed,
-    );
+    var ok = false;
+    try {
+      ok = await ref
+          .read(biometricAuthServiceProvider)
+          .authenticate(messages: messages);
+    } finally {
+      state = state.copyWith(
+        authenticating: false,
+        appLocked: !ok,
+        vaultGatePassed: ok ? true : state.vaultGatePassed,
+      );
+    }
     return ok;
   }
 
@@ -126,14 +134,35 @@ class AppLockController extends Notifier<AppLockState> {
       return !state.requiresVaultBiometricGate;
     }
     state = state.copyWith(authenticating: true);
-    final ok = await ref
-        .read(biometricAuthServiceProvider)
-        .authenticate(messages: messages);
-    state = state.copyWith(
-      authenticating: false,
-      vaultGatePassed: ok,
-    );
+    var ok = false;
+    try {
+      ok = await ref
+          .read(biometricAuthServiceProvider)
+          .authenticate(messages: messages);
+    } finally {
+      state = state.copyWith(
+        authenticating: false,
+        vaultGatePassed: ok,
+      );
+    }
     return ok;
+  }
+
+  /// Runs a guarded one-shot biometric prompt (e.g. Vault quick-unlock) while
+  /// preventing concurrent prompts and background grace timers from interfering
+  /// during the native OS dialog.
+  Future<bool> authenticateWithGuard({
+    required BiometricPromptMessages messages,
+  }) async {
+    if (state.authenticating) return false;
+    state = state.copyWith(authenticating: true);
+    try {
+      return await ref
+          .read(biometricAuthServiceProvider)
+          .authenticate(messages: messages);
+    } finally {
+      state = state.copyWith(authenticating: false);
+    }
   }
 
   /// Marks the Vault biometric gate as passed after a successful explicit
