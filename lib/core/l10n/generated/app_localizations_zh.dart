@@ -617,6 +617,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewLoadFailed => '无法预览该文件。';
 
   @override
+  String get previewVideoUnsupportedCodec => '无法解码该视频，可能是编码不受支持。';
+
+  @override
+  String get previewVideoSlowLoading => '网络较慢，仍在缓冲...';
+
+  @override
+  String get previewVideoLoadTimeout => '视频加载超时，请检查网络后重试。';
+
+  @override
+  String get previewContinueWaiting => '继续等待';
+
+  @override
+  String get previewAudioUnavailable => '音频输出不可用或无法解码，已静音播放';
+
+  @override
   String get previewAudioTitle => '音频播放';
 
   @override

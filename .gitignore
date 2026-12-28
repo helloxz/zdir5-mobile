@@ -39,3 +39,7 @@ doc/api/
 /ios/Flutter/flutter_export_environment.sh
 /ios/Pods/
 /ios/.symlinks/
+
+# Downloaded full-flavor libmpv artifacts for the vendored iOS plugin
+/packages/media_kit_libs_ios_video/ios/.cache/
+/packages/media_kit_libs_ios_video/ios/Frameworks/

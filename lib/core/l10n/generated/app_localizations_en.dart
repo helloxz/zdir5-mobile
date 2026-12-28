@@ -636,6 +636,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewLoadFailed => 'Unable to preview this file.';
 
   @override
+  String get previewVideoUnsupportedCodec =>
+      'This video can\'t be decoded. Its codec may not be supported.';
+
+  @override
+  String get previewVideoSlowLoading => 'Network is slow, still buffering...';
+
+  @override
+  String get previewVideoLoadTimeout =>
+      'Video loading timed out. Check your network and try again.';
+
+  @override
+  String get previewContinueWaiting => 'Keep waiting';
+
+  @override
+  String get previewAudioUnavailable =>
+      'Audio output unavailable or undecodable; playing muted';
+
+  @override
   String get previewAudioTitle => 'Audio Player';
 
   @override

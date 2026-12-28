@@ -52,11 +52,18 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.4.15
   drift_dev: ^2.26.1
+  fake_async: ^1.3.3
 
 # Pin shared_preferences_foundation below 2.6.x (which uses Swift 6.1 trailing
 # parameter commas requiring Xcode 16.3+) so Xcode 16.0 compiles cleanly.
 dependency_overrides:
   shared_preferences_foundation: 2.5.4
+  # Use vendored full-flavor libmpv/FFmpeg builds (RMVB RealVideo/Cook and
+  # legacy AVI codecs) while keeping the same media_kit Dart packages.
+  media_kit_libs_android_video:
+    path: packages/media_kit_libs_android_video
+  media_kit_libs_ios_video:
+    path: packages/media_kit_libs_ios_video
 
 flutter:
   uses-material-design: true

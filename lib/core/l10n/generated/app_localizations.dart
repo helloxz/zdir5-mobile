@@ -1220,6 +1220,36 @@ abstract class AppLocalizations {
   /// **'Unable to preview this file.'**
   String get previewLoadFailed;
 
+  /// No description provided for @previewVideoUnsupportedCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'This video can\'t be decoded. Its codec may not be supported.'**
+  String get previewVideoUnsupportedCodec;
+
+  /// No description provided for @previewVideoSlowLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Network is slow, still buffering...'**
+  String get previewVideoSlowLoading;
+
+  /// No description provided for @previewVideoLoadTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Video loading timed out. Check your network and try again.'**
+  String get previewVideoLoadTimeout;
+
+  /// No description provided for @previewContinueWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep waiting'**
+  String get previewContinueWaiting;
+
+  /// No description provided for @previewAudioUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio output unavailable or undecodable; playing muted'**
+  String get previewAudioUnavailable;
+
   /// No description provided for @previewAudioTitle.
   ///
   /// In en, this message translates to:
