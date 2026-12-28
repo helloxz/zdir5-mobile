@@ -11,6 +11,7 @@ import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/file_models.dart';
 import '../../../shared/utils/formatters.dart';
 import 'audio_session_controller.dart';
+import 'widgets/audio_playlist_list.dart';
 import 'widgets/playback_speed_sheet.dart';
 
 /// Full-screen Cloud Air audio player backed by [audioSessionControllerProvider].
@@ -358,11 +359,17 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
                     ),
                     Divider(height: 1, color: tokens.hairline),
                     Expanded(
-                      child: _buildPlaylistList(
-                        context: context,
+                      child: AudioPlaylistList(
                         tracks: tracks,
                         currentIndex: currentIndex,
-                        closeOnSelect: false,
+                        onTrackTap: (idx) {
+                          if (idx != currentIndex) {
+                            setState(() => _scrubMs = null);
+                            ref
+                                .read(audioSessionControllerProvider.notifier)
+                                .selectTrack(idx);
+                          }
+                        },
                       ),
                     ),
                   ],
@@ -875,107 +882,98 @@ class _AudioPreviewPageState extends ConsumerState<AudioPreviewPage> {
     );
   }
 
-  Widget _buildPlaylistList({
-    required BuildContext context,
-    required List<FileEntry> tracks,
-    required int currentIndex,
-    required bool closeOnSelect,
-  }) {
-    final tokens = context.cloudAir;
-    final controller = ref.read(audioSessionControllerProvider.notifier);
-
-    return ListView.separated(
-      shrinkWrap: closeOnSelect,
-      itemCount: tracks.length,
-      separatorBuilder: (_, _) => Divider(height: 1, color: tokens.hairline),
-      itemBuilder: (ctx, idx) {
-        final item = tracks[idx];
-        final active = idx == currentIndex;
-        return ListTile(
-          dense: true,
-          leading: Icon(
-            active ? LucideIcons.volume2 : LucideIcons.music,
-            size: 18,
-            color: active ? tokens.brand : tokens.inkSecondary,
-          ),
-          title: Text(
-            item.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-              color: active ? tokens.brandText : tokens.ink,
-            ),
-          ),
-          subtitle: Text(
-            Formatters.fileSize(item.size),
-            style: TextStyle(fontSize: 11, color: tokens.inkSecondary),
-          ),
-          onTap: () {
-            if (closeOnSelect) Navigator.of(ctx).pop();
-            if (idx != currentIndex) {
-              setState(() => _scrubMs = null);
-              controller.selectTrack(idx);
-            }
-          },
-        );
-      },
-    );
-  }
-
   void _showPlaylistSheet({
     required BuildContext context,
     required List<FileEntry> tracks,
     required int currentIndex,
   }) {
-    final tokens = context.cloudAir;
-    final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (ctx) {
-        final maxSheetHeight = MediaQuery.sizeOf(ctx).height * 0.65;
+      builder: (sheetContext) {
+        final maxSheetHeight = MediaQuery.sizeOf(sheetContext).height * 0.65;
         return ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxSheetHeight),
           child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 38,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: tokens.inkTertiary.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(99),
+              child: Consumer(
+                builder: (ctx, ref, _) {
+                  final tokens = ctx.cloudAir;
+                  final l10n = AppLocalizations.of(ctx);
+                  final session = ref.watch(audioSessionControllerProvider);
+                  final liveTracks = session.hasActiveSession
+                      ? session.tracks
+                      : tracks;
+                  final liveIndex = liveTracks.isEmpty
+                      ? 0
+                      : (session.hasActiveSession
+                                ? session.currentIndex
+                                : currentIndex)
+                            .clamp(0, liveTracks.length - 1);
+
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: tokens.inkTertiary.withValues(alpha: 0.4),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    '${l10n.previewAudioPlaylist} (${tracks.length})',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: tokens.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Flexible(
-                    child: _buildPlaylistList(
-                      context: ctx,
-                      tracks: tracks,
-                      currentIndex: currentIndex,
-                      closeOnSelect: true,
-                    ),
-                  ),
-                ],
+                      const SizedBox(height: 14),
+                      Text(
+                        '${l10n.previewAudioPlaylist} (${liveTracks.length})',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: tokens.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (liveTracks.isNotEmpty)
+                        Flexible(
+                          child: LayoutBuilder(
+                            builder: (ctx, constraints) {
+                              final rowExtent = AudioPlaylistList.rowExtentOf(
+                                ctx,
+                              );
+                              final maxHeight = constraints.hasBoundedHeight
+                                  ? constraints.maxHeight
+                                  : liveTracks.length * rowExtent;
+                              final listHeight = (liveTracks.length * rowExtent)
+                                  .clamp(0.0, maxHeight);
+                              return SizedBox(
+                                height: listHeight,
+                                child: AudioPlaylistList(
+                                  tracks: liveTracks,
+                                  currentIndex: liveIndex,
+                                  onTrackTap: (idx) {
+                                    final controller = ref.read(
+                                      audioSessionControllerProvider.notifier,
+                                    );
+                                    Navigator.of(ctx).pop();
+                                    if (idx != liveIndex) {
+                                      setState(() => _scrubMs = null);
+                                      controller.selectTrack(idx);
+                                    }
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
