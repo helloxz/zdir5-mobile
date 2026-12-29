@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_constants.dart';
@@ -276,7 +275,7 @@ class _PhoneFloatingNavShell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 10,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
@@ -290,9 +289,15 @@ class _PhoneFloatingNavShell extends StatelessWidget {
                     children: [
                       for (final dest in destinations)
                         _FloatingNavItem(
-                          icon: dest == AppDestination.vault && vaultUnlocked
-                              ? LucideIcons.shieldCheck
-                              : dest.iconForRole(role),
+                          icon: dest == highlighted
+                              ? dest.selectedIconForRole(
+                                  role,
+                                  vaultUnlocked: vaultUnlocked,
+                                )
+                              : dest.iconForRole(
+                                  role,
+                                  vaultUnlocked: vaultUnlocked,
+                                ),
                           label: dest.labelForRole(l10n, role),
                           selected: dest == highlighted,
                           badgeCount: dest == AppDestination.transfers
@@ -333,41 +338,41 @@ class _FloatingNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
-    final color = selected ? tokens.brandText : tokens.inkSecondary;
+    final color = selected ? tokens.brand : tokens.inkSecondary;
 
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-            decoration: BoxDecoration(
-              color: selected ? tokens.brandSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-            ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _BadgedNavIcon(
                   icon: icon,
-                  size: 20,
+                  size: 22,
                   color: color,
                   badgeCount: badgeCount,
                   showDot: showDot,
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: color,
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  style: DefaultTextStyle.of(context).style.copyWith(
+                        fontSize: 11,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w500,
+                        color: color,
+                      ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -446,13 +451,24 @@ class _TabletPortraitShell extends StatelessWidget {
                   for (final dest in destinations)
                     NavigationRailDestination(
                       icon: _BadgedNavIcon(
-                        icon: dest == AppDestination.vault && vaultUnlocked
-                            ? LucideIcons.shieldCheck
-                            : dest.iconForRole(role),
-                        size: 20,
-                        color: dest == highlighted
-                            ? tokens.brandText
-                            : tokens.inkSecondary,
+                        icon: dest.iconForRole(
+                          role,
+                          vaultUnlocked: vaultUnlocked,
+                        ),
+                        size: 21,
+                        color: tokens.inkSecondary,
+                        badgeCount: dest == AppDestination.transfers
+                            ? transferBadgeCount
+                            : 0,
+                        showDot: dest == AppDestination.vault && vaultUnlocked,
+                      ),
+                      selectedIcon: _BadgedNavIcon(
+                        icon: dest.selectedIconForRole(
+                          role,
+                          vaultUnlocked: vaultUnlocked,
+                        ),
+                        size: 21,
+                        color: tokens.brandText,
                         badgeCount: dest == AppDestination.transfers
                             ? transferBadgeCount
                             : 0,
@@ -575,10 +591,15 @@ class _TabletLandscapeShell extends StatelessWidget {
                           const SizedBox(height: 4),
                           for (final dest in primary) ...[
                             _SidebarNavItem(
-                              icon:
-                                  dest == AppDestination.vault && vaultUnlocked
-                                      ? LucideIcons.shieldCheck
-                                      : dest.iconForRole(role),
+                              icon: dest == currentDestination
+                                  ? dest.selectedIconForRole(
+                                      role,
+                                      vaultUnlocked: vaultUnlocked,
+                                    )
+                                  : dest.iconForRole(
+                                      role,
+                                      vaultUnlocked: vaultUnlocked,
+                                    ),
                               label: _labelFor(l10n, dest),
                               selected: dest == currentDestination,
                               badgeCount: _badgeFor(dest),
@@ -594,7 +615,9 @@ class _TabletLandscapeShell extends StatelessWidget {
                             const SizedBox(height: 4),
                             for (final dest in manage) ...[
                               _SidebarNavItem(
-                                icon: dest.iconForRole(role),
+                                icon: dest == currentDestination
+                                    ? dest.selectedIconForRole(role)
+                                    : dest.iconForRole(role),
                                 label: _labelFor(l10n, dest),
                                 selected: dest == currentDestination,
                                 badgeCount: 0,
@@ -608,7 +631,9 @@ class _TabletLandscapeShell extends StatelessWidget {
                     ),
                     Divider(color: tokens.hairline, height: 18),
                     _SidebarNavItem(
-                      icon: AppDestination.settings.iconForRole(role),
+                      icon: currentDestination == AppDestination.settings
+                          ? AppDestination.settings.selectedIconForRole(role)
+                          : AppDestination.settings.iconForRole(role),
                       label: AppDestination.settings.labelForRole(l10n, role),
                       selected: currentDestination == AppDestination.settings,
                       badgeCount: 0,
@@ -733,7 +758,7 @@ class _SidebarNavItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
-              Icon(icon, size: 19, color: color),
+              Icon(icon, size: 20, color: color),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

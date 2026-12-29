@@ -1,5 +1,4 @@
-import 'package:flutter/widgets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 
 import '../../shared/models/auth_models.dart';
 import '../l10n/generated/app_localizations.dart';
@@ -92,18 +91,42 @@ enum AppDestination {
     return files;
   }
 
-  /// Returns the Lucide icon for this destination.
-  IconData iconForRole(UserRole role) {
+  /// Returns the outline navigation icon for this destination.
+  IconData iconForRole(UserRole role, {bool vaultUnlocked = false}) {
+    if (this == vault && vaultUnlocked) {
+      return CupertinoIcons.checkmark_shield;
+    }
     return switch (this) {
-      files => LucideIcons.folder,
-      transfers => LucideIcons.arrowLeftRight,
-      offlineDownloads => LucideIcons.cloudDownload,
-      vault => LucideIcons.shield,
-      manage => LucideIcons.layoutGrid,
-      shares => LucideIcons.share2,
-      trash => LucideIcons.trash2,
-      systemStatus => LucideIcons.activity,
-      settings => role.isAdmin ? LucideIcons.settings : LucideIcons.userRound,
+      files => CupertinoIcons.folder,
+      transfers => CupertinoIcons.arrow_right_arrow_left_circle,
+      offlineDownloads => CupertinoIcons.cloud_download,
+      vault => CupertinoIcons.shield,
+      manage => CupertinoIcons.square_grid_2x2,
+      shares => CupertinoIcons.arrowshape_turn_up_right,
+      trash => CupertinoIcons.trash,
+      systemStatus => CupertinoIcons.chart_bar,
+      settings =>
+        role.isAdmin ? CupertinoIcons.gear_alt : CupertinoIcons.person,
+    };
+  }
+
+  /// Returns the filled active-state navigation icon for this destination.
+  IconData selectedIconForRole(UserRole role, {bool vaultUnlocked = false}) {
+    if (this == vault && vaultUnlocked) {
+      return CupertinoIcons.checkmark_shield_fill;
+    }
+    return switch (this) {
+      files => CupertinoIcons.folder_fill,
+      transfers => CupertinoIcons.arrow_right_arrow_left_circle_fill,
+      offlineDownloads => CupertinoIcons.cloud_download_fill,
+      vault => CupertinoIcons.shield_fill,
+      manage => CupertinoIcons.square_grid_2x2_fill,
+      shares => CupertinoIcons.arrowshape_turn_up_right_fill,
+      trash => CupertinoIcons.trash_fill,
+      systemStatus => CupertinoIcons.chart_bar_fill,
+      settings => role.isAdmin
+          ? CupertinoIcons.gear_alt_fill
+          : CupertinoIcons.person_fill,
     };
   }
 
