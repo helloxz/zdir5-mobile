@@ -190,13 +190,15 @@ class FilesRepository {
     return result;
   }
 
-  /// Downloads thumbnail image bytes for [entry] from Zdir5's server-side cache.
+  /// Downloads thumbnail image bytes for [entry] from Zdir5's server-side cache
+  /// at the requested [thumbnailSize] tier (`128`, `256`, or `384` px).
   ///
   /// Returns `null` when thumbnail generation is unsupported or fails.
   Future<Uint8List?> fetchThumbnailBytes({
     required Server server,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) async {
     final client = _clientFor(server);
     try {
@@ -204,6 +206,7 @@ class FilesRepository {
         '/storages/$storageId/thumbnail',
         queryParameters: {
           'path': entry.path,
+          'size': thumbnailSize.pixels,
           'v': '${entry.size}-${entry.modifiedAtRaw}',
         },
         options: Options(

@@ -51,11 +51,13 @@ class ThumbnailCacheService {
     required int serverId,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) {
     final key = buildCacheKey(
       serverId: serverId,
       storageId: storageId,
       entry: entry,
+      thumbnailSize: thumbnailSize,
     );
     final bytes = _memoryCache.remove(key);
     if (bytes != null) {
@@ -65,11 +67,12 @@ class ThumbnailCacheService {
   }
 
   /// Loads thumbnail bytes from memory cache, disk cache, or remote server,
-  /// deduplicating concurrent requests for the same entry.
+  /// deduplicating concurrent requests for the same entry and [thumbnailSize].
   Future<Uint8List?> getOrFetch({
     required Server server,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) {
     if (!entry.supportsThumbnail) return Future.value(null);
 
@@ -77,6 +80,7 @@ class ThumbnailCacheService {
       serverId: server.id,
       storageId: storageId,
       entry: entry,
+      thumbnailSize: thumbnailSize,
     );
 
     final memHit = _memoryCache.remove(key);
@@ -93,6 +97,7 @@ class ThumbnailCacheService {
       server: server,
       storageId: storageId,
       entry: entry,
+      thumbnailSize: thumbnailSize,
     ).whenComplete(() {
       _inFlight.remove(key);
     });
@@ -106,6 +111,7 @@ class ThumbnailCacheService {
     required Server server,
     required int storageId,
     required FileEntry entry,
+    required ThumbnailSize thumbnailSize,
   }) async {
     final file = await _diskFileFor(server.id, key);
     if (await file.exists()) {
@@ -125,6 +131,7 @@ class ThumbnailCacheService {
       server: server,
       storageId: storageId,
       entry: entry,
+      thumbnailSize: thumbnailSize,
     );
     if (remoteBytes == null || remoteBytes.isEmpty) return null;
 
@@ -148,6 +155,7 @@ class ThumbnailCacheService {
     required Server server,
     required int storageId,
     required FileEntry entry,
+    required ThumbnailSize thumbnailSize,
   }) async {
     await _fetchLimiter.acquire();
     try {
@@ -155,6 +163,7 @@ class ThumbnailCacheService {
         server: server,
         storageId: storageId,
         entry: entry,
+        thumbnailSize: thumbnailSize,
       );
     } finally {
       _fetchLimiter.release();
@@ -268,14 +277,16 @@ class ThumbnailCacheService {
     return File(p.join(root.path, 's_$serverId', '$key.jpg'));
   }
 
-  /// Deterministic FNV-1a 64-bit hex cache key incorporating version metadata.
+  /// Deterministic FNV-1a 64-bit hex cache key incorporating version metadata
+  /// and the requested [thumbnailSize] tier.
   static String buildCacheKey({
     required int serverId,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) {
     final raw =
-        '$serverId|$storageId|${entry.path}|${entry.size}|${entry.modifiedAtRaw}';
+        '$serverId|$storageId|${entry.path}|${entry.size}|${entry.modifiedAtRaw}|${thumbnailSize.pixels}';
     var hash = 0xcbf29ce484222325;
     for (final unit in raw.codeUnits) {
       hash ^= unit;

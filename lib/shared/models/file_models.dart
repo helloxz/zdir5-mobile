@@ -32,6 +32,27 @@ enum SortOrder {
       raw == 'asc' ? SortOrder.asc : SortOrder.desc;
 }
 
+/// Supported square thumbnail size tiers exposed by Zdir5's `/thumbnail` API.
+///
+/// Mirrors the server-side whitelist (`128`, `256`, `384`). Sending a larger
+/// tier remains backwards-compatible with older Zdir5 servers, which ignore
+/// unknown query parameters and return the default `128` thumbnail.
+enum ThumbnailSize {
+  /// Compact 128×128 thumbnail (server default when `size` is omitted).
+  small(128),
+
+  /// Medium 256×256 thumbnail suitable for compact detail badges.
+  medium(256),
+
+  /// Large 384×384 thumbnail suitable for full-bleed grid preview cards.
+  large(384);
+
+  const ThumbnailSize(this.pixels);
+
+  /// Square edge length in pixels sent as the `size` query parameter.
+  final int pixels;
+}
+
 /// File or directory entry returned by Zdir5 listing and search APIs.
 class FileEntry {
   const FileEntry({

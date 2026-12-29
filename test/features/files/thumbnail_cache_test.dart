@@ -30,14 +30,17 @@ class _CountingFilesRepo extends FilesRepository {
         );
 
   int fetchCount = 0;
+  final List<ThumbnailSize> requestedSizes = [];
 
   @override
   Future<Uint8List?> fetchThumbnailBytes({
     required Server server,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) async {
     fetchCount++;
+    requestedSizes.add(thumbnailSize);
     return Uint8List.fromList([0xFF, 0xD8, 0xFF, fetchCount]);
   }
 }
@@ -60,6 +63,7 @@ class _BlockingFilesRepo extends FilesRepository {
     required Server server,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) async {
     fetchCount++;
     active++;
@@ -89,6 +93,7 @@ class _FlakyFilesRepo extends FilesRepository {
     required Server server,
     required int storageId,
     required FileEntry entry,
+    ThumbnailSize thumbnailSize = ThumbnailSize.large,
   }) async {
     fetchCount++;
     if (fetchCount == 1) {
@@ -190,6 +195,76 @@ void main() {
       // Clearing purges disk files
       await cache2.clearAll();
       expect(await cache2.calculateDiskBytes(), 0);
+    });
+
+    test('defaults to 384px tier and isolates cache entries by ThumbnailSize',
+        () async {
+      final cache = ThumbnailCacheService(
+        filesRepository: repo,
+        cacheDirectoryProvider: () async => tempDir,
+      );
+
+      final bytesLarge = await cache.getOrFetch(
+        server: server,
+        storageId: 1,
+        entry: photoV1,
+      );
+      expect(bytesLarge, isNotNull);
+      expect(repo.requestedSizes, [ThumbnailSize.large]);
+
+      final bytesMedium = await cache.getOrFetch(
+        server: server,
+        storageId: 1,
+        entry: photoV1,
+        thumbnailSize: ThumbnailSize.medium,
+      );
+      expect(bytesMedium, isNotNull);
+      expect(bytesMedium, isNot(equals(bytesLarge)));
+      expect(
+        repo.requestedSizes,
+        [ThumbnailSize.large, ThumbnailSize.medium],
+      );
+
+      final bytesSmall = await cache.getOrFetch(
+        server: server,
+        storageId: 1,
+        entry: photoV1,
+        thumbnailSize: ThumbnailSize.small,
+      );
+      expect(bytesSmall, isNotNull);
+      expect(
+        repo.requestedSizes,
+        [ThumbnailSize.large, ThumbnailSize.medium, ThumbnailSize.small],
+      );
+
+      // Memory lookup stays isolated per size tier.
+      expect(
+        cache.peekMemory(
+          serverId: server.id,
+          storageId: 1,
+          entry: photoV1,
+          thumbnailSize: ThumbnailSize.large,
+        ),
+        bytesLarge,
+      );
+      expect(
+        cache.peekMemory(
+          serverId: server.id,
+          storageId: 1,
+          entry: photoV1,
+          thumbnailSize: ThumbnailSize.medium,
+        ),
+        bytesMedium,
+      );
+      expect(
+        cache.peekMemory(
+          serverId: server.id,
+          storageId: 1,
+          entry: photoV1,
+          thumbnailSize: ThumbnailSize.small,
+        ),
+        bytesSmall,
+      );
     });
 
     test('evicts oldest thumbnails on disk when exceeding maxDiskBytes cap',

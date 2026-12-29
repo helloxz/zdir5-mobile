@@ -198,6 +198,17 @@ void main() {
     final options = adapter.requests.single;
     expect(options.connectTimeout, const Duration(seconds: 10));
     expect(options.receiveTimeout, const Duration(seconds: 15));
+    expect(options.queryParameters['size'], ThumbnailSize.large.pixels);
+
+    final mediumBytes = await repo.fetchThumbnailBytes(
+      server: server,
+      storageId: 1,
+      entry: entry,
+      thumbnailSize: ThumbnailSize.medium,
+    );
+    expect(mediumBytes, isNotNull);
+    expect(adapter.requests, hasLength(2));
+    expect(adapter.requests.last.queryParameters['size'], 256);
   });
 
   test('aborted error key has localized translations', () {

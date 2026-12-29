@@ -26,6 +26,7 @@ class FileThumbnailBadge extends ConsumerStatefulWidget {
     this.radius = 14,
     this.loadThumbnail = false,
     this.fillContainer = false,
+    this.thumbnailSize = ThumbnailSize.large,
   });
 
   final FileEntry entry;
@@ -40,6 +41,12 @@ class FileThumbnailBadge extends ConsumerStatefulWidget {
 
   /// Set `true` to fill the parent preview container instead of a fixed square.
   final bool fillContainer;
+
+  /// Server thumbnail size tier requested when [loadThumbnail] is `true`.
+  ///
+  /// Defaults to [ThumbnailSize.large] (`384×384`) so grid cards remain sharp
+  /// on high-DPI displays and detail views reuse the same cached asset.
+  final ThumbnailSize thumbnailSize;
 
   @override
   ConsumerState<FileThumbnailBadge> createState() => _FileThumbnailBadgeState();
@@ -59,6 +66,7 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
   void didUpdateWidget(covariant FileThumbnailBadge oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.loadThumbnail != widget.loadThumbnail ||
+        oldWidget.thumbnailSize != widget.thumbnailSize ||
         oldWidget.server?.id != widget.server?.id ||
         oldWidget.storageId != widget.storageId ||
         oldWidget.entry.path != widget.entry.path ||
@@ -82,7 +90,7 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
 
     final cache = ref.read(thumbnailCacheServiceProvider);
     final key =
-        '${server.id}|$storageId|${widget.entry.path}|${widget.entry.size}|${widget.entry.modifiedAtRaw}';
+        '${server.id}|$storageId|${widget.entry.path}|${widget.entry.size}|${widget.entry.modifiedAtRaw}|${widget.thumbnailSize.pixels}';
     if (_loadedKey == key) return;
     _loadedKey = key;
 
@@ -90,6 +98,7 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
       serverId: server.id,
       storageId: storageId,
       entry: widget.entry,
+      thumbnailSize: widget.thumbnailSize,
     );
     if (memHit != null) {
       _bytes = memHit;
@@ -102,6 +111,7 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
           server: server,
           storageId: storageId,
           entry: widget.entry,
+          thumbnailSize: widget.thumbnailSize,
         )
         .then((fetched) {
       if (!mounted || _loadedKey != key) return;
@@ -134,7 +144,8 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
             final displayW = constraints.maxWidth.isFinite
                 ? constraints.maxWidth
                 : widget.size;
-            final targetPx = (displayW * dpr).round().clamp(128, 512);
+            final targetPx =
+                (displayW * dpr).round().clamp(128, widget.thumbnailSize.pixels);
             return ColoredBox(
               color: canvasColor,
               child: Image.memory(
@@ -143,6 +154,7 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
                 width: double.infinity,
                 height: double.infinity,
                 cacheWidth: targetPx,
+                filterQuality: FilterQuality.medium,
                 gaplessPlayback: true,
                 errorBuilder: (_, _, _) => _CenteredPreviewIcon(
                   canvasColor: canvasColor,
@@ -168,7 +180,9 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
 
     if (bytes != null) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
-      final targetPx = (widget.size * dpr).round().clamp(64, 256);
+      final maxDecodePx =
+          widget.thumbnailSize.pixels < 256 ? widget.thumbnailSize.pixels : 256;
+      final targetPx = (widget.size * dpr).round().clamp(64, maxDecodePx);
       return ClipRRect(
         borderRadius: BorderRadius.circular(widget.radius),
         child: SizedBox(
@@ -178,6 +192,7 @@ class _FileThumbnailBadgeState extends ConsumerState<FileThumbnailBadge> {
             bytes,
             fit: BoxFit.cover,
             cacheWidth: targetPx,
+            filterQuality: FilterQuality.medium,
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => _IconBadge(
               style: style,
