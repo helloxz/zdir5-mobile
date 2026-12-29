@@ -13,14 +13,16 @@ class EntitlementsRepository {
   });
 
   final ZdirApiClientFactory _clientFactory;
-  final void Function()? _onUnauthorized;
+  final void Function(int serverId)? _onUnauthorized;
 
   /// Fetches the current host's lightweight Pro entitlement state.
   Future<EntitlementsView> fetchEntitlements(Server server) async {
     final client = _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
-      onUnauthorized: _onUnauthorized,
+      onUnauthorized: _onUnauthorized == null
+          ? null
+          : () => _onUnauthorized(server.id),
     );
     return client.getJson(
       '/entitlements',

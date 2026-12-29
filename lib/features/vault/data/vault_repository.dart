@@ -32,13 +32,15 @@ class VaultRepository {
   final ZdirApiClientFactory _clientFactory;
   final SecureStorageService _secureStorage;
   final VaultCacheService _vaultCache;
-  final void Function()? _onUnauthorized;
+  final void Function(int serverId)? _onUnauthorized;
 
   ZdirApiClient _clientFor(Server server) {
     return _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
-      onUnauthorized: _onUnauthorized,
+      onUnauthorized: _onUnauthorized == null
+          ? null
+          : () => _onUnauthorized(server.id),
     );
   }
 
@@ -267,7 +269,7 @@ class VaultRepository {
       );
       return response.data ?? '';
     } on DioException catch (err) {
-      throw _mapRawDioError(err);
+      throw _mapRawDioError(err, serverId: server.id);
     }
   }
 
@@ -332,7 +334,7 @@ class VaultRepository {
       if (exceededMaxBytes && byteCap != null) {
         throw PreviewDownloadTooLargeException(byteCap);
       }
-      throw _mapRawDioError(err);
+      throw _mapRawDioError(err, serverId: server.id);
     }
   }
 
@@ -409,7 +411,7 @@ class VaultRepository {
         (raw) => VaultEntry.fromJson(raw as Map<String, dynamic>),
       );
     } on DioException catch (err) {
-      throw _mapRawDioError(err);
+      throw _mapRawDioError(err, serverId: server.id);
     }
   }
 
@@ -480,7 +482,7 @@ class VaultRepository {
       );
     } on DioException catch (err) {
       await _cancelUploadQuietly(client, session.uploadId);
-      throw _mapRawDioError(err);
+      throw _mapRawDioError(err, serverId: server.id);
     } catch (_) {
       await _cancelUploadQuietly(client, session.uploadId);
       rethrow;
@@ -521,12 +523,15 @@ class VaultRepository {
     return parse(raw['data']);
   }
 
-  ApiException _mapRawDioError(DioException err) {
+  ApiException _mapRawDioError(
+    DioException err, {
+    required int serverId,
+  }) {
     final response = err.response;
     if (response != null) {
       final status = response.statusCode;
       if (status == 401) {
-        _onUnauthorized?.call();
+        _onUnauthorized?.call(serverId);
       }
       final retryHeader = response.headers.value('retry-after');
       final retryAfter =

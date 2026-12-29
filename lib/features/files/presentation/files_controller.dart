@@ -651,6 +651,9 @@ class FilesController extends Notifier<FilesState> {
   /// Refreshes the active directory (bypassing and updating its client cache).
   Future<void> refresh() async {
     _cancelActiveReveal();
+    unawaited(
+      ref.read(authControllerProvider.notifier).retryPendingVerification(),
+    );
     final storage = state.selectedStorage;
     if (storage == null) {
       await _loadInitialForSession();

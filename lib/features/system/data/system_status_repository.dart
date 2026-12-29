@@ -16,7 +16,7 @@ class SystemStatusRepository {
   });
 
   final ZdirApiClientFactory _clientFactory;
-  final void Function()? _onUnauthorized;
+  final void Function(int serverId)? _onUnauthorized;
 
   /// Fetches a live read-only server status snapshot for [server].
   Future<SystemStatusSnapshot> fetchStatus(
@@ -26,7 +26,9 @@ class SystemStatusRepository {
     final client = _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
-      onUnauthorized: _onUnauthorized,
+      onUnauthorized: _onUnauthorized == null
+          ? null
+          : () => _onUnauthorized(server.id),
     );
     return client.getJson(
       '/system/status',

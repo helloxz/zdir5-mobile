@@ -37,13 +37,17 @@ class AuthRepository {
   }
 
   /// Refreshes the persisted cookie session for [server] and syncs CSRF + user metadata.
-  Future<SessionPayload> fetchSession(Server server) async {
+  Future<SessionPayload> fetchSession(
+    Server server, {
+    CancelToken? cancelToken,
+  }) async {
     final client = _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
     );
     final payload = await client.getJson(
       '/auth/session',
+      cancelToken: cancelToken,
       parseData: (raw) => SessionPayload.fromJson(raw as Map<String, dynamic>),
     );
 
@@ -55,7 +59,7 @@ class AuthRepository {
         role: payload.user!.role.wireValue,
         boundStorageId: payload.user!.storageId,
       );
-    } else {
+    } else if (cancelToken?.isCancelled != true) {
       await _secureStorage.clearServerCredentials(server.id);
     }
 

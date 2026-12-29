@@ -152,6 +152,38 @@ void main() {
       );
     });
 
+    test('resolveInitialLocation lands directly on target route without /splash',
+        () {
+      expect(
+        resolveInitialLocation(const AuthState.checking()),
+        '/splash',
+      );
+      expect(
+        resolveInitialLocation(
+          const AuthState(status: AuthStatus.unauthenticated),
+        ),
+        '/login',
+      );
+      expect(
+        resolveInitialLocation(
+          const AuthState(
+            status: AuthStatus.twoFactorRequired,
+            challengeToken: 'chg',
+          ),
+        ),
+        '/login/2fa',
+      );
+      expect(
+        resolveInitialLocation(
+          const AuthState(
+            status: AuthStatus.authenticated,
+            user: AuthUser(username: 'admin', role: UserRole.admin),
+          ),
+        ),
+        '/files',
+      );
+    });
+
     test('appRouterProvider keeps a single GoRouter instance across auth updates',
         () {
       final container = ProviderContainer(

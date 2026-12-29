@@ -13,6 +13,8 @@ import 'core/l10n/generated/app_localizations.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/cloud_air_theme.dart';
+import 'features/auth/presentation/auth_controller.dart';
+import 'features/auth/presentation/auth_feedback_host.dart';
 import 'features/share_inbox/presentation/share_inbox_host.dart';
 import 'features/update/presentation/app_update_host.dart';
 import 'shared/widgets/app_lock_gate.dart';
@@ -45,6 +47,9 @@ class _Zdir5AppState extends ConsumerState<Zdir5App>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(telemetryServiceProvider).checkAndReport());
+      unawaited(
+        ref.read(authControllerProvider.notifier).retryPendingVerification(),
+      );
     }
   }
 
@@ -88,9 +93,11 @@ class _Zdir5AppState extends ConsumerState<Zdir5App>
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
           child: AppLockGate(
-            child: ShareInboxHost(
-              child: AppUpdateHost(
-                child: child ?? const SizedBox.shrink(),
+            child: AuthFeedbackHost(
+              child: ShareInboxHost(
+                child: AppUpdateHost(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

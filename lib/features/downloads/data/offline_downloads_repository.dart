@@ -13,13 +13,15 @@ class OfflineDownloadsRepository {
   });
 
   final ZdirApiClientFactory _clientFactory;
-  final void Function()? _onUnauthorized;
+  final void Function(int serverId)? _onUnauthorized;
 
   ZdirApiClient _clientFor(Server server) {
     return _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
-      onUnauthorized: _onUnauthorized,
+      onUnauthorized: _onUnauthorized == null
+          ? null
+          : () => _onUnauthorized(server.id),
     );
   }
 

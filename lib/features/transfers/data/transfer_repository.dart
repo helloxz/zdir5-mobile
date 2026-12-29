@@ -34,7 +34,7 @@ class TransferRepository {
             downloadsDirProvider ?? getApplicationDocumentsDirectory;
 
   final ZdirApiClientFactory _clientFactory;
-  final void Function()? _onUnauthorized;
+  final void Function(int serverId)? _onUnauthorized;
   final Dio _directDio;
   final Future<Directory> Function() _downloadsDirProvider;
 
@@ -42,7 +42,9 @@ class TransferRepository {
     return _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
-      onUnauthorized: _onUnauthorized,
+      onUnauthorized: _onUnauthorized == null
+          ? null
+          : () => _onUnauthorized(server.id),
     );
   }
 
@@ -106,7 +108,7 @@ class TransferRepository {
       );
       return _decodeEntryEnvelope(response);
     } on DioException catch (err) {
-      throw _mapDioError(err);
+      throw _mapDioError(err, serverId: server.id);
     }
   }
 
@@ -190,7 +192,7 @@ class TransferRepository {
         statusCode: response.statusCode,
       );
     } on DioException catch (err) {
-      throw _mapDioError(err);
+      throw _mapDioError(err, serverId: server.id);
     }
   }
 
@@ -406,7 +408,7 @@ class TransferRepository {
       return await partFile.rename(target.path);
     } on DioException catch (err) {
       if (CancelToken.isCancel(err)) rethrow;
-      throw _mapDioError(err);
+      throw _mapDioError(err, serverId: server.id);
     }
   }
 
@@ -421,7 +423,10 @@ class TransferRepository {
     );
   }
 
-  ApiException _mapDioError(DioException error) {
+  ApiException _mapDioError(
+    DioException error, {
+    required int serverId,
+  }) {
     if (CancelToken.isCancel(error)) {
       return const ApiException(errorKey: 'ui.errors.aborted');
     }
@@ -430,7 +435,7 @@ class TransferRepository {
       final status = response.statusCode;
       final isUpstreamRedirect = ZdirApiClient.isCrossOriginRedirect(response);
       if (status == 401 && !isUpstreamRedirect) {
-        _onUnauthorized?.call();
+        _onUnauthorized?.call(serverId);
       }
       final raw = response.data;
       String? msgKey;

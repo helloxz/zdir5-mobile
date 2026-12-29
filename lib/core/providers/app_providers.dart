@@ -133,8 +133,10 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 final filesRepositoryProvider = Provider<FilesRepository>((ref) {
   return FilesRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -151,8 +153,10 @@ final previewRepositoryProvider = Provider<PreviewRepository>((ref) {
   return PreviewRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
     secureStorage: ref.watch(secureStorageServiceProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -166,8 +170,10 @@ final audioPlayerServiceProvider = Provider<AudioPlayerService>((ref) {
 final transferRepositoryProvider = Provider<TransferRepository>((ref) {
   return TransferRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -176,8 +182,10 @@ final transferRepositoryProvider = Provider<TransferRepository>((ref) {
 final sharesRepositoryProvider = Provider<SharesRepository>((ref) {
   return SharesRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -186,8 +194,10 @@ final sharesRepositoryProvider = Provider<SharesRepository>((ref) {
 final trashRepositoryProvider = Provider<TrashRepository>((ref) {
   return TrashRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -196,8 +206,10 @@ final trashRepositoryProvider = Provider<TrashRepository>((ref) {
 final accountRepositoryProvider = Provider<AccountRepository>((ref) {
   return AccountRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -206,8 +218,10 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
 final entitlementsRepositoryProvider = Provider<EntitlementsRepository>((ref) {
   return EntitlementsRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -217,8 +231,10 @@ final offlineDownloadsRepositoryProvider =
     Provider<OfflineDownloadsRepository>((ref) {
   return OfflineDownloadsRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -239,8 +255,10 @@ final vaultRepositoryProvider = Provider<VaultRepository>((ref) {
     clientFactory: ref.watch(apiClientFactoryProvider),
     secureStorage: ref.watch(secureStorageServiceProvider),
     vaultCache: ref.watch(vaultCacheServiceProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });
@@ -249,8 +267,10 @@ final vaultRepositoryProvider = Provider<VaultRepository>((ref) {
 final systemStatusRepositoryProvider = Provider<SystemStatusRepository>((ref) {
   return SystemStatusRepository(
     clientFactory: ref.watch(apiClientFactoryProvider),
-    onUnauthorized: () {
-      ref.read(authControllerProvider.notifier).handleSessionExpired();
+    onUnauthorized: (serverId) {
+      ref
+          .read(authControllerProvider.notifier)
+          .handleSessionExpired(serverId: serverId);
     },
   );
 });

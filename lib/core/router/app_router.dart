@@ -61,6 +61,18 @@ String? resolveAuthRedirect({
   }
 }
 
+/// Resolves the initial [GoRouter] location from the startup [AuthState] so
+/// preloaded sessions render `/files` or `/login` directly on frame 1 without
+/// flashing `/splash`.
+String resolveInitialLocation(AuthState authState) {
+  return switch (authState.status) {
+    AuthStatus.authenticated => AppDestination.files.routePath,
+    AuthStatus.unauthenticated => '/login',
+    AuthStatus.twoFactorRequired => '/login/2fa',
+    AuthStatus.checking => '/splash',
+  };
+}
+
 /// Application [GoRouter] provider with authentication and role guards.
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _AuthRouterRefreshNotifier();
@@ -70,8 +82,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   );
   ref.onDispose(refreshNotifier.dispose);
 
+  final initialAuth = ref.read(authControllerProvider);
+
   return GoRouter(
-    initialLocation: '/splash',
+    initialLocation: resolveInitialLocation(initialAuth),
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final authState = ref.read(authControllerProvider);

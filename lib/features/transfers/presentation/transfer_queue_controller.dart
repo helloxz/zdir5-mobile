@@ -139,10 +139,24 @@ class TransferQueueController extends Notifier<TransferQueueState> {
   final Map<String, DateTime> _lastDbProgressWrite = {};
 
   int? _boundServerId;
+  bool _disposed = false;
 
   @override
   TransferQueueState build() {
-    ref.onDispose(_cleanupAll);
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _cleanupAll();
+    });
+    ref.listen<SessionVerificationStatus>(
+      sessionVerificationStatusProvider,
+      (previous, next) {
+        if (next == SessionVerificationStatus.verified &&
+            previous != SessionVerificationStatus.verified) {
+          _pumpQueue();
+        }
+      },
+    );
     final auth = ref.watch(authControllerProvider);
     final server = auth.isAuthenticated ? auth.server : null;
 
@@ -155,7 +169,8 @@ class TransferQueueController extends Notifier<TransferQueueState> {
     if (_boundServerId != server.id) {
       _cleanupAll();
       _boundServerId = server.id;
-      Future.microtask(() => _bindServer(server.id));
+      final db = ref.read(appDatabaseProvider);
+      Future.microtask(() => _bindServer(server.id, db));
     }
 
     return const TransferQueueState();
@@ -175,16 +190,16 @@ class TransferQueueController extends Notifier<TransferQueueState> {
     _lastDbProgressWrite.clear();
   }
 
-  Future<void> _bindServer(int serverId) async {
-    final db = ref.read(appDatabaseProvider);
+  Future<void> _bindServer(int serverId, AppDatabase db) async {
+    if (_disposed || _boundServerId != serverId) return;
     await db.pauseInterruptedRunningTasks(serverId);
-    if (_boundServerId != serverId) return;
+    if (_disposed || _boundServerId != serverId) return;
 
     _tasksSub?.cancel();
     _tasksSub = db.watchTransferTasks(serverId).listen((tasks) {
-      if (_boundServerId != serverId) return;
+      if (_disposed || _boundServerId != serverId) return;
       state = state.copyWith(tasks: tasks);
-      _pumpQueue();
+      _pumpQueue(allowWhileVerifying: false);
     });
   }
 
@@ -404,8 +419,13 @@ class TransferQueueController extends Notifier<TransferQueueState> {
     await ref.read(appDatabaseProvider).clearFinishedTransferTasks(serverId);
   }
 
-  void _pumpQueue() {
+  void _pumpQueue({bool allowWhileVerifying = true}) {
     if (_runningIds.length >= maxConcurrent) return;
+    if (!allowWhileVerifying &&
+        ref.read(sessionVerificationStatusProvider) !=
+            SessionVerificationStatus.verified) {
+      return;
+    }
     final server = ref.read(authControllerProvider).server;
     if (server == null || server.id != _boundServerId) return;
 
@@ -483,7 +503,7 @@ class TransferQueueController extends Notifier<TransferQueueState> {
       }
       await _markFailed(initialTask.id, 'ui.errors.network');
     } on ApiException catch (err) {
-      if (err.errorKey == 'ui.errors.aborted') {
+      if (err.errorKey == 'ui.errors.aborted' || err.statusCode == 401) {
         await _handleInterruptedOutcome(initialTask.id);
         return;
       }

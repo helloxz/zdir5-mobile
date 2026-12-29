@@ -274,6 +274,7 @@ void main() {
       });
 
       var unauthorizedCalls = 0;
+      int? unauthorizedServerId;
       final factory = ZdirApiClientFactory(
         secureStorage,
         userAgent: customUserAgent,
@@ -284,7 +285,10 @@ void main() {
         clientFactory: factory,
         secureStorage: secureStorage,
         tempDirProvider: () async => tempDir,
-        onUnauthorized: () => unauthorizedCalls++,
+        onUnauthorized: (serverId) {
+          unauthorizedCalls++;
+          unauthorizedServerId = serverId;
+        },
       );
       final server = Server(
         id: 1,
@@ -367,6 +371,7 @@ void main() {
         ),
       );
       expect(unauthorizedCalls, 1);
+      expect(unauthorizedServerId, server.id);
     },
   );
 }

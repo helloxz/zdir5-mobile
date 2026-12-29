@@ -40,6 +40,9 @@ class _AppUpdateHostState extends ConsumerState<AppUpdateHost> {
     final auth = ref.read(authControllerProvider);
     if (!auth.isAuthenticated) return;
 
+    final verificationStatus = ref.read(sessionVerificationStatusProvider);
+    if (verificationStatus != SessionVerificationStatus.verified) return;
+
     _scheduled = true;
     unawaited(_runSilentCheck());
   }
@@ -73,6 +76,7 @@ class _AppUpdateHostState extends ConsumerState<AppUpdateHost> {
   @override
   Widget build(BuildContext context) {
     ref.watch(authControllerProvider.select((s) => s.status));
+    ref.watch(sessionVerificationStatusProvider);
     ref.watch(appLockControllerProvider.select((s) => s.appLocked));
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

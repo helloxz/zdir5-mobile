@@ -36,7 +36,7 @@ class PreviewRepository {
 
   final ZdirApiClientFactory _clientFactory;
   final SecureStorageService _secureStorage;
-  final void Function()? _onUnauthorized;
+  final void Function(int serverId)? _onUnauthorized;
   final Future<Directory> Function() _tempDirProvider;
   final int maxPreviewCacheBytes;
 
@@ -47,7 +47,9 @@ class PreviewRepository {
     return _clientFactory.createSessionClient(
       serverId: server.id,
       baseUrl: server.baseUrl,
-      onUnauthorized: _onUnauthorized,
+      onUnauthorized: _onUnauthorized == null
+          ? null
+          : () => _onUnauthorized(server.id),
     );
   }
 
@@ -74,7 +76,7 @@ class PreviewRepository {
         etag: response.headers.value(HttpHeaders.etagHeader) ?? '',
       );
     } on DioException catch (error) {
-      throw _mapPlainDioError(error);
+      throw _mapPlainDioError(error, serverId: server.id);
     }
   }
 
@@ -118,7 +120,7 @@ class PreviewRepository {
         etag: response.headers.value(HttpHeaders.etagHeader) ?? '',
       );
     } on DioException catch (error) {
-      throw _mapPlainDioError(error);
+      throw _mapPlainDioError(error, serverId: server.id);
     }
   }
 
@@ -331,7 +333,7 @@ class PreviewRepository {
       if (exceededMaxBytes && byteCap != null) {
         throw PreviewDownloadTooLargeException(byteCap);
       }
-      throw _mapPlainDioError(error);
+      throw _mapPlainDioError(error, serverId: server.id);
     }
   }
 
@@ -445,13 +447,16 @@ class PreviewRepository {
     return hash.toRadixString(16).padLeft(16, '0');
   }
 
-  ApiException _mapPlainDioError(DioException error) {
+  ApiException _mapPlainDioError(
+    DioException error, {
+    required int serverId,
+  }) {
     final response = error.response;
     if (response != null) {
       final status = response.statusCode;
       final isUpstreamRedirect = ZdirApiClient.isCrossOriginRedirect(response);
       if (status == 401 && !isUpstreamRedirect) {
-        _onUnauthorized?.call();
+        _onUnauthorized?.call(serverId);
       }
       String? msgKey;
       final raw = response.data;
