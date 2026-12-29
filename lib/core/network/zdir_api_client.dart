@@ -40,8 +40,9 @@ class ZdirApiClient {
                responseType: ResponseType.json,
              ),
            ) {
-    if (dio == null && httpClientAdapter != null) {
-      _dio.httpClientAdapter = httpClientAdapter;
+    if (dio == null) {
+      _dio.httpClientAdapter =
+          httpClientAdapter ?? createDefaultHttpClientAdapter(userAgent);
     }
     _dio.options.headers.putIfAbsent(
       HttpHeaders.userAgentHeader,
@@ -70,6 +71,37 @@ class ZdirApiClient {
   final Dio _dio;
   final AuthStrategy authStrategy;
   final void Function()? _onUnauthorized;
+
+  /// Builds the default [IOHttpClientAdapter] with [HttpClient.userAgent]
+  /// pinned to [userAgent].
+  ///
+  /// Dart's `dart:io` `HttpClient` pre-populates `User-Agent` from
+  /// `HttpClient.userAgent` when constructing a redirected request and only
+  /// copies headers that are still absent. Leaving `HttpClient.userAgent` at
+  /// its default (`Dart/3.x (dart:io)`) causes 302 redirects (such as 115
+  /// storage temporary CDN links) to drop the custom `ZdirMobile/...` header
+  /// and fail upstream UA validation with HTTP 403.
+  static IOHttpClientAdapter createDefaultHttpClientAdapter(String userAgent) {
+    return IOHttpClientAdapter(
+      createHttpClient: () => HttpClient()
+        ..idleTimeout = const Duration(seconds: 3)
+        ..userAgent = userAgent,
+    );
+  }
+
+  /// Returns whether [response] followed redirects onto an origin different
+  /// from the original Zdir5 request URI (for example, S3 or 115 CDN).
+  static bool isCrossOriginRedirect(Response<dynamic> response) {
+    if (response.redirects.isEmpty) return false;
+    final origin = response.requestOptions.uri;
+    var current = origin;
+    for (final redirect in response.redirects) {
+      current = current.resolveUri(redirect.location);
+    }
+    return current.scheme.toLowerCase() != origin.scheme.toLowerCase() ||
+        current.host.toLowerCase() != origin.host.toLowerCase() ||
+        current.port != origin.port;
+  }
 
   /// Exposed for specialized upload/download streaming in later milestones.
   Dio get dio => _dio;
@@ -222,14 +254,17 @@ class ZdirApiClient {
         msgKey = raw['msg'] as String;
       }
 
-      if (status == 401) {
+      final isUpstreamRedirect = isCrossOriginRedirect(response);
+      if (status == 401 && !isUpstreamRedirect) {
         _onUnauthorized?.call();
       }
 
       return ApiException(
         errorKey: (msgKey != null && msgKey.isNotEmpty)
             ? msgKey
-            : _fallbackKeyForStatus(status),
+            : isUpstreamRedirect
+                ? upstreamFallbackKeyForStatus(status)
+                : _fallbackKeyForStatus(status),
         statusCode: status,
         retryAfterSeconds: retryAfter,
       );
@@ -252,6 +287,21 @@ class ZdirApiClient {
     final raw = headers.value('retry-after');
     if (raw == null) return null;
     return int.tryParse(raw.trim());
+  }
+
+  /// Maps an HTTP status code from a cross-origin redirected upstream/CDN
+  /// response (without a Zdir5 JSON envelope) to a localized error key so
+  /// upstream 401/403 errors are not misreported as Zdir5 account permission
+  /// failures.
+  static String upstreamFallbackKeyForStatus(int? status) {
+    return switch (status) {
+      404 => 'files.not_found',
+      429 => 'storage.remote_rate_limited',
+      401 || 403 => 'storage.remote_upstream_error',
+      _ => (status != null && status >= 500)
+          ? 'storage.remote_upstream_error'
+          : 'ui.errors.unknown',
+    };
   }
 
   static String _fallbackKeyForStatus(int? status) {
@@ -279,7 +329,9 @@ class ZdirApiClientFactory {
     this._secureStorage, {
     HttpClientAdapter? httpClientAdapter,
     this.userAgent = AppConstants.fallbackUserAgent,
-  }) : _sharedAdapter = httpClientAdapter ?? IOHttpClientAdapter();
+  }) : _sharedAdapter =
+           httpClientAdapter ??
+           ZdirApiClient.createDefaultHttpClientAdapter(userAgent);
 
   final SecureStorageService _secureStorage;
   final HttpClientAdapter _sharedAdapter;

@@ -295,6 +295,11 @@ class PreviewRepository {
           'path': entry.path,
           'disposition': 'attachment',
         },
+        options: Options(
+          headers: const {
+            HttpHeaders.acceptHeader: '*/*',
+          },
+        ),
         cancelToken: effectiveCancelToken,
         onReceiveProgress: (received, total) {
           if (byteCap != null &&
@@ -444,7 +449,8 @@ class PreviewRepository {
     final response = error.response;
     if (response != null) {
       final status = response.statusCode;
-      if (status == 401) {
+      final isUpstreamRedirect = ZdirApiClient.isCrossOriginRedirect(response);
+      if (status == 401 && !isUpstreamRedirect) {
         _onUnauthorized?.call();
       }
       String? msgKey;
@@ -462,15 +468,17 @@ class PreviewRepository {
       return ApiException(
         errorKey: (msgKey != null && msgKey.isNotEmpty)
             ? msgKey
-            : switch (status) {
-                401 => 'auth.unauthenticated',
-                403 => 'auth.scope_forbidden',
-                404 => 'files.not_found',
-                409 => 'files.edit_conflict',
-                413 => 'files.edit_too_large',
-                415 => 'files.preview_unsupported',
-                _ => 'ui.errors.unknown',
-              },
+            : isUpstreamRedirect
+                ? ZdirApiClient.upstreamFallbackKeyForStatus(status)
+                : switch (status) {
+                    401 => 'auth.unauthenticated',
+                    403 => 'auth.scope_forbidden',
+                    404 => 'files.not_found',
+                    409 => 'files.edit_conflict',
+                    413 => 'files.edit_too_large',
+                    415 => 'files.preview_unsupported',
+                    _ => 'ui.errors.unknown',
+                  },
         statusCode: status,
       );
     }

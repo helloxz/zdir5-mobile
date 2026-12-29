@@ -356,6 +356,7 @@ class TransferRepository {
           responseType: ResponseType.stream,
           receiveTimeout: const Duration(minutes: 15),
           headers: {
+            HttpHeaders.acceptHeader: '*/*',
             if (existingBytes > 0)
               HttpHeaders.rangeHeader: 'bytes=$existingBytes-',
           },
@@ -427,7 +428,8 @@ class TransferRepository {
     final response = error.response;
     if (response != null) {
       final status = response.statusCode;
-      if (status == 401) {
+      final isUpstreamRedirect = ZdirApiClient.isCrossOriginRedirect(response);
+      if (status == 401 && !isUpstreamRedirect) {
         _onUnauthorized?.call();
       }
       final raw = response.data;
@@ -438,12 +440,15 @@ class TransferRepository {
       return ApiException(
         errorKey: (msgKey != null && msgKey.isNotEmpty)
             ? msgKey
-            : switch (status) {
-                401 => 'auth.unauthenticated',
-                409 => 'files.already_exists',
-                413 => 'files.too_large',
-                _ => 'ui.errors.unknown',
-              },
+            : isUpstreamRedirect
+                ? ZdirApiClient.upstreamFallbackKeyForStatus(status)
+                : switch (status) {
+                    401 => 'auth.unauthenticated',
+                    403 => 'auth.scope_forbidden',
+                    409 => 'files.already_exists',
+                    413 => 'files.too_large',
+                    _ => 'ui.errors.unknown',
+                  },
         statusCode: status,
       );
     }
