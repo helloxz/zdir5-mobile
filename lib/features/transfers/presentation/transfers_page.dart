@@ -41,7 +41,49 @@ class TransfersPage extends ConsumerStatefulWidget {
 }
 
 class _TransfersPageState extends ConsumerState<TransfersPage> {
+  static const Duration _segmentSwitchDuration = Duration(milliseconds: 260);
+
   _TransferCenterSegment _segment = _TransferCenterSegment.local;
+  late final PageController _pageController;
+  bool _wasShowingOfflineSegment = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _segment.index);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  /// Switches the active top-level Transfer Center tab and animates the
+  /// underlying [PageView] when attached.
+  void _selectSegment(_TransferCenterSegment target) {
+    if (_segment != target) {
+      setState(() => _segment = target);
+    }
+    if (_pageController.positions.length == 1) {
+      unawaited(
+        _pageController.animateToPage(
+          target.index,
+          duration: _segmentSwitchDuration,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+  }
+
+  /// Keeps [_segment] synchronized when the user swipes horizontally between
+  /// the Local Transfers and Offline Downloads pages.
+  void _handlePageChanged(int index) {
+    final next = _TransferCenterSegment.values[index];
+    if (next != _segment) {
+      setState(() => _segment = next);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +101,17 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
         ? _segment
         : _TransferCenterSegment.local;
 
+    if (showOfflineSegment && !_wasShowingOfflineSegment) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _pageController.positions.length != 1) return;
+        final currentPage = _pageController.page?.round();
+        if (currentPage != _segment.index) {
+          _pageController.jumpToPage(_segment.index);
+        }
+      });
+    }
+    _wasShowingOfflineSegment = showOfflineSegment;
+
     final queueState = ref.watch(transferQueueControllerProvider);
     final controller = ref.read(transferQueueControllerProvider.notifier);
     final offlineActiveCount = showOfflineSegment
@@ -67,6 +120,14 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           )
         : 0;
     final filtered = queueState.filteredTasks;
+
+    final localTransfersBody = _buildLocalTransfersBody(
+      context: context,
+      l10n: l10n,
+      queueState: queueState,
+      controller: controller,
+      filtered: filtered,
+    );
 
     return SafeArea(
       bottom: false,
@@ -163,100 +224,107 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
           if (showOfflineSegment)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: tokens.surfaceVariant,
-                  borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _SegmentPill(
-                        label: queueState.activeCount > 0
-                            ? '${l10n.transfersLocalSegment} (${queueState.activeCount})'
-                            : l10n.transfersLocalSegment,
-                        selected:
-                            activeSegment == _TransferCenterSegment.local,
-                        onTap: () => setState(
-                          () => _segment = _TransferCenterSegment.local,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: _SegmentPill(
-                        label: offlineActiveCount > 0
-                            ? '${l10n.navOfflineDownloads} ($offlineActiveCount)'
-                            : l10n.navOfflineDownloads,
-                        selected:
-                            activeSegment == _TransferCenterSegment.offline,
-                        onTap: () => setState(
-                          () => _segment = _TransferCenterSegment.offline,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              child: _SegmentedTabBar(
+                controller: _pageController,
+                activeIndex: activeSegment.index,
+                localLabel: queueState.activeCount > 0
+                    ? '${l10n.transfersLocalSegment} (${queueState.activeCount})'
+                    : l10n.transfersLocalSegment,
+                offlineLabel: offlineActiveCount > 0
+                    ? '${l10n.navOfflineDownloads} ($offlineActiveCount)'
+                    : l10n.navOfflineDownloads,
+                onSelectLocal: () =>
+                    _selectSegment(_TransferCenterSegment.local),
+                onSelectOffline: () =>
+                    _selectSegment(_TransferCenterSegment.offline),
               ),
             ),
 
-          if (activeSegment == _TransferCenterSegment.offline)
-            const Expanded(child: OfflineDownloadsView())
-          else ...[
-            // Filter pills
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+          if (showOfflineSegment)
+            Expanded(
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: _handlePageChanged,
                 children: [
-                  for (final tab in TransferFilterTab.values) ...[
-                    _FilterPill(
-                      label: _filterLabel(l10n, tab),
-                      selected: queueState.filter == tab,
-                      onTap: () => controller.setFilter(tab),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
+                  localTransfersBody,
+                  OfflineDownloadsView(
+                    pollingEnabled:
+                        activeSegment == _TransferCenterSegment.offline,
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-
-            // Task list or empty state
-            Expanded(
-              child: filtered.isEmpty
-                  ? _EmptyTransferView(
-                      isFiltered: queueState.tasks.isNotEmpty &&
-                          queueState.filter != TransferFilterTab.all,
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final task = filtered[index];
-                        return _TransferTaskCard(
-                          task: task,
-                          transferredBytes: queueState.transferredBytesFor(task),
-                          progress: queueState.progressFor(task),
-                          onPrimaryAction: _primaryActionFor(
-                            context: context,
-                            controller: controller,
-                            task: task,
-                          ),
-                          onOpenMenu: () => _showTaskActionSheet(
-                            context: context,
-                            controller: controller,
-                            task: task,
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
+            )
+          else
+            Expanded(child: localTransfersBody),
         ],
       ),
+    );
+  }
+
+  /// Builds the Local Transfers filter bar and task list body.
+  Widget _buildLocalTransfersBody({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required TransferQueueState queueState,
+    required TransferQueueController controller,
+    required List<TransferTask> filtered,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Filter pills
+        SizedBox(
+          height: 36,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final tab in TransferFilterTab.values) ...[
+                _FilterPill(
+                  label: _filterLabel(l10n, tab),
+                  selected: queueState.filter == tab,
+                  onTap: () => controller.setFilter(tab),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Task list or empty state
+        Expanded(
+          child: filtered.isEmpty
+              ? _EmptyTransferView(
+                  isFiltered: queueState.tasks.isNotEmpty &&
+                      queueState.filter != TransferFilterTab.all,
+                )
+              : ListView.separated(
+                  key: const PageStorageKey<String>('transfers_local_list'),
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, index) {
+                    final task = filtered[index];
+                    return _TransferTaskCard(
+                      task: task,
+                      transferredBytes: queueState.transferredBytesFor(task),
+                      progress: queueState.progressFor(task),
+                      onPrimaryAction: _primaryActionFor(
+                        context: context,
+                        controller: controller,
+                        task: task,
+                      ),
+                      onOpenMenu: () => _showTaskActionSheet(
+                        context: context,
+                        controller: controller,
+                        task: task,
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -645,35 +713,116 @@ class _TransfersPageState extends ConsumerState<TransfersPage> {
   }
 }
 
+/// Two-segment pill switcher whose sliding indicator tracks [controller] in
+/// real time during horizontal swipes and animated tab transitions.
+class _SegmentedTabBar extends StatelessWidget {
+  const _SegmentedTabBar({
+    required this.controller,
+    required this.activeIndex,
+    required this.localLabel,
+    required this.offlineLabel,
+    required this.onSelectLocal,
+    required this.onSelectOffline,
+  });
+
+  final PageController controller;
+  final int activeIndex;
+  final String localLabel;
+  final String offlineLabel;
+  final VoidCallback onSelectLocal;
+  final VoidCallback onSelectOffline;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.cloudAir;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: tokens.surfaceVariant,
+        borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
+      ),
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (context, _) {
+          final rawPage = controller.positions.length == 1 &&
+                  controller.position.haveDimensions
+              ? (controller.page ?? activeIndex.toDouble())
+              : activeIndex.toDouble();
+          final progress = rawPage.clamp(0.0, 1.0);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: Align(
+                  alignment: AlignmentDirectional(progress * 2 - 1, 0),
+                  child: FractionallySizedBox(
+                    widthFactor: 0.5,
+                    heightFactor: 1.0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tokens.surface,
+                        borderRadius: BorderRadius.circular(
+                          CloudAirTokens.radiusPill,
+                        ),
+                        boxShadow: tokens.cardShadow,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SegmentPill(
+                      label: localLabel,
+                      selectionWeight: 1.0 - progress,
+                      onTap: onSelectLocal,
+                    ),
+                  ),
+                  Expanded(
+                    child: _SegmentPill(
+                      label: offlineLabel,
+                      selectionWeight: progress,
+                      onTap: onSelectOffline,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _SegmentPill extends StatelessWidget {
   const _SegmentPill({
     required this.label,
-    required this.selected,
+    required this.selectionWeight,
     required this.onTap,
   });
 
   final String label;
-  final bool selected;
+  final double selectionWeight;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
+    final selected = selectionWeight >= 0.5;
+    final textColor = Color.lerp(
+      tokens.inkSecondary,
+      tokens.brandText,
+      selectionWeight,
+    );
     return Material(
-      color: selected ? tokens.surface : Colors.transparent,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
       child: InkWell(
         borderRadius: BorderRadius.circular(CloudAirTokens.radiusPill),
         onTap: onTap,
-        child: Container(
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: selected
-              ? BoxDecoration(
-                  borderRadius:
-                      BorderRadius.circular(CloudAirTokens.radiusPill),
-                  boxShadow: tokens.cardShadow,
-                )
-              : null,
           child: Text(
             label,
             maxLines: 1,
@@ -682,7 +831,7 @@ class _SegmentPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-              color: selected ? tokens.brandText : tokens.inkSecondary,
+              color: textColor,
             ),
           ),
         ),

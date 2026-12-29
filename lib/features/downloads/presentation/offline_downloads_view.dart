@@ -27,11 +27,25 @@ import 'offline_downloads_controller.dart';
 /// and inside the standalone Tablet-Landscape `/downloads` page.
 ///
 /// Lifecycle guarantees:
-/// - Acquires 4-second silent polling on mount and when the app resumes.
-/// - Immediately releases polling on `AppLifecycleState.inactive` / `paused`
-///   and on widget disposal to save battery and mobile data.
+/// - Acquires 4-second silent polling on mount (when [pollingEnabled] is
+///   `true`) and when the app resumes.
+/// - Immediately releases polling on `AppLifecycleState.inactive` / `paused`,
+///   when [pollingEnabled] becomes `false`, and on widget disposal to save
+///   battery and mobile data.
 class OfflineDownloadsView extends ConsumerStatefulWidget {
-  const OfflineDownloadsView({super.key});
+  const OfflineDownloadsView({
+    super.key,
+    this.pollingEnabled = true,
+  });
+
+  /// Whether this view should actively hold a polling lease while mounted and
+  /// in the foreground.
+  ///
+  /// Defaults to `true` for standalone routes (e.g., Tablet-Landscape
+  /// `/downloads`). Swipeable containers such as the Transfer Center `PageView`
+  /// can set this to `false` until the page is actually selected so uncommitted
+  /// peek drags do not trigger background requests.
+  final bool pollingEnabled;
 
   @override
   ConsumerState<OfflineDownloadsView> createState() =>
@@ -42,6 +56,7 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
     with WidgetsBindingObserver {
   late final OfflineDownloadsController _downloadsController;
   bool _holdingPoll = false;
+  bool _appResumed = true;
 
   @override
   void initState() {
@@ -51,8 +66,23 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _acquirePoll();
+      _syncPolling();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant OfflineDownloadsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pollingEnabled != widget.pollingEnabled) {
+      if (!widget.pollingEnabled) {
+        _releasePoll();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _syncPolling();
+        });
+      }
+    }
   }
 
   @override
@@ -65,10 +95,20 @@ class _OfflineDownloadsViewState extends ConsumerState<OfflineDownloadsView>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _acquirePoll();
+      _appResumed = true;
+      _syncPolling();
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _appResumed = false;
+      _releasePoll();
+    }
+  }
+
+  void _syncPolling() {
+    if (widget.pollingEnabled && _appResumed) {
+      _acquirePoll();
+    } else {
       _releasePoll();
     }
   }
