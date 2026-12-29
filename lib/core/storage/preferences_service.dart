@@ -81,6 +81,9 @@ class PreferencesService {
   static const String _telemetryLastAttemptDayKey =
       'pref_telemetry_last_attempt_day';
   static const String _telemetryLastStatusKey = 'pref_telemetry_last_status';
+  static const String _updateLastSilentCheckMsKey =
+      'pref_update_last_silent_check_ms';
+  static const String _updateSkippedVersionKey = 'pref_update_skipped_version';
   static const List<double> _supportedPlaybackSpeeds = [
     0.5,
     0.75,
@@ -291,4 +294,25 @@ class PreferencesService {
   /// Persists the outcome of the last telemetry attempt.
   Future<bool> setTelemetryLastStatus(String status) =>
       _prefs.setString(_telemetryLastStatusKey, status);
+
+  /// Reads the UTC epoch milliseconds of the last silent app update check.
+  int? getUpdateLastSilentCheckMs() =>
+      _prefs.getInt(_updateLastSilentCheckMsKey);
+
+  /// Persists the UTC epoch milliseconds of the last silent app update check.
+  Future<bool> setUpdateLastSilentCheckMs(int epochMs) =>
+      _prefs.setInt(_updateLastSilentCheckMsKey, epochMs);
+
+  /// Reads the remote app version string explicitly skipped by the user.
+  String? getUpdateSkippedVersion() =>
+      _prefs.getString(_updateSkippedVersionKey);
+
+  /// Saves or clears the remote app version string skipped by the user.
+  Future<bool> setUpdateSkippedVersion(String? version) {
+    final normalized = version?.trim();
+    if (normalized == null || normalized.isEmpty) {
+      return _prefs.remove(_updateSkippedVersionKey);
+    }
+    return _prefs.setString(_updateSkippedVersionKey, normalized);
+  }
 }

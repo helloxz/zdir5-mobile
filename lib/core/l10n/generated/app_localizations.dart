@@ -1199,7 +1199,7 @@ abstract class AppLocalizations {
   /// No description provided for @previewOpenAction.
   ///
   /// In en, this message translates to:
-  /// **'Open Preview'**
+  /// **'Preview'**
   String get previewOpenAction;
 
   /// No description provided for @previewOpenExternal.
@@ -3505,6 +3505,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in to Zdir5 before uploading shared files'**
   String get shareInboxSignInRequired;
+
+  /// No description provided for @settingsAboutSection.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsAboutSection;
+
+  /// No description provided for @settingsCheckUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for Updates'**
+  String get settingsCheckUpdateTitle;
+
+  /// No description provided for @settingsCheckingUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking...'**
+  String get settingsCheckingUpdate;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Available'**
+  String get updateAvailableTitle;
+
+  /// No description provided for @updateCurrentToLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'v{current} → v{latest}'**
+  String updateCurrentToLatest(String current, String latest);
+
+  /// No description provided for @updateNoNotesFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version is available. Open your browser to download the latest APK.'**
+  String get updateNoNotesFallback;
+
+  /// No description provided for @updateDownloadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get updateDownloadAction;
+
+  /// No description provided for @updateLaterAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLaterAction;
+
+  /// No description provided for @updateSkipVersionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip This Version'**
+  String get updateSkipVersionAction;
+
+  /// No description provided for @updateAlreadyLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'You are on the latest version (v{version})'**
+  String updateAlreadyLatest(String version);
+
+  /// No description provided for @updateCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to check for updates. Please try again later.'**
+  String get updateCheckFailed;
+
+  /// No description provided for @updateOpenBrowserFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to open browser. Please visit the download page manually.'**
+  String get updateOpenBrowserFailed;
 }
 
 class _AppLocalizationsDelegate

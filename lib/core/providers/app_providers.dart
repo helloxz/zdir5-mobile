@@ -29,6 +29,7 @@ import '../security/biometric_auth_service.dart';
 import '../storage/preferences_service.dart';
 import '../storage/secure_storage_service.dart';
 import '../telemetry/telemetry_service.dart';
+import '../update/app_update_service.dart';
 
 /// Must be overridden at application startup with an initialized [SharedPreferences].
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -48,6 +49,16 @@ final secureStorageServiceProvider = Provider<SecureStorageService>((ref) {
 /// Anonymous, opt-out daily usage telemetry service.
 final telemetryServiceProvider = Provider<TelemetryService>((ref) {
   final service = TelemetryService(ref.watch(preferencesServiceProvider));
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Android-only in-app update discovery service backed by `soft.xiaoz.org`.
+final appUpdateServiceProvider = Provider<AppUpdateService>((ref) {
+  final service = AppUpdateService(
+    ref.watch(preferencesServiceProvider),
+    userAgent: ref.watch(appUserAgentProvider),
+  );
   ref.onDispose(service.dispose);
   return service;
 });

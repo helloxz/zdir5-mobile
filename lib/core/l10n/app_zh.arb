@@ -183,7 +183,7 @@
   "filesArchiveCompleted": "归档任务已完成：{target}",
   "filesArchiveFailed": "归档任务失败",
   "filesArchiveProcessed": "已处理 {size}",
-  "previewOpenAction": "原生预览",
+  "previewOpenAction": "预览",
   "previewOpenExternal": "系统打开",
   "previewShareFile": "系统分享",
   "previewDownloading": "正在加载文件...",
@@ -567,5 +567,17 @@
   "shareInboxVaultUploading": "正在加密上传 ({current}/{total})...",
   "shareInboxVaultUploadDone": "已加密上传 {count} 个文件到保险库",
   "shareInboxVaultUploadPartial": "已加密上传 {succeeded} 个，失败 {failed} 个",
-  "shareInboxSignInRequired": "请先登录 Zdir5 账号后再上传分享文件"
+  "shareInboxSignInRequired": "请先登录 Zdir5 账号后再上传分享文件",
+  "settingsAboutSection": "关于",
+  "settingsCheckUpdateTitle": "检查更新",
+  "settingsCheckingUpdate": "检查中...",
+  "updateAvailableTitle": "发现新版本",
+  "updateCurrentToLatest": "v{current} → v{latest}",
+  "updateNoNotesFallback": "新版本已发布，前往浏览器下载最新安装包。",
+  "updateDownloadAction": "前往下载",
+  "updateLaterAction": "稍后再说",
+  "updateSkipVersionAction": "忽略此版本",
+  "updateAlreadyLatest": "当前已是最新版本 (v{version})",
+  "updateCheckFailed": "检查更新失败，请稍后重试",
+  "updateOpenBrowserFailed": "无法打开浏览器，请手动访问下载页面"
 }

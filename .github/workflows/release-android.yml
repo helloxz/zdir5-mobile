@@ -188,6 +188,13 @@ jobs:
           ls -lh
           cat SHA256SUMS.txt
 
+      - name: Prepare update changelog
+        if: steps.meta.outputs.is_release == 'true' && steps.meta.outputs.is_prerelease == 'false'
+        run: |
+          set -euo pipefail
+          node scripts/changelog-section.mjs "${{ steps.meta.outputs.version_name }}" release-assets/README.md
+          cat release-assets/README.md
+
       - name: Clean up temporary keystore
         if: always()
         shell: bash
@@ -219,3 +226,13 @@ jobs:
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
+
+      - name: Publish update packages to soft.xiaoz.org
+        if: steps.meta.outputs.is_release == 'true' && steps.meta.outputs.is_prerelease == 'false'
+        env:
+          ZDIR_API_URL: ${{ vars.ZDIR_API_URL || secrets.ZDIR_API_URL }}
+          ZDIR_API_TOKEN: ${{ secrets.ZDIR_API_TOKEN }}
+          ZDIR_STORAGE_ID: ${{ vars.ZDIR_STORAGE_ID || secrets.ZDIR_STORAGE_ID }}
+          ZDIR_UPDATE_PATH: ${{ vars.ZDIR_UPDATE_PATH || secrets.ZDIR_UPDATE_PATH }}
+          VERSION: ${{ steps.meta.outputs.version_name }}
+        run: bash scripts/publish-update.sh

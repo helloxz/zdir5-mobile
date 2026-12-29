@@ -14,6 +14,7 @@ import '../../../shared/widgets/cloud_air_card.dart';
 import '../../account/presentation/webdav_settings_sheet.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../servers/presentation/server_list_sheet.dart';
+import '../../update/presentation/app_update_dialog.dart';
 import 'change_password_sheet.dart';
 
 /// Settings and account page adapting cleanly between administrator and
@@ -30,6 +31,7 @@ class SettingsPage extends ConsumerStatefulWidget {
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   int? _cacheBytes;
   bool _clearingCache = false;
+  bool _checkingUpdate = false;
 
   @override
   void initState() {
@@ -234,6 +236,42 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  Future<void> _checkForUpdates() async {
+    if (_checkingUpdate) return;
+    setState(() => _checkingUpdate = true);
+    try {
+      final result = await ref.read(appUpdateServiceProvider).checkForUpdate();
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      if (result.hasUpdate) {
+        await AppUpdateDialog.show(
+          context: context,
+          result: result,
+          allowSkip: true,
+        );
+      } else {
+        final normalized = result.currentVersion.startsWith('v') ||
+                result.currentVersion.startsWith('V')
+            ? result.currentVersion.substring(1)
+            : result.currentVersion;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.updateAlreadyLatest(normalized))),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.updateCheckFailed),
+          backgroundColor: context.cloudAir.danger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.cloudAir;
@@ -246,6 +284,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     final telemetryEnabled = ref.watch(telemetryEnabledProvider);
     final rawVersion = ref.watch(appVersionProvider).valueOrNull?.trim();
+    final supportsAppUpdate =
+        ref.watch(appUpdateServiceProvider).isSupportedPlatform;
 
     final user = authState.user;
     final server = authState.server;
@@ -517,6 +557,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       .setEnabled(enabled),
                 ),
               ),
+
+              if (supportsAppUpdate) ...[
+                const SizedBox(height: 20),
+                Padding(
+                  padding: const EdgeInsets.only(left: 6, bottom: 8),
+                  child: Text(
+                    l10n.settingsAboutSection,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.inkSecondary,
+                    ),
+                  ),
+                ),
+                CloudAirCard(
+                  child: _SettingsRow(
+                    icon: LucideIcons.arrowUpCircle,
+                    title: l10n.settingsCheckUpdateTitle,
+                    value: _checkingUpdate
+                        ? l10n.settingsCheckingUpdate
+                        : (rawVersion != null && rawVersion.isNotEmpty
+                            ? (rawVersion.startsWith('v')
+                                ? rawVersion
+                                : 'v$rawVersion')
+                            : ''),
+                    onTap: _checkForUpdates,
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 24),
               OutlinedButton.icon(

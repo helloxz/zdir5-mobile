@@ -96,4 +96,23 @@ void main() {
       expect(prefs.getAudioVolume(), 0.0);
     });
   });
+
+  group('PreferencesService app update preferences', () {
+    test('persists silent check timestamp and skipped version', () async {
+      SharedPreferences.setMockInitialValues({});
+      final first = PreferencesService(await SharedPreferences.getInstance());
+      expect(first.getUpdateLastSilentCheckMs(), isNull);
+      expect(first.getUpdateSkippedVersion(), isNull);
+
+      await first.setUpdateLastSilentCheckMs(1767000000000);
+      await first.setUpdateSkippedVersion('0.0.7');
+
+      final second = PreferencesService(await SharedPreferences.getInstance());
+      expect(second.getUpdateLastSilentCheckMs(), 1767000000000);
+      expect(second.getUpdateSkippedVersion(), '0.0.7');
+
+      await second.setUpdateSkippedVersion(null);
+      expect(second.getUpdateSkippedVersion(), isNull);
+    });
+  });
 }

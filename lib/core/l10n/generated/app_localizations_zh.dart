@@ -606,7 +606,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get previewOpenAction => '原生预览';
+  String get previewOpenAction => '预览';
 
   @override
   String get previewOpenExternal => '系统打开';
@@ -1857,4 +1857,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get shareInboxSignInRequired => '请先登录 Zdir5 账号后再上传分享文件';
+
+  @override
+  String get settingsAboutSection => '关于';
+
+  @override
+  String get settingsCheckUpdateTitle => '检查更新';
+
+  @override
+  String get settingsCheckingUpdate => '检查中...';
+
+  @override
+  String get updateAvailableTitle => '发现新版本';
+
+  @override
+  String updateCurrentToLatest(String current, String latest) {
+    return 'v$current → v$latest';
+  }
+
+  @override
+  String get updateNoNotesFallback => '新版本已发布，前往浏览器下载最新安装包。';
+
+  @override
+  String get updateDownloadAction => '前往下载';
+
+  @override
+  String get updateLaterAction => '稍后再说';
+
+  @override
+  String get updateSkipVersionAction => '忽略此版本';
+
+  @override
+  String updateAlreadyLatest(String version) {
+    return '当前已是最新版本 (v$version)';
+  }
+
+  @override
+  String get updateCheckFailed => '检查更新失败，请稍后重试';
+
+  @override
+  String get updateOpenBrowserFailed => '无法打开浏览器，请手动访问下载页面';
 }

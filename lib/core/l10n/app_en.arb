@@ -343,7 +343,7 @@
       }
     }
   },
-  "previewOpenAction": "Open Preview",
+  "previewOpenAction": "Preview",
   "previewOpenExternal": "Open With",
   "previewShareFile": "Share",
   "previewDownloading": "Downloading...",
@@ -1085,5 +1085,34 @@
       }
     }
   },
-  "shareInboxSignInRequired": "Sign in to Zdir5 before uploading shared files"
+  "shareInboxSignInRequired": "Sign in to Zdir5 before uploading shared files",
+  "settingsAboutSection": "About",
+  "settingsCheckUpdateTitle": "Check for Updates",
+  "settingsCheckingUpdate": "Checking...",
+  "updateAvailableTitle": "Update Available",
+  "updateCurrentToLatest": "v{current} → v{latest}",
+  "@updateCurrentToLatest": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      }
+    }
+  },
+  "updateNoNotesFallback": "A new version is available. Open your browser to download the latest APK.",
+  "updateDownloadAction": "Download",
+  "updateLaterAction": "Later",
+  "updateSkipVersionAction": "Skip This Version",
+  "updateAlreadyLatest": "You are on the latest version (v{version})",
+  "@updateAlreadyLatest": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateCheckFailed": "Failed to check for updates. Please try again later.",
+  "updateOpenBrowserFailed": "Unable to open browser. Please visit the download page manually."
 }

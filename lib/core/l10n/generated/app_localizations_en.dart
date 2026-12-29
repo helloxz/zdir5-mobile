@@ -625,7 +625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get previewOpenAction => 'Open Preview';
+  String get previewOpenAction => 'Preview';
 
   @override
   String get previewOpenExternal => 'Open With';
@@ -1943,4 +1943,47 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shareInboxSignInRequired =>
       'Sign in to Zdir5 before uploading shared files';
+
+  @override
+  String get settingsAboutSection => 'About';
+
+  @override
+  String get settingsCheckUpdateTitle => 'Check for Updates';
+
+  @override
+  String get settingsCheckingUpdate => 'Checking...';
+
+  @override
+  String get updateAvailableTitle => 'Update Available';
+
+  @override
+  String updateCurrentToLatest(String current, String latest) {
+    return 'v$current → v$latest';
+  }
+
+  @override
+  String get updateNoNotesFallback =>
+      'A new version is available. Open your browser to download the latest APK.';
+
+  @override
+  String get updateDownloadAction => 'Download';
+
+  @override
+  String get updateLaterAction => 'Later';
+
+  @override
+  String get updateSkipVersionAction => 'Skip This Version';
+
+  @override
+  String updateAlreadyLatest(String version) {
+    return 'You are on the latest version (v$version)';
+  }
+
+  @override
+  String get updateCheckFailed =>
+      'Failed to check for updates. Please try again later.';
+
+  @override
+  String get updateOpenBrowserFailed =>
+      'Unable to open browser. Please visit the download page manually.';
 }
