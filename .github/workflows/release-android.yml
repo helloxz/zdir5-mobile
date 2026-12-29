@@ -188,13 +188,6 @@ jobs:
           ls -lh
           cat SHA256SUMS.txt
 
-      - name: Prepare update changelog
-        if: steps.meta.outputs.is_release == 'true' && steps.meta.outputs.is_prerelease == 'false'
-        run: |
-          set -euo pipefail
-          node scripts/changelog-section.mjs "${{ steps.meta.outputs.version_name }}" release-assets/README.md
-          cat release-assets/README.md
-
       - name: Clean up temporary keystore
         if: always()
         shell: bash
@@ -207,25 +200,69 @@ jobs:
           path: release-assets/*
           retention-days: 14
 
-      - name: Publish GitHub Release
+      - name: Upload assets to GitHub Release
+        id: gh_release
         if: steps.meta.outputs.is_release == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.meta.outputs.tag_name }}
-          name: Zdir5 Mobile ${{ steps.meta.outputs.tag_name }}
-          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
-          generate_release_notes: true
-          body: |
-            ### Android 安装包说明 / Android Downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            echo "existed=true" >> "$GITHUB_OUTPUT"
+            gh release upload "${TAG_NAME}" release-assets/*.apk release-assets/SHA256SUMS.txt --clobber
+          else
+            echo "existed=false" >> "$GITHUB_OUTPUT"
+            create_args=(
+              release create "${TAG_NAME}"
+              release-assets/*.apk
+              release-assets/SHA256SUMS.txt
+              --title "${TAG_NAME}"
+              --generate-notes
+              --verify-tag
+            )
+            if [[ "${IS_PRERELEASE}" == "true" ]]; then
+              create_args+=(--prerelease)
+            fi
+            gh "${create_args[@]}"
+          fi
 
-            - **`arm64-v8a.apk`**（推荐）：适用于绝大多数现代 64 位 Android 手机与平板，体积更小。
-            - **`armeabi-v7a.apk`**：适用于较老的 32 位 Android 设备。
-            - **`SHA256SUMS.txt`**：各安装包 SHA-256 校验值。
+      - name: Prepare update README.md from GitHub Release
+        if: steps.meta.outputs.is_release == 'true' && steps.meta.outputs.is_prerelease == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          RELEASE_EXISTED: ${{ steps.gh_release.outputs.existed }}
+        run: |
+          set -euo pipefail
+          rm -f release-assets/README.md
 
-            > Version: `${{ steps.meta.outputs.version_name }}` (Build `${{ steps.meta.outputs.build_number }}`)
-          files: |
-            release-assets/*.apk
-            release-assets/SHA256SUMS.txt
+          write_release_body() {
+            local raw_body=""
+            raw_body="$(gh release view "${TAG_NAME}" --json body --jq '.body // ""' 2>/dev/null || true)"
+            node -e '
+              const fs = require("node:fs");
+              const cleaned = process.argv[1].replace(/\r\n/g, "\n").trim();
+              if (!cleaned) process.exit(1);
+              fs.writeFileSync("release-assets/README.md", `${cleaned}\n`);
+            ' "$raw_body"
+          }
+
+          if [[ "${RELEASE_EXISTED}" == "true" ]] && write_release_body; then
+            echo "Using GitHub Release body for release-assets/README.md"
+          elif node scripts/changelog-section.mjs "${VERSION_NAME}" release-assets/README.md 2>/dev/null; then
+            echo "Using CHANGELOG.md section for release-assets/README.md"
+          elif write_release_body; then
+            echo "Using generated GitHub Release notes for release-assets/README.md"
+          else
+            echo "No release notes found; proceeding without README.md"
+          fi
+
+          if [[ -s release-assets/README.md ]]; then
+            cat release-assets/README.md
+          fi
 
       - name: Publish update packages to soft.xiaoz.org
         if: steps.meta.outputs.is_release == 'true' && steps.meta.outputs.is_prerelease == 'false'

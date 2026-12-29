@@ -67,11 +67,18 @@ if [ "$status" != "200" ] && [ "$status" != "409" ]; then
 fi
 
 upload_resp="${TMP_DIR}/upload.json"
-for file in \
-  "release-assets/zdir5-mobile-v${VERSION}-android-arm64-v8a.apk" \
-  "release-assets/zdir5-mobile-v${VERSION}-android-armeabi-v7a.apk" \
-  release-assets/SHA256SUMS.txt \
-  release-assets/README.md
+files=(
+  "release-assets/zdir5-mobile-v${VERSION}-android-arm64-v8a.apk"
+  "release-assets/zdir5-mobile-v${VERSION}-android-armeabi-v7a.apk"
+  "release-assets/SHA256SUMS.txt"
+)
+if [ -s release-assets/README.md ]; then
+  files+=("release-assets/README.md")
+else
+  echo "Skipping release-assets/README.md (not present or empty)"
+fi
+
+for file in "${files[@]}"
 do
   [ -f "$file" ] || { echo "Missing file to upload: ${file}" >&2; exit 1; }
   curl --fail-with-body -sS -X POST \
