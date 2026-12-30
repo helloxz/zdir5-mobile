@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
@@ -154,7 +155,13 @@ class VaultState {
 ///
 /// Strictly refuses all API calls for non-administrator users.
 class VaultController extends Notifier<VaultState> {
+  /// Overridable clock hook used by unit tests to verify wall-clock idle
+  /// auto-lock across background suspension.
+  @visibleForTesting
+  static DateTime Function() clock = DateTime.now;
+
   Timer? _countdownTimer;
+  DateTime? _lockDeadline;
   int _generation = 0;
   int _uploadTaskSeq = 0;
   int _uploadQueueEpoch = 0;
@@ -169,11 +176,13 @@ class VaultController extends Notifier<VaultState> {
     _resetUploadQueue();
     ref.onDispose(() {
       _disposed = true;
+      _lockDeadline = null;
       _stopCountdown();
       _resetUploadQueue();
     });
     final auth = ref.watch(authControllerProvider);
     final server = auth.server;
+    _lockDeadline = null;
     _stopCountdown();
 
     if (!auth.isAuthenticated || !auth.isAdmin || server == null) {
@@ -245,6 +254,7 @@ class VaultController extends Notifier<VaultState> {
     bool markGatePassed = false,
   }) async {
     if (!status.unlocked) {
+      _lockDeadline = null;
       _stopCountdown();
       _resetUploadQueue();
       await ref.read(vaultCacheServiceProvider).clearAll();
@@ -276,13 +286,15 @@ class VaultController extends Notifier<VaultState> {
     if (markGatePassed) {
       ref.read(appLockControllerProvider.notifier).markVaultGatePassed();
     }
+    final remaining = status.remainingSeconds > 0
+        ? status.remainingSeconds
+        : status.idleTimeoutSeconds;
+    _lockDeadline = clock().add(Duration(seconds: remaining));
     state = state.copyWith(
       status: status,
       statusLoaded: true,
       statusLoading: false,
-      remainingSeconds: status.remainingSeconds > 0
-          ? status.remainingSeconds
-          : status.idleTimeoutSeconds,
+      remainingSeconds: remaining,
       clearError: true,
     );
     _startCountdown();
@@ -294,24 +306,39 @@ class VaultController extends Notifier<VaultState> {
 
   void _startCountdown() {
     _stopCountdown();
-    if (!state.status.unlocked) return;
+    if (!state.status.unlocked || _lockDeadline == null) return;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!state.status.unlocked) {
-        _stopCountdown();
-        return;
-      }
-      final next = state.remainingSeconds - 1;
-      if (next <= 0) {
-        _handleLockedLocally();
-      } else {
-        state = state.copyWith(remainingSeconds: next);
-      }
+      syncIdleTimeout();
     });
   }
 
   void _stopCountdown() {
     _countdownTimer?.cancel();
     _countdownTimer = null;
+  }
+
+  /// Recomputes remaining idle time against the wall-clock deadline so OS
+  /// background suspension on iOS/Android cannot freeze Vault auto-lock or
+  /// leave decrypted local files on disk past the 30-minute timeout.
+  void syncIdleTimeout() {
+    if (_disposed || !state.status.unlocked) {
+      _stopCountdown();
+      return;
+    }
+    final deadline = _lockDeadline;
+    if (deadline == null) {
+      _stopCountdown();
+      return;
+    }
+    final remainingMs = deadline.difference(clock()).inMilliseconds;
+    if (remainingMs <= 0) {
+      unawaited(_handleLockedLocally());
+      return;
+    }
+    final remainingSeconds = (remainingMs + 999) ~/ 1000;
+    if (remainingSeconds != state.remainingSeconds) {
+      state = state.copyWith(remainingSeconds: remainingSeconds);
+    }
   }
 
   /// Resets the local idle countdown after any active Vault API operation
@@ -321,10 +348,16 @@ class VaultController extends Notifier<VaultState> {
     final ttl = state.status.idleTimeoutSeconds > 0
         ? state.status.idleTimeoutSeconds
         : 1800;
+    _lockDeadline = clock().add(Duration(seconds: ttl));
     state = state.copyWith(remainingSeconds: ttl);
   }
 
+  /// Immediately locks local Vault state and wipes decrypted temporary files
+  /// when a Vault endpoint reports `vault.locked`.
+  Future<void> handleRemoteLocked() => _handleLockedLocally();
+
   Future<void> _handleLockedLocally() async {
+    _lockDeadline = null;
     _stopCountdown();
     _resetUploadQueue();
     final server = _requireAdminServer();
@@ -467,6 +500,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> lock() async {
     final server = _requireAdminServer();
     ++_generation;
+    _lockDeadline = null;
     _stopCountdown();
     _resetUploadQueue();
     if (state.uploadTasks.isNotEmpty) {

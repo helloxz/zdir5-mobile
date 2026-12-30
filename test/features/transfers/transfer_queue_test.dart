@@ -651,5 +651,89 @@ void main() {
       expect(await downloadedFile.exists(), isFalse);
       expect(await db.getTransferTaskById(completedTask.id), isNull);
     });
+
+    test(
+      'allocateDownloadPath avoids .part files, reserved paths, and traversal names',
+      () async {
+        final first = await fakeRepo.allocateDownloadPath(
+          server: server,
+          fileName: 'dup.bin',
+        );
+        // Create an active .part file without the final file existing yet.
+        await File('$first.part').writeAsBytes(const [1, 2, 3]);
+
+        final second = await fakeRepo.allocateDownloadPath(
+          server: server,
+          fileName: 'dup.bin',
+        );
+        expect(second, isNot(first));
+        expect(p.basename(second), 'dup (1).bin');
+
+        final third = await fakeRepo.allocateDownloadPath(
+          server: server,
+          fileName: 'dup.bin',
+          reservedPaths: {second},
+        );
+        expect(p.basename(third), 'dup (2).bin');
+
+        final parentEscape = await fakeRepo.allocateDownloadPath(
+          server: server,
+          fileName: '..',
+        );
+        expect(p.basename(parentEscape), 'download');
+        expect(p.dirname(parentEscape), p.dirname(first));
+      },
+    );
+
+    test(
+      'enqueueDownloads assigns distinct local paths for concurrent same-name files',
+      () async {
+        const storage = StorageInfo(
+          id: 1,
+          name: 'Local',
+          type: 'local',
+          enabled: true,
+          isDefault: true,
+          sortOrder: 0,
+          baseUrl: '',
+          capabilities: StorageCapabilities(download: true),
+        );
+
+        final entryA = FileEntry(
+          name: 'report.pdf',
+          path: 'dirA/report.pdf',
+          isDir: false,
+          size: 256,
+          modifiedAt: DateTime(2026, 12, 26),
+          modifiedAtRaw: '2026-12-26T12:00:00Z',
+        );
+        final entryB = FileEntry(
+          name: 'report.pdf',
+          path: 'dirB/report.pdf',
+          isDir: false,
+          size: 512,
+          modifiedAt: DateTime(2026, 12, 26),
+          modifiedAtRaw: '2026-12-26T12:00:00Z',
+        );
+
+        await container
+            .read(transferQueueControllerProvider.notifier)
+            .enqueueDownloads(storage: storage, entries: [entryA, entryB]);
+
+        await _waitUntil(() {
+          final tasks = container.read(transferQueueControllerProvider).tasks;
+          return tasks.length == 2 &&
+              tasks.every((t) => t.parsedStatus == TransferTaskStatus.completed);
+        });
+
+        final tasks = container.read(transferQueueControllerProvider).tasks;
+        final paths = tasks.map((t) => t.localPath).toSet();
+        expect(paths.length, 2);
+
+        final byRemote = {for (final t in tasks) t.remotePath: t};
+        expect(await File(byRemote['dirA/report.pdf']!.localPath).length(), 256);
+        expect(await File(byRemote['dirB/report.pdf']!.localPath).length(), 512);
+      },
+    );
   });
 }

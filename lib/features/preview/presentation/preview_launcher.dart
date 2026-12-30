@@ -131,48 +131,83 @@ abstract final class PreviewLauncher {
     final locale = Localizations.localeOf(context);
     final cancelToken = CancelToken();
     final progressNotifier = ValueNotifier<double?>(null);
+    var dialogOpen = true;
+    var dismissedBeforeMount = false;
+    BuildContext? dialogContext;
 
-    showDialog<void>(
+    void closeDialog() {
+      if (!dialogOpen) return;
+      dialogOpen = false;
+      final ctx = dialogContext;
+      if (ctx != null && ctx.mounted) {
+        Navigator.of(ctx).pop();
+      } else {
+        dismissedBeforeMount = true;
+      }
+    }
+
+    final dialogFuture = showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          share ? l10n.previewPreparingShare : l10n.previewPreparingOpen,
-        ),
-        content: ValueListenableBuilder<double?>(
-          valueListenable: progressNotifier,
-          builder: (_, progress, _) => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                entry.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: ctx.cloudAir.inkSecondary,
-                ),
+      builder: (ctx) {
+        dialogContext = ctx;
+        if (dismissedBeforeMount) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (ctx.mounted) {
+              Navigator.of(ctx).pop();
+            }
+          });
+        }
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (!cancelToken.isCancelled) cancelToken.cancel();
+            closeDialog();
+          },
+          child: AlertDialog(
+            title: Text(
+              share ? l10n.previewPreparingShare : l10n.previewPreparingOpen,
+            ),
+            content: ValueListenableBuilder<double?>(
+              valueListenable: progressNotifier,
+              builder: (_, progress, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    entry.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: ctx.cloudAir.inkSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  LinearProgressIndicator(
+                    value: progress,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              LinearProgressIndicator(
-                value: progress,
-                borderRadius: BorderRadius.circular(99),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  if (!cancelToken.isCancelled) cancelToken.cancel();
+                  closeDialog();
+                },
+                child: Text(l10n.cancelAction),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              if (!cancelToken.isCancelled) cancelToken.cancel();
-              Navigator.of(ctx).pop();
-            },
-            child: Text(l10n.cancelAction),
-          ),
-        ],
-      ),
+        );
+      },
     );
+    dialogFuture.whenComplete(() {
+      dialogOpen = false;
+    });
 
     try {
       final file = await ref.read(previewRepositoryProvider).downloadToTempFile(
@@ -186,8 +221,8 @@ abstract final class PreviewLauncher {
               }
             },
           );
+      closeDialog();
       if (!context.mounted || cancelToken.isCancelled) return;
-      Navigator.of(context, rootNavigator: true).pop();
 
       if (share) {
         await SharePlus.instance.share(
@@ -197,8 +232,8 @@ abstract final class PreviewLauncher {
         await OpenFilex.open(file.path);
       }
     } on ApiException catch (err) {
+      closeDialog();
       if (!context.mounted || cancelToken.isCancelled) return;
-      Navigator.of(context, rootNavigator: true).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(BackendErrorMapper.translate(err.errorKey, locale)),
@@ -206,8 +241,8 @@ abstract final class PreviewLauncher {
         ),
       );
     } catch (_) {
+      closeDialog();
       if (!context.mounted || cancelToken.isCancelled) return;
-      Navigator.of(context, rootNavigator: true).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.previewLoadFailed),

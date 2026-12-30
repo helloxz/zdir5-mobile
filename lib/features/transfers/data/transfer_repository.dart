@@ -50,29 +50,51 @@ class TransferRepository {
 
   /// Resolves a unique persistent download file path under the app documents
   /// directory scoped by [server].
+  ///
+  /// Avoids colliding with existing completed files, active `.part` staging
+  /// files, and paths already claimed in [reservedPaths] by other queued or
+  /// in-flight download tasks.
   Future<String> allocateDownloadPath({
     required Server server,
     required String fileName,
+    Set<String> reservedPaths = const {},
   }) async {
     final base = await _downloadsDirProvider();
     final safeServer = server.name.replaceAll(RegExp(r'[/\\:*?"<>|]'), '_');
-    final safeFile = fileName.replaceAll(RegExp(r'[/\\:*?"<>|]'), '_');
+    final safeFile = _sanitizeDownloadFileName(fileName);
     final dir = Directory(
       p.join(base.path, 'Zdir5Downloads', 's_${server.id}_$safeServer'),
     );
     await dir.create(recursive: true);
 
+    Future<bool> isOccupied(File candidate) async {
+      if (reservedPaths.contains(candidate.path)) return true;
+      if (await candidate.exists()) return true;
+      if (await File('${candidate.path}.part').exists()) return true;
+      return false;
+    }
+
     var candidate = File(p.join(dir.path, safeFile));
-    if (!await candidate.exists()) return candidate.path;
+    if (!await isOccupied(candidate)) return candidate.path;
 
     final ext = p.extension(safeFile);
     final stem = p.basenameWithoutExtension(safeFile);
     var counter = 1;
-    while (await candidate.exists()) {
+    while (await isOccupied(candidate)) {
       candidate = File(p.join(dir.path, '$stem ($counter)$ext'));
       counter++;
     }
     return candidate.path;
+  }
+
+  static String _sanitizeDownloadFileName(String raw) {
+    final cleaned = raw
+        .trim()
+        .replaceAll(RegExp(r'[/\\:*?"<>|\x00-\x1F]'), '_');
+    if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
+      return 'download';
+    }
+    return cleaned;
   }
 
   /// Uploads a small file (≤ 5 MiB) via multipart `POST /storages/{id}/upload`.

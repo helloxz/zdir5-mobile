@@ -17,6 +17,7 @@ import 'features/auth/presentation/auth_controller.dart';
 import 'features/auth/presentation/auth_feedback_host.dart';
 import 'features/share_inbox/presentation/share_inbox_host.dart';
 import 'features/update/presentation/app_update_host.dart';
+import 'features/vault/presentation/vault_controller.dart';
 import 'shared/widgets/app_lock_gate.dart';
 
 /// Root Flutter widget configuring Cloud Air themes, bilingual localization,
@@ -50,6 +51,9 @@ class _Zdir5AppState extends ConsumerState<Zdir5App>
       unawaited(
         ref.read(authControllerProvider.notifier).retryPendingVerification(),
       );
+      if (ref.exists(vaultControllerProvider)) {
+        ref.read(vaultControllerProvider.notifier).syncIdleTimeout();
+      }
     }
   }
 

@@ -180,6 +180,15 @@ class _FakeVaultRepository extends VaultRepository {
   }
 
   @override
+  Future<String> readTextPreview({
+    required Server server,
+    required String path,
+  }) async {
+    calls.add('text:$path');
+    return 'TOP_SECRET_VAULT_CONTENT';
+  }
+
+  @override
   Future<File> downloadToVaultCache({
     required Server server,
     required VaultEntry entry,
@@ -1619,6 +1628,187 @@ void main() {
 
         await container.read(vaultControllerProvider.notifier).lock();
         await tester.pump();
+      },
+    );
+
+    test(
+      'wall-clock syncIdleTimeout locks Vault and wipes cache after background suspension',
+      () async {
+        var now = DateTime(2026, 12, 29, 12, 0, 0);
+        VaultController.clock = () => now;
+        addTearDown(() => VaultController.clock = DateTime.now);
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final sandbox =
+            await Directory.systemTemp.createTemp('zdir5_vclock_');
+        addTearDown(() async {
+          if (await sandbox.exists()) await sandbox.delete(recursive: true);
+        });
+
+        final secure = SecureStorageService(_InMemorySecureStore());
+        final cache = VaultCacheService(tempDirProvider: () async => sandbox);
+        final repo =
+            _FakeVaultRepository(secureStorage: secure, vaultCache: cache);
+        final bio = _FakeBiometricService(supported: false);
+
+        final container = _vaultContainer(
+          prefs: prefs,
+          secure: secure,
+          cache: cache,
+          repo: repo,
+          bio: bio,
+        );
+        addTearDown(container.dispose);
+
+        container.read(vaultControllerProvider);
+        await Future<void>.delayed(Duration.zero);
+
+        final ctrl = container.read(vaultControllerProvider.notifier);
+        await ctrl.unlock(password: 'my-secret-pass');
+        expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
+        expect(
+          container.read(vaultControllerProvider).remainingSeconds,
+          1800,
+        );
+
+        final decrypted = await cache.allocateTempFile(
+          serverId: 7,
+          vaultPath: 'Passport.pdf',
+          fileName: 'Passport.pdf',
+        );
+        await decrypted.writeAsString('secret');
+        expect(await decrypted.exists(), isTrue);
+
+        // Simulate 10 minutes elapsed while app timers were frozen in background.
+        now = now.add(const Duration(minutes: 10));
+        ctrl.syncIdleTimeout();
+        expect(container.read(vaultControllerProvider).isUnlocked, isTrue);
+        expect(
+          container.read(vaultControllerProvider).remainingSeconds,
+          1200,
+        );
+
+        // Simulate 21 more minutes elapsed (31 min total > 30 min TTL).
+        now = now.add(const Duration(minutes: 21));
+        ctrl.syncIdleTimeout();
+        await _waitUntil(
+          () => !container.read(vaultControllerProvider).isUnlocked,
+        );
+
+        expect(container.read(vaultControllerProvider).entries, isEmpty);
+        expect(await decrypted.exists(), isFalse);
+      },
+    );
+
+    testWidgets(
+      'open Vault preview route dismisses when vaultOnly biometric gate re-arms or Vault locks',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'pref_biometric_lock_mode': 'vaultOnly',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final secure = SecureStorageService(_InMemorySecureStore());
+        final cache = _NoopVaultCache();
+        final repo = _FakeVaultRepository(
+          secureStorage: secure,
+          vaultCache: cache,
+        );
+        repo.entries
+          ..clear()
+          ..add(
+            VaultEntry(
+              name: 'SecretNote.md',
+              path: 'SecretNote.md',
+              isDir: false,
+              size: 64,
+              modifiedAt: DateTime(2026, 12, 29),
+              modifiedAtRaw: '2026-12-29T00:00:00Z',
+              encrypted: true,
+            ),
+          );
+        final bio = _FakeBiometricService(supported: true, shouldSucceed: false);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              secureStorageServiceProvider.overrideWithValue(secure),
+              vaultCacheServiceProvider.overrideWithValue(cache),
+              vaultRepositoryProvider.overrideWithValue(repo),
+              biometricAuthServiceProvider.overrideWithValue(bio),
+              authControllerProvider.overrideWith(
+                () => _FixedAuthController(
+                  AuthState(
+                    status: AuthStatus.authenticated,
+                    server: _adminServer(),
+                    user: const AuthUser(
+                      username: 'admin',
+                      role: UserRole.admin,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: CloudAirTheme.light(),
+              locale: const Locale('en'),
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: VaultPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VaultPage)),
+          listen: false,
+        );
+        await container
+            .read(vaultControllerProvider.notifier)
+            .unlock(password: 'my-secret-pass');
+        await tester.pumpAndSettle();
+        expect(find.text('SecretNote.md'), findsOneWidget);
+
+        // Open Vault text preview on the root navigator.
+        await tester.tap(find.text('SecretNote.md'));
+        await tester.pumpAndSettle();
+        expect(find.text('TOP_SECRET_VAULT_CONTENT'), findsOneWidget);
+
+        // Re-arm vaultOnly biometric gate (simulating background > 15s).
+        final lockCtrl = container.read(appLockControllerProvider.notifier);
+        final t0 = DateTime(2026, 12, 29, 12, 0, 0);
+        lockCtrl.onAppPaused(now: t0);
+        lockCtrl.onAppResumed(now: t0.add(const Duration(seconds: 30)));
+        await tester.pump();
+        // Decrypted text must be hidden immediately on the same frame.
+        expect(find.text('TOP_SECRET_VAULT_CONTENT'), findsNothing);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Preview route is popped and Vault biometric gate is active underneath.
+        expect(find.byType(VaultPage), findsOneWidget);
+        expect(find.text(_enL10n.vaultBiometricGateTitle), findsOneWidget);
+        expect(find.text('TOP_SECRET_VAULT_CONTENT'), findsNothing);
+
+        // Pass gate again, re-open preview, then lock Vault -> preview must pop.
+        lockCtrl.markVaultGatePassed();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('SecretNote.md'));
+        await tester.pumpAndSettle();
+        expect(find.text('TOP_SECRET_VAULT_CONTENT'), findsOneWidget);
+
+        await container.read(vaultControllerProvider.notifier).lock();
+        await tester.pump();
+        expect(find.text('TOP_SECRET_VAULT_CONTENT'), findsNothing);
+        await tester.pumpAndSettle();
+        expect(find.byType(VaultPage), findsOneWidget);
       },
     );
   });

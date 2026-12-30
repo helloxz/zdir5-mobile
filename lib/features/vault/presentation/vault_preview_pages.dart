@@ -17,6 +17,7 @@ import '../../../core/errors/preview_download_too_large_exception.dart';
 import '../../../core/l10n/backend_error_mapper.dart';
 import '../../../core/l10n/generated/app_localizations.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/security/app_lock_controller.dart';
 import '../../../core/theme/cloud_air_tokens.dart';
 import '../../../shared/models/vault_models.dart';
 import '../../../shared/utils/formatters.dart';
@@ -52,6 +53,12 @@ abstract final class VaultPreviewLauncher {
     return (images: [target], initialIndex: 0);
   }
 
+  static bool _canDisplayVaultPreview(WidgetRef ref) {
+    final vault = ref.read(vaultControllerProvider);
+    final lock = ref.read(appLockControllerProvider);
+    return vault.isUnlocked && !lock.requiresVaultBiometricGate;
+  }
+
   /// Opens a native viewer for [entry] when supported, or falls back to
   /// streaming to isolated temp cache for system Open-With.
   ///
@@ -64,16 +71,19 @@ abstract final class VaultPreviewLauncher {
     required VaultEntry entry,
     List<VaultEntry> siblingEntries = const [],
   }) async {
+    if (!_canDisplayVaultPreview(ref)) return;
     final kind = PreviewClassifier.classify(entry.toFileEntry());
     switch (kind) {
       case PreviewKind.markdown:
       case PreviewKind.code:
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
-            builder: (_) => _VaultTextPreviewPage(
-              server: server,
-              entry: entry,
-              isMarkdown: kind == PreviewKind.markdown,
+            builder: (_) => _VaultPreviewGuard(
+              child: _VaultTextPreviewPage(
+                server: server,
+                entry: entry,
+                isMarkdown: kind == PreviewKind.markdown,
+              ),
             ),
           ),
         );
@@ -82,13 +92,15 @@ abstract final class VaultPreviewLauncher {
           target: entry,
           siblings: siblingEntries,
         );
-        if (!context.mounted) return;
+        if (!context.mounted || !_canDisplayVaultPreview(ref)) return;
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
-            builder: (_) => _VaultImageGalleryPage(
-              server: server,
-              images: gallery.images,
-              initialIndex: gallery.initialIndex,
+            builder: (_) => _VaultPreviewGuard(
+              child: _VaultImageGalleryPage(
+                server: server,
+                images: gallery.images,
+                initialIndex: gallery.initialIndex,
+              ),
             ),
           ),
         );
@@ -100,12 +112,16 @@ abstract final class VaultPreviewLauncher {
           entry: entry,
           title: AppLocalizations.of(context).vaultPreparingPreview,
         );
-        if (file == null || !context.mounted) return;
+        if (file == null || !context.mounted || !_canDisplayVaultPreview(ref)) {
+          return;
+        }
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
-            builder: (_) => _VaultPdfPreviewPage(
-              title: entry.name,
-              file: file,
+            builder: (_) => _VaultPreviewGuard(
+              child: _VaultPdfPreviewPage(
+                title: entry.name,
+                file: file,
+              ),
             ),
           ),
         );
@@ -117,12 +133,16 @@ abstract final class VaultPreviewLauncher {
           entry: entry,
           title: AppLocalizations.of(context).vaultPreparingPreview,
         );
-        if (file == null || !context.mounted) return;
+        if (file == null || !context.mounted || !_canDisplayVaultPreview(ref)) {
+          return;
+        }
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
-            builder: (_) => _VaultVideoPreviewPage(
-              title: entry.name,
-              file: file,
+            builder: (_) => _VaultPreviewGuard(
+              child: _VaultVideoPreviewPage(
+                title: entry.name,
+                file: file,
+              ),
             ),
           ),
         );
@@ -134,12 +154,16 @@ abstract final class VaultPreviewLauncher {
           entry: entry,
           title: AppLocalizations.of(context).vaultPreparingPreview,
         );
-        if (file == null || !context.mounted) return;
+        if (file == null || !context.mounted || !_canDisplayVaultPreview(ref)) {
+          return;
+        }
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute(
-            builder: (_) => _VaultAudioPreviewPage(
-              title: entry.name,
-              file: file,
+            builder: (_) => _VaultPreviewGuard(
+              child: _VaultAudioPreviewPage(
+                title: entry.name,
+                file: file,
+              ),
             ),
           ),
         );
@@ -247,7 +271,7 @@ abstract final class VaultPreviewLauncher {
     } on ApiException catch (err) {
       closeDialog();
       if (err.errorKey == 'vault.locked') {
-        await ref.read(vaultControllerProvider.notifier).refreshStatus();
+        await ref.read(vaultControllerProvider.notifier).handleRemoteLocked();
       }
       if (!cancelToken.isCancelled && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -272,6 +296,72 @@ abstract final class VaultPreviewLauncher {
     } finally {
       progress.dispose();
     }
+  }
+}
+
+/// Guards every root-navigator Vault preview route so decrypted content is
+/// immediately unmounted (releasing PDF/audio/video resources) and the route
+/// is dismissed whenever the Vault locks or the Vault-only biometric gate
+/// re-arms after backgrounding.
+class _VaultPreviewGuard extends ConsumerStatefulWidget {
+  const _VaultPreviewGuard({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_VaultPreviewGuard> createState() => _VaultPreviewGuardState();
+}
+
+class _VaultPreviewGuardState extends ConsumerState<_VaultPreviewGuard> {
+  bool _closing = false;
+
+  void _closeRouteIfNeeded() {
+    if (_closing || !mounted) return;
+    _closing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      if (route.isCurrent) {
+        Navigator.of(context).pop();
+      } else {
+        Navigator.of(context).removeRoute(route);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<bool>(
+      vaultControllerProvider.select((s) => s.isUnlocked),
+      (_, isUnlocked) {
+        if (!isUnlocked) {
+          _closeRouteIfNeeded();
+        }
+      },
+    );
+    ref.listen<bool>(
+      appLockControllerProvider.select((s) => s.requiresVaultBiometricGate),
+      (_, requiresGate) {
+        if (requiresGate) {
+          _closeRouteIfNeeded();
+        }
+      },
+    );
+
+    final isUnlocked = ref.watch(
+      vaultControllerProvider.select((s) => s.isUnlocked),
+    );
+    final requiresGate = ref.watch(
+      appLockControllerProvider.select((s) => s.requiresVaultBiometricGate),
+    );
+
+    if (_closing || !isUnlocked || requiresGate) {
+      _closeRouteIfNeeded();
+      return const ColoredBox(color: Color(0xFF090B10));
+    }
+
+    return widget.child;
   }
 }
 
@@ -322,7 +412,8 @@ class _VaultTextPreviewPageState extends ConsumerState<_VaultTextPreviewPage> {
       });
     } on ApiException catch (err) {
       if (err.errorKey == 'vault.locked') {
-        await ref.read(vaultControllerProvider.notifier).refreshStatus();
+        await ref.read(vaultControllerProvider.notifier).handleRemoteLocked();
+        return;
       }
       if (!mounted) return;
       setState(() {
@@ -503,8 +594,7 @@ class _VaultImageGalleryPageState
   void _handleVaultLocked() {
     if (_closingOnLock || !mounted) return;
     _closingOnLock = true;
-    ref.read(vaultControllerProvider.notifier).refreshStatus();
-    Navigator.of(context).maybePop();
+    ref.read(vaultControllerProvider.notifier).handleRemoteLocked();
   }
 
   @override
@@ -521,16 +611,6 @@ class _VaultImageGalleryPageState
 
   @override
   Widget build(BuildContext context) {
-    // Exit immediately if the Vault locks (e.g. 30-minute idle timeout).
-    ref.listen<VaultState>(vaultControllerProvider, (prev, next) {
-      if (prev?.isUnlocked == true && !next.isUnlocked && !_closingOnLock) {
-        _closingOnLock = true;
-        if (mounted) {
-          Navigator.of(context).maybePop();
-        }
-      }
-    });
-
     final current = widget.images[_currentIndex];
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

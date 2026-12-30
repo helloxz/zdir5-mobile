@@ -1,5 +1,6 @@
 package pro.zdir.mobile
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -139,9 +140,16 @@ class MainActivity : AudioServiceFragmentActivity() {
         val stagingRoot = File(cacheDir, "$STAGING_DIR_NAME/$batchId")
         val fallbackMime = intent.type
         val resolver = applicationContext.contentResolver
+        val ownPackage = applicationContext.packageName
 
         ioExecutor.execute {
-            val stagedFiles = stageUris(resolver, uris, stagingRoot, fallbackMime)
+            val stagedFiles = stageUris(
+                resolver = resolver,
+                uris = uris,
+                stagingDir = stagingRoot,
+                fallbackMime = fallbackMime,
+                ownPackage = ownPackage,
+            )
             if (stagedFiles.isEmpty()) {
                 stagingRoot.deleteRecursively()
                 return@execute
@@ -191,24 +199,64 @@ class MainActivity : AudioServiceFragmentActivity() {
         return collected.toList()
     }
 
+    private fun isAllowedSharedUri(uri: Uri, ownPackage: String): Boolean {
+        // Strictly allow external `content://` providers. Reject `file://` and
+        // `android.resource://` URIs so malicious apps cannot abuse
+        // ContentResolver.openInputStream() to read Zdir5's own private sandbox
+        // files or special device files such as /dev/zero.
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.scheme, ignoreCase = true)) {
+            return false
+        }
+        val rawAuthority = uri.authority?.trim()?.lowercase()
+        if (rawAuthority.isNullOrEmpty()) {
+            return false
+        }
+        // Strip optional multi-user / work-profile `<userId>@` prefix before
+        // checking whether the provider belongs to Zdir5 itself.
+        val hostAuthority = rawAuthority.substringAfterLast('@')
+        val pkg = ownPackage.lowercase()
+        if (hostAuthority.isEmpty() || hostAuthority == pkg || hostAuthority.startsWith("$pkg.")) {
+            return false
+        }
+        return true
+    }
+
     private fun stageUris(
-        resolver: android.content.ContentResolver,
+        resolver: ContentResolver,
         uris: List<Uri>,
         stagingDir: File,
         fallbackMime: String?,
+        ownPackage: String,
     ): List<Map<String, Any?>> {
         if (!stagingDir.exists() && !stagingDir.mkdirs()) {
             return emptyList()
         }
+        val canonicalRoot = try {
+            stagingDir.canonicalPath
+        } catch (_: Exception) {
+            return emptyList()
+        }
+        val canonicalPrefix = canonicalRoot + File.separator
 
         val usedNames = HashSet<String>()
         val results = ArrayList<Map<String, Any?>>(uris.size)
 
         for ((index, uri) in uris.withIndex()) {
+            if (!isAllowedSharedUri(uri, ownPackage)) {
+                continue
+            }
             val mimeType = resolver.getType(uri) ?: fallbackMime
             val rawName = resolveDisplayName(resolver, uri, mimeType, index)
             val safeName = deduplicateName(sanitizeFileName(rawName), usedNames)
             val destFile = File(stagingDir, safeName)
+            val canonicalDest = try {
+                destFile.canonicalPath
+            } catch (_: Exception) {
+                continue
+            }
+            if (!canonicalDest.startsWith(canonicalPrefix)) {
+                continue
+            }
 
             val copied = try {
                 resolver.openInputStream(uri)?.use { input ->

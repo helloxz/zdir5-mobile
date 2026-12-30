@@ -274,13 +274,22 @@ class TransferQueueController extends Notifier<TransferQueueState> {
 
     final db = ref.read(appDatabaseProvider);
     final repo = ref.read(transferRepositoryProvider);
+    final existingTasks = await db.getTransferTasks(server.id);
+    final reservedPaths = <String>{
+      for (final task in existingTasks)
+        if (task.parsedDirection == TransferDirection.download &&
+            task.parsedStatus != TransferTaskStatus.cancelled)
+          task.localPath,
+    };
     var added = 0;
 
     for (final entry in filesOnly) {
       final localPath = await repo.allocateDownloadPath(
         server: server,
         fileName: entry.name,
+        reservedPaths: reservedPaths,
       );
+      reservedPaths.add(localPath);
       await db.insertTransferTask(
         TransferTasksCompanion.insert(
           id: _newTaskId(),
