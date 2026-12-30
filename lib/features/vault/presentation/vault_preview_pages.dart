@@ -1159,7 +1159,24 @@ class _VaultVideoPreviewPageState extends State<_VaultVideoPreviewPage> {
         ),
       ),
       body: Center(
-        child: Video(controller: _controller),
+        child: MaterialVideoControlsTheme(
+          // Keep seek gestures and long-press 2x speed-up available in both
+          // the inline player and fullscreen, matching the main video preview.
+          normal: kDefaultMaterialVideoControlsThemeData.copyWith(
+            seekGesture: true,
+            seekOnDoubleTap: true,
+            speedUpOnLongPress: true,
+            horizontalGestureSensitivity: 4000,
+          ),
+          fullscreen:
+              kDefaultMaterialVideoControlsThemeDataFullscreen.copyWith(
+                seekGesture: true,
+                seekOnDoubleTap: true,
+                speedUpOnLongPress: true,
+                horizontalGestureSensitivity: 4000,
+              ),
+          child: Video(controller: _controller),
+        ),
       ),
     );
   }

@@ -577,12 +577,23 @@ class _VideoPreviewPageState extends ConsumerState<VideoPreviewPage> {
   /// Builds media_kit's Material controls theme so playback speed and volume
   /// live in the bottom control bar (available in portrait and fullscreen),
   /// with a thicker seek bar positioned above the action row.
+  ///
+  /// Seek gestures (horizontal swipe + double-tap ±10s) and long-press 2x
+  /// speed-up are enabled explicitly for both themes, because media_kit only
+  /// turns them on in its fullscreen preset by default. Raising
+  /// `horizontalGestureSensitivity` to 4000 makes a full-width swipe cover
+  /// roughly 10% of the video instead of the whole duration, which keeps long
+  /// videos controllable.
   MaterialVideoControlsThemeData _buildControlsTheme({
     required MaterialVideoControlsThemeData base,
     required Color accent,
     required bool fullscreen,
   }) {
     return base.copyWith(
+      seekGesture: true,
+      seekOnDoubleTap: true,
+      speedUpOnLongPress: true,
+      horizontalGestureSensitivity: 4000,
       bottomButtonBar: [
         const MaterialPositionIndicator(),
         const Spacer(),
